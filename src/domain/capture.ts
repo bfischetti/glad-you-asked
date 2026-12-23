@@ -85,3 +85,41 @@ export function isAllowedSpokeOn(spokeOn: LocalDate, today: LocalDate): boolean 
     return false;
   }
 }
+
+/** A TextInput selection: `start === end` is a plain cursor. */
+export interface TextSelection {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Events of one keystroke arrive within a few milliseconds of each other; a human
+ * doesn't move the cursor and press Backspace that fast.
+ */
+export const SAME_KEYSTROKE_MS = 100;
+
+/**
+ * Should Backspace join this Bullet onto the previous one? Only when the cursor sits
+ * at the start with nothing selected, and this same keystroke didn't just delete
+ * text. On Android the text change (and the cursor moving to 0) can arrive *before*
+ * the key press, so a change moments ago that started away from 0 means the key
+ * already did its work. On iOS the key press comes first, so the cursor is still
+ * past the letter and the first check is enough.
+ */
+export function mergesOnBackspace({
+  selection,
+  lastChange,
+  now,
+}: {
+  selection: TextSelection;
+  /** The latest text change in this Bullet, with the selection just before it. */
+  lastChange: { at: number; selectionBefore: TextSelection } | null;
+  now: number;
+}): boolean {
+  if (selection.start !== 0 || selection.end !== 0) return false;
+  if (lastChange && now - lastChange.at < SAME_KEYSTROKE_MS) {
+    const before = lastChange.selectionBefore;
+    return before.start === 0 && before.end === 0;
+  }
+  return true;
+}

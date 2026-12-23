@@ -202,6 +202,64 @@ describe('Capture', () => {
     ]);
   });
 
+  describe("Backspace after deleting a Bullet's only letter", () => {
+    let now = 0;
+    beforeEach(() => {
+      now = 1_000_000;
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const select = (index: number, at: number) =>
+      fireEvent(screen.getByTestId(`bullet-${index}`), 'selectionChange', {
+        nativeEvent: { selection: { start: at, end: at } },
+      });
+    const key = (index: number) =>
+      fireEvent(screen.getByTestId(`bullet-${index}`), 'keyPress', {
+        nativeEvent: { key: 'Backspace' },
+      });
+    const values = () =>
+      screen.getAllByTestId(/^bullet-\d+$/).map((input) => input.props.value as string);
+
+    async function firstThenA() {
+      await render(<CaptureScreen />);
+      await fireEvent.changeText(screen.getByTestId('bullet-0'), 'first');
+      await select(0, 5);
+      await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
+      await select(1, 0);
+      now += 1000;
+      await fireEvent.changeText(screen.getByTestId('bullet-1'), 'a');
+      await select(1, 1);
+      now += 1000;
+    }
+
+    it('keeps the Bullet when Android sends the text change before the key', async () => {
+      await firstThenA();
+      await fireEvent.changeText(screen.getByTestId('bullet-1'), '');
+      await select(1, 0);
+      now += 5;
+      await key(1);
+      expect(values()).toEqual(['first', '']);
+
+      // A second Backspace on the now-empty Bullet removes it.
+      now += 1000;
+      await key(1);
+      expect(values()).toEqual(['first']);
+    });
+
+    it('keeps the Bullet when iOS sends the key before the text change', async () => {
+      await firstThenA();
+      await key(1);
+      await fireEvent.changeText(screen.getByTestId('bullet-1'), '');
+      await select(1, 0);
+      expect(values()).toEqual(['first', '']);
+
+      now += 1000;
+      await key(1);
+      expect(values()).toEqual(['first']);
+    });
+  });
+
   it('saves only once when Save is tapped twice', async () => {
     let finish: (id: string) => void = () => {};
     jest.mocked(saveStandaloneNote).mockReturnValue(new Promise((resolve) => (finish = resolve)));

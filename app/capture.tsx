@@ -15,7 +15,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFriend, type FriendListItem } from '@/db/friends';
 import { saveStandaloneNote } from '@/db/notes';
-import { backspaceAtStart, splitBullet, type EditorState } from '@/domain/capture';
+import {
+  backspaceAtStart,
+  mergesOnBackspace,
+  splitBullet,
+  type EditorState,
+  type TextSelection,
+} from '@/domain/capture';
 import { toLocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
@@ -42,7 +48,9 @@ export default function CaptureScreen() {
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   /** Where the cursor goes once the Bullets change after Return or Backspace-at-start. */
   const pendingFocus = useRef<Focus | null>({ index: 0, cursor: 0 });
-  const selections = useRef<{ start: number; end: number }[]>([]);
+  const selections = useRef<TextSelection[]>([]);
+  /** Each Bullet's latest text change and the selection just before it (see mergesOnBackspace). */
+  const lastChanges = useRef<({ at: number; selectionBefore: TextSelection } | null)[]>([]);
   const savingRef = useRef(false);
 
   useEffect(() => {
@@ -62,6 +70,8 @@ export default function CaptureScreen() {
 
   const apply = (edit: (state: EditorState) => EditorState, index: number) => {
     const selection = selections.current[index] ?? { start: 0, end: 0 };
+    // Bullets shift after a split or merge, so per-Bullet history no longer applies.
+    lastChanges.current = [];
     const next = edit({
       bullets,
       focus: { index, cursor: selection.start, selectionEnd: selection.end },
@@ -158,19 +168,25 @@ export default function CaptureScreen() {
                     index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
                   }
                   placeholderTextColor={theme.colors.textPlaceholder}
-                  onChangeText={(value) =>
-                    setBullets((prev) => prev.map((b, i) => (i === index ? value : b)))
-                  }
+                  onChangeText={(value) => {
+                    lastChanges.current[index] = {
+                      at: Date.now(),
+                      selectionBefore: selections.current[index] ?? { start: 0, end: 0 },
+                    };
+                    setBullets((prev) => prev.map((b, i) => (i === index ? value : b)));
+                  }}
                   onSelectionChange={(e) => {
                     selections.current[index] = e.nativeEvent.selection;
                   }}
                   onSubmitEditing={() => apply(splitBullet, index)}
                   onKeyPress={(e) => {
-                    const selection = selections.current[index];
                     if (
                       e.nativeEvent.key === 'Backspace' &&
-                      (selection?.start ?? 0) === 0 &&
-                      (selection?.end ?? 0) === 0
+                      mergesOnBackspace({
+                        selection: selections.current[index] ?? { start: 0, end: 0 },
+                        lastChange: lastChanges.current[index] ?? null,
+                        now: Date.now(),
+                      })
                     ) {
                       apply(backspaceAtStart, index);
                     }

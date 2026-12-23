@@ -2,6 +2,7 @@ import {
   backspaceAtStart,
   bulletsToSave,
   isAllowedSpokeOn,
+  mergesOnBackspace,
   splitBullet,
   type EditorState,
 } from '../capture';
@@ -118,5 +119,51 @@ describe('isAllowedSpokeOn', () => {
 
   it('rejects dates that do not exist', () => {
     expect(isAllowedSpokeOn('2026-02-30', '2026-12-23')).toBe(false);
+  });
+});
+
+describe('mergesOnBackspace', () => {
+  const atStart = { start: 0, end: 0 };
+  const after = (n: number) => ({ start: n, end: n });
+
+  it('merges when the cursor sits at the start and nothing was just deleted', () => {
+    expect(mergesOnBackspace({ selection: atStart, lastChange: null, now: 1000 })).toBe(true);
+    expect(
+      mergesOnBackspace({
+        selection: atStart,
+        lastChange: { at: 0, selectionBefore: after(1) },
+        now: 1000,
+      }),
+    ).toBe(true);
+  });
+
+  it('does not merge when the cursor is not at the start (iOS: key press before the change)', () => {
+    expect(mergesOnBackspace({ selection: after(1), lastChange: null, now: 1000 })).toBe(false);
+  });
+
+  it('does not merge with a selection starting at 0', () => {
+    expect(
+      mergesOnBackspace({ selection: { start: 0, end: 3 }, lastChange: null, now: 1000 }),
+    ).toBe(false);
+  });
+
+  it('does not merge when this Backspace just deleted the last letter (Android: change first)', () => {
+    expect(
+      mergesOnBackspace({
+        selection: atStart,
+        lastChange: { at: 990, selectionBefore: after(1) },
+        now: 1000,
+      }),
+    ).toBe(false);
+  });
+
+  it('merges right after a change that started with the cursor at the start', () => {
+    expect(
+      mergesOnBackspace({
+        selection: atStart,
+        lastChange: { at: 990, selectionBefore: atStart },
+        now: 1000,
+      }),
+    ).toBe(true);
   });
 });
