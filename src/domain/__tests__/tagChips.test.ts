@@ -70,6 +70,17 @@ describe('insertTag', () => {
     expect(tap('#workout|', 'work')).toBe('#workout #work |');
   });
 
+  it('goes after selected text instead of replacing it', () => {
+    const state = {
+      bullets: ['Loves jazz a lot'],
+      focus: { index: 0, cursor: 6, selectionEnd: 10 },
+    };
+    expect(insertTag(state, 'music')).toEqual({
+      bullets: ['Loves jazz #music a lot'],
+      focus: { index: 0, cursor: 18 },
+    });
+  });
+
   it('changes only the focused Bullet', () => {
     const state = { bullets: ['One', 'Two', 'Three'], focus: { index: 1, cursor: 3 } };
     expect(insertTag(state, 'call')).toEqual({

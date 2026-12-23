@@ -21,16 +21,17 @@ export function chipTags(uses: readonly TagUses[]): string[] {
 }
 
 /**
- * Tapping a chip: put the Tag at the cursor of the focused Bullet, with a space on each
- * side, and the cursor after it. Nothing happens if the Bullet already has the Tag.
+ * Tapping a chip: put the Tag at the cursor of the focused Bullet (after any selected
+ * text), with a space on each side, and the cursor after it. Nothing happens if the Bullet already has the Tag.
  */
 export function insertTag(state: EditorState, tag: string): EditorState {
   const { bullets, focus } = state;
   const text = bullets[focus.index] ?? '';
   if (parseBullet(text).tags.includes(tag)) return state;
 
-  const before = text.slice(0, focus.cursor);
-  const after = text.slice(focus.cursor);
+  const position = Math.max(focus.cursor, focus.selectionEnd ?? 0);
+  const before = text.slice(0, position);
+  const after = text.slice(position);
   const inserted = `${before === '' || /\s$/.test(before) ? '' : ' '}#${tag}`;
   // A space that is already there is the one after the Tag; the cursor moves past it.
   const next = before + inserted + (/^\s/.test(after) ? '' : ' ') + after;
