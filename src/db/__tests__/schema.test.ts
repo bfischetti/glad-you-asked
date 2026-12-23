@@ -261,6 +261,7 @@ describe('notebook schema', () => {
       ['a state without a kind', null, 'open', null],
       ['done without done_at', 'followup', 'done', null],
       ['done_at while open', 'situation', 'open', NOW],
+      ['done_at on a plain Bullet', null, null, NOW],
     ])('rejects a Bullet with %s', async (_label, kind, state, doneAt) => {
       const { raw } = await freshNotebook();
       addFriend(raw, 'f1');

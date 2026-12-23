@@ -28,6 +28,10 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
 | Deleting a Meetup removes its scheduled notifications | `ON DELETE CASCADE` (cancel the OS notifications first) |
 | At most one Note per Friend per Meetup | partial unique index `note_one_per_friend_per_meetup` |
 
+**Editing a Meetup's attendees:** delete only the Friends actually removed and insert only
+the ones added. Deleting and re-inserting every `meetup_friend` row fires the trigger and
+turns the Notes of Friends who stay into Standalone notes.
+
 Not in the schema: deleting a Meetup left with no attendees. Repository code does that,
 because it must also cancel the Meetup's OS notifications.
 

@@ -83,7 +83,8 @@ CREATE TABLE bullet (
   state    TEXT CHECK (state IN ('open', 'done')),
   done_at  TEXT CHECK (done_at IS NULL OR ${isoUtc('done_at')}),
   CHECK ((kind IS NULL) = (state IS NULL)),
-  CHECK ((state = 'done') = (done_at IS NOT NULL))
+  -- IS, not =: with state NULL, '=' yields NULL and SQLite would accept the row.
+  CHECK ((state IS 'done') = (done_at IS NOT NULL))
 ) STRICT;
 CREATE INDEX bullet_by_note ON bullet (note_id, position);
 CREATE INDEX bullet_open_by_kind ON bullet (kind, state) WHERE kind IS NOT NULL;

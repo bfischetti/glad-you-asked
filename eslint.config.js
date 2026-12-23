@@ -54,6 +54,7 @@ module.exports = defineConfig([
             '@/db/*',
             '**/db',
             '**/db/*',
+            'node:sqlite',
           ],
         },
       ],
