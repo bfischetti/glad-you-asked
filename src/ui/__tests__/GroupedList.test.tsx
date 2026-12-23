@@ -1,0 +1,54 @@
+import { render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
+
+import { size } from '@/theme/tokens';
+
+import { ChoiceRow, Rows, Section } from '../GroupedList';
+
+const mockIcon = jest.fn((_props: { size: number }) => null);
+jest.mock('@expo/vector-icons/Ionicons', () => (props: { size: number }) => mockIcon(props));
+
+const choices = (
+  <>
+    <ChoiceRow label="One" checked onPress={() => {}} />
+    <ChoiceRow label="Two" checked={false} onPress={() => {}} />
+  </>
+);
+
+beforeEach(() => mockIcon.mockClear());
+
+const original = Dimensions.get('window');
+afterAll(() => Dimensions.set({ window: original }));
+
+const withFontScale = (fontScale: number) => Dimensions.set({ window: { ...original, fontScale } });
+
+describe('Section', () => {
+  it('separates the rows of a component that renders several', async () => {
+    const Three = () => (
+      <Rows>
+        <ChoiceRow label="One" checked onPress={() => {}} />
+        <ChoiceRow label="Two" checked={false} onPress={() => {}} />
+        <ChoiceRow label="Three" checked={false} onPress={() => {}} />
+      </Rows>
+    );
+    await render(
+      <Section>
+        <Three />
+      </Section>,
+    );
+    expect(screen.getAllByTestId('row-separator')).toHaveLength(2);
+  });
+});
+
+describe('row icons', () => {
+  it.each([
+    [1, size.icon],
+    [1.5, size.icon * 1.5],
+    // The largest text sizes would leave no room for the label.
+    [3.1, size.icon * 2],
+  ])('at text scale %s are %s wide', async (fontScale, expected) => {
+    withFontScale(fontScale);
+    await render(choices);
+    expect(mockIcon).toHaveBeenCalledWith(expect.objectContaining({ size: expected }));
+  });
+});

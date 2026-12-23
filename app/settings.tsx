@@ -17,7 +17,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { space } = useTheme();
-  const headerOptions = useHeaderOptions();
+  const headerOptions = useHeaderOptions({ largeTitle: true });
   const { timings, choose, saveFailed, dismissSaveFailed } = useNotificationTimings();
   const [dialog, setDialog] = useState<TimingKind | null>(null);
 
@@ -36,7 +36,6 @@ export default function SettingsScreen() {
           ...headerOptions,
           title: t('settings.title'),
           headerBackTitle: t('common.home'),
-          headerLargeTitleEnabled: true,
         }}
       />
       <ScrollView

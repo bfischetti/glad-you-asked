@@ -1,11 +1,41 @@
 import { Children, Fragment, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 
 const isIos = Platform.OS === 'ios';
+
+/** Icons in rows grow with the text beside them, up to twice their size. */
+const MAX_ICON_SCALE = 2;
+
+function useIconScale(): number {
+  return Math.min(useWindowDimensions().fontScale, MAX_ICON_SCALE);
+}
+
+/**
+ * Rows with a hairline between them on iOS. `Section` does this for its direct children; a
+ * component that renders several rows needs its own.
+ */
+export function Rows({ children }: { children: ReactNode }) {
+  const { colors, space } = useTheme();
+  return Children.toArray(children).map((row, index) => (
+    <Fragment key={index}>
+      {isIos && index > 0 && (
+        <View
+          testID="row-separator"
+          style={{
+            height: StyleSheet.hairlineWidth,
+            marginLeft: space.lg,
+            backgroundColor: colors.border,
+          }}
+        />
+      )}
+      {row}
+    </Fragment>
+  ));
+}
 
 /** Rows under an optional header: an inset group on iOS, a Material list on Android. */
 export function Section({
@@ -46,20 +76,7 @@ export function Section({
           }
         }
       >
-        {Children.toArray(children).map((row, index) => (
-          <Fragment key={index}>
-            {isIos && index > 0 && (
-              <View
-                style={{
-                  height: StyleSheet.hairlineWidth,
-                  marginLeft: space.lg,
-                  backgroundColor: colors.border,
-                }}
-              />
-            )}
-            {row}
-          </Fragment>
-        ))}
+        <Rows>{children}</Rows>
       </View>
       {footers.map((footer) => (
         <Text
@@ -93,6 +110,7 @@ export function SettingRow({
   testID?: string;
 }) {
   const { colors, type, space, size } = useTheme();
+  const iconScale = useIconScale();
   return (
     <Pressable
       accessible
@@ -123,7 +141,11 @@ export function SettingRow({
         </Text>
       </View>
       {isIos && onPress && (
-        <Ionicons name="chevron-forward" size={size.iconSmall} color={colors.textSecondary} />
+        <Ionicons
+          name="chevron-forward"
+          size={size.iconSmall * iconScale}
+          color={colors.textSecondary}
+        />
       )}
     </Pressable>
   );
@@ -142,6 +164,7 @@ export function ChoiceRow({
   testID?: string;
 }) {
   const { colors, type, space, size } = useTheme();
+  const iconScale = useIconScale();
   return (
     <Pressable
       testID={testID}
@@ -164,12 +187,14 @@ export function ChoiceRow({
       {!isIos && (
         <Ionicons
           name={checked ? 'radio-button-on' : 'radio-button-off'}
-          size={size.icon}
+          size={size.icon * iconScale}
           color={checked ? colors.accent : colors.borderStrong}
         />
       )}
       <Text style={[type.body, styles.fill, { color: colors.text }]}>{label}</Text>
-      {isIos && checked && <Ionicons name="checkmark" size={size.icon} color={colors.accent} />}
+      {isIos && checked && (
+        <Ionicons name="checkmark" size={size.icon * iconScale} color={colors.accent} />
+      )}
     </Pressable>
   );
 }

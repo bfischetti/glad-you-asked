@@ -8,7 +8,7 @@ import {
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { formatTime } from '@/i18n/format';
-import { ChoiceRow } from '@/ui/GroupedList';
+import { ChoiceRow, Rows } from '@/ui/GroupedList';
 
 export type TimingKind = keyof NotificationTimings;
 
@@ -30,25 +30,33 @@ export function TimingChoices({
 }) {
   const time = timeAt(MORNING_HOUR);
   if (kind === 'before') {
-    return BEFORE_TIMINGS.map((timing) => (
-      <ChoiceRow
-        key={timing}
-        testID={`timing-${timing}`}
-        label={t(`settings.before.${timing}`, { time })}
-        checked={timings?.before === timing}
-        onPress={() => onChoose('before', timing)}
-      />
-    ));
+    return (
+      <Rows>
+        {BEFORE_TIMINGS.map((timing) => (
+          <ChoiceRow
+            key={timing}
+            testID={`timing-${timing}`}
+            label={t(`settings.before.${timing}`, { time })}
+            checked={timings?.before === timing}
+            onPress={() => onChoose('before', timing)}
+          />
+        ))}
+      </Rows>
+    );
   }
-  return AFTER_TIMINGS.map((timing) => (
-    <ChoiceRow
-      key={timing}
-      testID={`timing-${timing}`}
-      label={t(`settings.after.${timing}`, { time })}
-      checked={timings?.after === timing}
-      onPress={() => onChoose('after', timing)}
-    />
-  ));
+  return (
+    <Rows>
+      {AFTER_TIMINGS.map((timing) => (
+        <ChoiceRow
+          key={timing}
+          testID={`timing-${timing}`}
+          label={t(`settings.after.${timing}`, { time })}
+          checked={timings?.after === timing}
+          onPress={() => onChoose('after', timing)}
+        />
+      ))}
+    </Rows>
+  );
 }
 
 /** What to know before choosing: when the time moves, and that planned Meetups don't change. */

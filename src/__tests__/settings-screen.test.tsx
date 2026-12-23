@@ -145,6 +145,7 @@ describe('timing picker screen (iOS)', () => {
     await fireEvent.press(screen.getByLabelText(/^Next morning/));
     expect(screen.getByLabelText(/^Next morning/)).toBeChecked();
     expect(screen.getByLabelText('3 hours after')).not.toBeChecked();
+    expect(screen.getAllByTestId('row-separator')).toHaveLength(3);
     expect([...db.rows.values()]).toEqual(['nextMorning']);
   });
 
