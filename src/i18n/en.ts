@@ -9,6 +9,9 @@ export const en = {
   common: {
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
+    cancel: 'Cancel',
+    comingSoon: 'Coming soon',
+    home: 'Home',
   },
   // Patterns only: {{date}}, {{time}} and {{relative}} come from src/i18n/format.ts.
   date: {
@@ -31,6 +34,7 @@ export const en = {
     },
   },
   home: {
+    settings: 'Settings',
     placeholder: 'Your notebook is ready.',
   },
   notif: {
@@ -41,6 +45,48 @@ export const en = {
     followups_one: '{{count}} follow-up',
     followups_other: '{{count}} follow-ups',
     after: 'What do you remember about {{names}}?',
+  },
+  settings: {
+    title: 'Settings',
+    rowA11y: '{{label}}, {{value}}',
+    reminders: 'Reminders',
+    remindersFooter: "We'll never put what you wrote in a notification.",
+    before: {
+      title: 'Before a meetup',
+      '1h': '1 hour before',
+      '2h': '2 hours before',
+      '3h': '3 hours before',
+      morning: 'Morning of ({{time}})',
+      helper:
+        "If that's before {{time}}, you'll get it at {{time}} instead, as long as that's still before the meetup.",
+    },
+    after: {
+      title: 'After a meetup',
+      '1h': '1 hour after',
+      '2h': '2 hours after',
+      '3h': '3 hours after',
+      nextMorning: 'Next morning ({{time}})',
+      helper:
+        "If that's between {{quietStart}} and {{quietEnd}}, you'll get it at {{quietEnd}} instead.",
+    },
+    value: {
+      '1h': '1 hour',
+      '2h': '2 hours',
+      '3h': '3 hours',
+      morning: 'Morning of',
+      nextMorning: 'Next morning',
+    },
+    pickerFooter: 'Already planned meetups keep their reminders.',
+    backup: 'Backup',
+    privacy: 'Privacy',
+    appLock: 'App lock',
+    about: 'About',
+    version: 'Version',
+    versionValue: '{{version}} ({{build}})',
+    aboutFooter: 'Your notes stay on this phone.',
+  },
+  snackbar: {
+    settingFailed: "Couldn't save the setting. Try again.",
   },
 } as const;
 

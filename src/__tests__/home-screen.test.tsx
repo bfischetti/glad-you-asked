@@ -3,10 +3,25 @@ import { render, screen } from '@testing-library/react-native';
 import HomeScreen from '../../app/index';
 import { t } from '@/i18n';
 
+jest.mock('expo-router', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    // Renders the native header's title and right button in place.
+    Stack: {
+      Screen: ({ options }: { options: { title: string; headerRight: () => React.ReactNode } }) => (
+        <View accessibilityLabel={options.title}>{options.headerRight()}</View>
+      ),
+    },
+    useRouter: () => ({ push: jest.fn() }),
+  };
+});
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+
 describe('HomeScreen placeholder', () => {
-  it('shows the app name and placeholder text from i18n', async () => {
+  it('shows the app name, placeholder text and Settings button from i18n', async () => {
     await render(<HomeScreen />);
-    expect(screen.getByText(t('app.name'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(t('app.name'))).toBeOnTheScreen();
     expect(screen.getByText(t('home.placeholder'))).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: t('home.settings') })).toBeOnTheScreen();
   });
 });
