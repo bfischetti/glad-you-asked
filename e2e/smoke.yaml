@@ -1,0 +1,19 @@
+# Smoke test: the dev build opens, connects to Metro and shows the placeholder home.
+# Run: npm run e2e (see README "End-to-end tests").
+appId: com.bfischetti.gladyouasked
+env:
+  METRO_URL: http://localhost:8090
+---
+- launchApp:
+    clearState: true
+- openLink: gladyouasked://expo-development-client/?url=${METRO_URL}
+- runFlow:
+    when:
+      visible: Continue
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Your notebook is ready.
+    timeout: 60000
+- assertVisible: Glad You Asked
+- takeScreenshot: smoke-home
