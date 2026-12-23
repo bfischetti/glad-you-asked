@@ -16,10 +16,11 @@ appId: com.bfischetti.gladyouasked
     commands:
       - tapOn: '${output.yesterday.day}( ${output.yesterday.month}.*)?'
       - tapOn: OK
-# iOS: inline calendar in a sheet; picking a day closes it.
+# iOS: inline calendar in a sheet; picking a day closes it. The region decides whether a day
+# reads "December 22" or "22. December".
 - runFlow:
     when:
       platform: iOS
     commands:
-      - tapOn: '.*${output.yesterday.month} ${output.yesterday.day}\b.*'
+      - tapOn: '.*\b(${output.yesterday.month} ${output.yesterday.day}|${output.yesterday.day}\.? ${output.yesterday.month})\b.*'
 - assertVisible: '.*Spoke on Yesterday.*'
