@@ -35,6 +35,9 @@ type Focus = EditorState['focus'];
  */
 const DOUBLE_TAP_GUARD_MS = 600;
 
+/** Above and below a Bullet's text, so it is easy to tap. Its dot starts as low. */
+const INPUT_PADDING = 12;
+
 interface CaptureNoteProps {
   friendId: string;
   /** Which Friend this is (from 1) when there are several; adds the counter and Skip. */
@@ -239,7 +242,7 @@ export function CaptureNote({
           <View style={{ gap: theme.space.xs }}>
             {bullets.map((text, index) => (
               <View key={index} style={[styles.bullet, { gap: theme.space.sm }]}>
-                <AppText color="textSecondary" importantForAccessibility="no">
+                <AppText color="textSecondary" importantForAccessibility="no" style={styles.dot}>
                   •
                 </AppText>
                 <TextInput
@@ -337,6 +340,7 @@ export function CaptureNote({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   bullet: { flexDirection: 'row', alignItems: 'flex-start' },
-  input: { flex: 1, paddingVertical: 12, textAlignVertical: 'top' },
+  dot: { paddingTop: INPUT_PADDING },
+  input: { flex: 1, paddingVertical: INPUT_PADDING, textAlignVertical: 'top' },
   accessory: { flexDirection: 'row', alignItems: 'center' },
 });
