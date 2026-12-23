@@ -23,6 +23,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - Fixed tags: `#followup`, `#situation`, `#sensitive`. **`#person` is not a fixed tag** (it's free-form if typed).
 - A bullet with both `#followup` and `#situation` is listed under Follow-ups.
 - Ticking moves an item out of the Brief's open lists; it stays struck through in its Note with "done 3 Jan" and can be unticked from either place.
+- Merging two Bullets (Backspace at the start of a Bullet) where one is Open and one is Done gives an **Open** Bullet: never hide an open item by accident.
 - Open Follow-ups older than **90 days** (from their Note's Spoke on date) are shown faded. Tunable constant.
 - Sensitive Follow-ups still count in notification text ("2 follow-ups"); notification text never includes content.
 - Tag chips above the keyboard: the three fixed tags first, then the owner's most-used free-form tags.
