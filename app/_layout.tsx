@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { DATABASE_NAME, initDatabase } from '@/db';
 import { notebookDirectory } from '@/db/notebookDirectory';
+import { NotificationTaps } from '@/notifications/NotificationTaps';
 import { startReminders } from '@/notifications/reminders';
 import { SnackbarHost } from '@/ui/SnackbarHost';
 
@@ -33,6 +34,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="capture" options={{ presentation: 'modal', gestureEnabled: false }} />
         </Stack>
+        <NotificationTaps />
       </SnackbarHost>
       <StatusBar style="auto" />
     </SQLiteProvider>

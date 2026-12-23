@@ -219,6 +219,21 @@ async function scheduleAgain(db: SqlDatabase, pending: readonly StoredReminder[]
   }
 }
 
+/** Dev builds only, for `app/dev/notify.tsx`: fires the earliest Meetup's notification soon. */
+export function notifySoonForTesting(
+  db: SqlDatabase,
+  kind: ReminderKind,
+  seconds: number,
+): Promise<void> {
+  return inTurn(async () => {
+    const now = Date.now();
+    const [meetup] = await listMeetupsFrom(db, new Date(now - LATEST_AFTER_MS));
+    if (!meetup) throw new Error('Plan a Meetup first.');
+    await ensureChannel();
+    await schedule(db, meetup, kind, new Date(now + seconds * 1000));
+  });
+}
+
 /**
  * Without a time it is too soon for one. That goes on record as if it had just fired, so a
  * later change in Settings doesn't bring it up.
