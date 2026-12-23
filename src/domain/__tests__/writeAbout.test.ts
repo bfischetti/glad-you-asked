@@ -1,5 +1,5 @@
 import { searchFriends } from '../friendSearch';
-import { returnKeyAction } from '../writeAbout';
+import { returnKeyAction, shortenName, togglePicked } from '../writeAbout';
 
 const friend = (name: string, archived = false) => ({ name, archived, lastInTouch: null });
 
@@ -26,5 +26,25 @@ describe('returnKeyAction (Return in the search box)', () => {
 
   it('does nothing with nothing typed', () => {
     expect(returnKeyAction(searchFriends([friend('Martín')], ''))).toBeNull();
+  });
+});
+
+describe('togglePicked', () => {
+  it('adds at the end and removes on a second tap', () => {
+    expect(togglePicked(['a'], 'b')).toEqual(['a', 'b']);
+    expect(togglePicked(['a', 'b', 'c'], 'b')).toEqual(['a', 'c']);
+  });
+});
+
+describe('shortenName', () => {
+  it('keeps names of up to 16 characters', () => {
+    expect(shortenName('Martín')).toBe('Martín');
+    expect(shortenName('A'.repeat(16))).toBe('A'.repeat(16));
+  });
+
+  it('cuts longer ones to 16 characters, "…" included', () => {
+    expect(shortenName('Lucía Fernández-Oyarzábal')).toBe('Lucía Fernández…');
+    expect(shortenName('Maria del Carmen Sanchez')).toBe('Maria del Carme…');
+    expect(shortenName('Maria del Carme Sanchez')).toBe('Maria del Carme…');
   });
 });

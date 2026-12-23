@@ -1,0 +1,79 @@
+# Write about… several Friends: add Martin, Lucia and Ana, write for Martin, skip
+# Lucia, write for Ana. Only Martin and Ana end up in touch today.
+# Run: maestro test -e METRO_PORT=<port> e2e/write-about-several.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible: Type a name to add your first friend.
+    timeout: 10000
+- inputText: Martin
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: Remove Martin
+    timeout: 10000
+- inputText: Lucia
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: Remove Lucia
+    timeout: 10000
+- inputText: Ana
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: Remove Ana
+    timeout: 10000
+- assertVisible: '.*Spoke on Today.*'
+- takeScreenshot: write-about-several-picked
+- tapOn:
+    id: write-go
+
+- extendedWaitUntil:
+    visible: What do you remember about Martin?
+    timeout: 10000
+- assertVisible: Friend 1 of 3
+- assertVisible: Applies to all 3 notes
+- inputText: New job
+- takeScreenshot: write-about-several-first
+- tapOn:
+    id: capture-save
+
+- extendedWaitUntil:
+    visible: What do you remember about Lucia?
+    timeout: 10000
+- assertVisible: Friend 2 of 3
+- tapOn:
+    id: capture-skip
+
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- inputText: Moving in May
+- assertVisible:
+    id: bullet-0
+    text: Moving in May
+- tapOn:
+    id: capture-save
+
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 10000
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible: Martin, in touch today
+    timeout: 10000
+- assertVisible: Ana, in touch today
+- assertVisible: Lucia, no notes yet
+- takeScreenshot: write-about-several-saved

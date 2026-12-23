@@ -18,6 +18,8 @@ appId: com.bfischetti.gladyouasked
 - inputText: Ana
 - tapOn:
     id: write-add
+- tapOn:
+    id: write-go
 
 - extendedWaitUntil:
     visible: What do you remember about Ana?

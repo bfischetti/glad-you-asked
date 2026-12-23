@@ -10,6 +10,8 @@ interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
   icon?: ComponentProps<typeof Ionicons>['name'];
+  /** After the label, e.g. an arrow for "goes on to the next step". */
+  trailingIcon?: ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
   /** `dock`: full-width, 56 high. `compact`: the accessory-bar size. */
   size?: 'dock' | 'compact';
@@ -21,6 +23,7 @@ export function PrimaryButton({
   label,
   onPress,
   icon,
+  trailingIcon,
   disabled,
   size = 'dock',
   testID,
@@ -52,6 +55,9 @@ export function PrimaryButton({
         <AppText variant="bodyStrong" color="onAccent">
           {label}
         </AppText>
+        {trailingIcon ? (
+          <Ionicons name={trailingIcon} size={theme.size.iconSmall} color={theme.colors.onAccent} />
+        ) : null}
       </View>
     </Pressable>
   );

@@ -29,19 +29,25 @@ type Focus = EditorState['focus'];
 
 interface CaptureNoteProps {
   friendId: string;
+  /** Which Friend this is (from 1) when there are several; adds the counter and Skip. */
+  position?: { readonly index: number; readonly total: number };
   spokeOn: LocalDate;
   onSpokeOnChange: (date: LocalDate) => void;
   /** Writes the Note. When it fails, the text stays on screen with an error. */
   onSave: (bullets: readonly string[]) => Promise<void>;
+  /** Goes on without saving. Only offered when there are several Friends. */
+  onSkip: () => void;
   onCancel: () => void;
 }
 
 /** Write the Bullets of one Note about one Friend (docs/design/screens/03). */
 export function CaptureNote({
   friendId,
+  position,
   spokeOn,
   onSpokeOnChange,
   onSave,
+  onSkip,
   onCancel,
 }: CaptureNoteProps) {
   const db = useSQLiteContext();
@@ -143,7 +149,21 @@ export function CaptureNote({
     >
       <KeyboardFrame>
         <View style={{ paddingHorizontal: theme.size.screenPadding }}>
-          <ModalHeader onClose={close} />
+          <ModalHeader
+            onClose={close}
+            title={position ? t('capture.counter', position) : undefined}
+            titleA11y={position ? t('capture.counterA11y', position) : undefined}
+            action={
+              position
+                ? {
+                    label: t('capture.skip'),
+                    onPress: onSkip,
+                    disabled: saving,
+                    testID: 'capture-skip',
+                  }
+                : undefined
+            }
+          />
           {failed ? (
             <ErrorBanner message={t('capture.error.save')} onRetry={() => void save()} />
           ) : null}
@@ -160,7 +180,14 @@ export function CaptureNote({
           <AppText variant="title" accessibilityRole="header">
             {friend ? t('capture.prompt', { name: friend.name }) : ''}
           </AppText>
-          <SpokeOnChip value={spokeOn} onChange={onSpokeOnChange} />
+          <View style={{ gap: theme.space.xs }}>
+            <SpokeOnChip value={spokeOn} onChange={onSpokeOnChange} />
+            {position?.index === 1 ? (
+              <AppText variant="footnote" color="textSecondary">
+                {t('capture.appliesToAll', { count: position.total })}
+              </AppText>
+            ) : null}
+          </View>
 
           <View style={{ gap: theme.space.xs }}>
             {bullets.map((text, index) => (
@@ -236,7 +263,7 @@ export function CaptureNote({
           <PrimaryButton
             testID="capture-save"
             size="compact"
-            label={t('capture.save')}
+            label={t(position && position.index < position.total ? 'capture.next' : 'capture.save')}
             onPress={() => void save()}
             disabled={saving}
           />

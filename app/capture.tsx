@@ -1,29 +1,25 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { saveStandaloneNote } from '@/db/notes';
-import { toLocalDate } from '@/domain/localDate';
-import { CaptureNote } from '@/ui/CaptureNote';
+import { CaptureSequence } from '@/ui/CaptureSequence';
 
-/** Capture: write one Standalone note (docs/design/screens/03). */
+/** Capture: one Standalone note for each Friend picked in "Write about…" (docs/design/screens/03). */
 export default function CaptureScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const { friendId } = useLocalSearchParams<{ friendId: string }>();
-  const [spokeOn, setSpokeOn] = useState(() => toLocalDate(new Date()));
+  /** `friendIds` is a comma-separated list, in the order picked. */
+  const params = useLocalSearchParams<{ friendIds: string; spokeOn: string }>();
+  const friendIds = useMemo(() => params.friendIds.split(','), [params.friendIds]);
   const close = useCallback(() => router.back(), [router]);
 
   return (
-    <CaptureNote
-      friendId={friendId}
-      spokeOn={spokeOn}
-      onSpokeOnChange={setSpokeOn}
-      onSave={async (bullets) => {
-        await saveStandaloneNote(db, { friendId, spokeOn, bullets });
-        close();
-      }}
-      onCancel={close}
+    <CaptureSequence
+      friendIds={friendIds}
+      initialSpokeOn={params.spokeOn}
+      saveNote={(note) => saveStandaloneNote(db, note)}
+      onClose={close}
     />
   );
 }

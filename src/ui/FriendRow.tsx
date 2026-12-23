@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
@@ -13,12 +14,15 @@ interface FriendRowProps {
   onPress?: () => void;
   /** Show the iOS chevron (rows that open the Brief). */
   chevron?: boolean;
+  /** For rows that pick Friends: whether this one is. Adds the ○ / ✓ mark. */
+  picked?: boolean;
   testID?: string;
 }
 
 /** Friend row (DESIGN §9 Rows): name in bodyStrong, detail in callout, min height 64. */
-export function FriendRow({ name, detail, onPress, chevron, testID }: FriendRowProps) {
+export function FriendRow({ name, detail, onPress, chevron, picked, testID }: FriendRowProps) {
   const theme = useTheme();
+  const label = `${name}, ${detail}`;
   const content = (
     <>
       <View style={styles.grow}>
@@ -36,6 +40,13 @@ export function FriendRow({ name, detail, onPress, chevron, testID }: FriendRowP
           color={theme.colors.textSecondary}
         />
       ) : null}
+      {picked !== undefined ? (
+        <Ionicons
+          name={picked ? 'checkmark-circle' : 'ellipse-outline'}
+          size={theme.size.icon}
+          color={picked ? theme.colors.accent : theme.colors.textSecondary}
+        />
+      ) : null}
     </>
   );
   const base = [
@@ -50,7 +61,7 @@ export function FriendRow({ name, detail, onPress, chevron, testID }: FriendRowP
 
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel={`${name}, ${detail}`} testID={testID} style={base}>
+      <View accessible accessibilityLabel={label} testID={testID} style={base}>
         {content}
       </View>
     );
@@ -58,7 +69,7 @@ export function FriendRow({ name, detail, onPress, chevron, testID }: FriendRowP
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${detail}`}
+      accessibilityLabel={picked ? t('write.pickedA11y', { name: label }) : label}
       testID={testID}
       onPress={onPress}
       android_ripple={{ color: theme.colors.surfacePressed }}
