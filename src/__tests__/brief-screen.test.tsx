@@ -5,6 +5,7 @@ import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
 import { deleteNote } from '@/db/notes';
+import { listRelations } from '@/db/relations';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
 import { haptic } from '@/ui/haptics';
 import { SnackbarHost, useSnackbar } from '@/ui/SnackbarHost';
@@ -43,6 +44,7 @@ jest.mock('@/i18n/device', () => ({
 }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/friends', () => ({ getFriend: jest.fn(), unarchiveFriend: jest.fn() }));
+jest.mock('@/db/relations', () => ({ listRelations: jest.fn(async () => []) }));
 jest.mock('@/db/notes', () => ({ deleteNote: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
 
@@ -95,7 +97,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('Brief', () => {
-  it('shows the name and Last in touch, then Follow-ups, Situations and Notes in order', async () => {
+  it('shows the name and Last in touch, then each section in order', async () => {
     await openBrief([
       note('n-1', '2026-12-12', open('b-1', 'Ask about Rome #followup'), plain('b-2', 'New job')),
       note('n-2', '2026-12-02', open('b-3', "Mum's surgery #situation", 'situation')),
@@ -106,6 +108,7 @@ describe('Brief', () => {
       'Martín',
       'Follow-ups',
       'Situations',
+      'Relations',
       'Notes',
     ]);
     expect(within(screen.getByTestId('brief-followups')).getByText('12 Dec')).toBeOnTheScreen();
@@ -395,5 +398,54 @@ describe("a Note's menu", () => {
     expect(deleteNote).toHaveBeenCalledWith(mockDb, 'n-1');
     expect(await screen.findByText('Note deleted')).toBeOnTheScreen();
     expect(screen.queryByText('Loves jazz')).toBeNull();
+  });
+});
+
+describe('Relations', () => {
+  const none = { relation: null, note: null };
+  beforeEach(() => {
+    mockParams = { id: 'f-1' };
+    jest.mocked(getFriend).mockResolvedValue(martin);
+    jest
+      .mocked(listBriefNotes)
+      .mockResolvedValue([note('n-1', '2026-12-12', plain('b-1', 'Met Luis #person'))]);
+  });
+  afterEach(() => jest.mocked(listRelations).mockResolvedValue([]));
+
+  it('shows them in order between Situations and Notes, and opens one to edit', async () => {
+    jest.mocked(listRelations).mockResolvedValue([
+      { id: 'r-1', name: 'Sofía', relation: 'daughter', note: 'born 2022' },
+      { id: 'r-2', name: 'Bruno', ...none },
+    ]);
+    await render(<BriefScreen />);
+    const section = within(await screen.findByTestId('brief-relations'));
+    expect(section.getByText('Sofía · daughter')).toBeOnTheScreen();
+    expect(section.getByText('born 2022')).toBeOnTheScreen();
+    expect(section.getAllByRole('button').map((row) => row.props.accessibilityLabel)).toEqual([
+      'Add relation',
+      'Sofía, daughter, born 2022',
+      'Bruno',
+    ]);
+    const headings = screen.getAllByRole('header').map((heading) => heading.props.children);
+    expect(headings.slice(-3)).toEqual(['Situations', 'Relations', 'Notes']);
+    await fireEvent.press(section.getByText('Sofía · daughter'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({
+      pathname: '/relation',
+      params: { friendId: 'f-1', relationId: 'r-1' },
+    });
+  });
+
+  it('suggests nothing from Notes, and offers to add the first', async () => {
+    await render(<BriefScreen />);
+    const section = within(await screen.findByTestId('brief-relations'));
+    expect(
+      section.getByText("No relations yet. Add the people in Martín's life you want to remember."),
+    ).toBeOnTheScreen();
+    expect(section.queryByText(/Luis/)).toBeNull();
+    await fireEvent.press(section.getByLabelText('Add relation'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({
+      pathname: '/relation',
+      params: { friendId: 'f-1' },
+    });
   });
 });

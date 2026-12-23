@@ -5,6 +5,7 @@ import { LayoutAnimation } from 'react-native';
 
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
+import { listRelations, type Relation } from '@/db/relations';
 import type { SqlDatabase } from '@/db/tx';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
 import { motion } from '@/theme/tokens';
@@ -13,13 +14,20 @@ import { useReduceMotion } from '@/ui/useReduceMotion';
 interface BriefData {
   friend: FriendListItem;
   notes: BriefNote[];
+  relations: Relation[];
 }
 
 const ignore = () => {};
 
 async function readBrief(db: SqlDatabase, friendId: string): Promise<BriefData | null> {
   const friend = await getFriend(db, friendId);
-  return friend && { friend, notes: await listBriefNotes(db, friendId) };
+  return (
+    friend && {
+      friend,
+      notes: await listBriefNotes(db, friendId),
+      relations: await listRelations(db, friendId),
+    }
+  );
 }
 
 function withBullet(

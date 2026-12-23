@@ -24,6 +24,10 @@ export default function RootLayout() {
           <Stack.Screen name="write" options={{ presentation: 'modal' }} />
           <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="meetup/[id]/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="relation"
+            options={{ presentation: 'modal', gestureEnabled: false }}
+          />
           <Stack.Screen name="capture" options={{ presentation: 'modal', gestureEnabled: false }} />
         </Stack>
       </SnackbarHost>

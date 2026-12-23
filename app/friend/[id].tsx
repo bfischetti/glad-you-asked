@@ -10,7 +10,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -20,6 +20,7 @@ import {
   type OpenItem,
   type ShownNote,
 } from '@/domain/brief';
+import type { Relation } from '@/db/relations';
 import { toLocalDate, type LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
@@ -28,6 +29,7 @@ import { friendDetail, noteHeading, openItemDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
+import { RelationRow } from '@/ui/brief/RelationRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
 import { useBrief } from '@/ui/brief/useBrief';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
@@ -38,15 +40,17 @@ import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
 import { useSnackbar } from '@/ui/SnackbarHost';
 import { haptic } from '@/ui/haptics';
+import { TextButton } from '@/ui/TextButton';
 import { useDeleteNote } from '@/ui/useDeleteNote';
+import { relationRoute } from '@/ui/relationRoute';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
 /** How long a source Note stays highlighted after a long-press on its open item. */
 const HIGHLIGHT_MS = 2000;
 
 /**
- * The Brief (docs/design/screens/04): open Follow-ups, open Situations, recent Notes.
- * Relations (#21) go between Situations and Notes; the header's ⋯ menu and
+ * The Brief (docs/design/screens/04): open Follow-ups, open Situations, Relations, recent Notes.
+ * The header's ⋯ menu and
  * the Tag filter come with archive/delete and #20.
  */
 export default function BriefScreen() {
@@ -145,6 +149,9 @@ export default function BriefScreen() {
           loading={problem === null}
           friendName={name}
           notes={data?.notes ?? null}
+          relations={data?.relations ?? []}
+          onAddRelation={() => router.push(relationRoute(id))}
+          onEditRelation={(relationId) => router.push(relationRoute(id, relationId))}
           lingering={lingering}
           today={today}
           onSetDone={(bulletId, done) => void onSetDone(bulletId, done)}
@@ -169,6 +176,9 @@ interface BriefBodyProps {
   loading: boolean;
   friendName: string;
   notes: BriefNote[] | null;
+  relations: readonly Relation[];
+  onAddRelation: () => void;
+  onEditRelation: (relationId: string) => void;
   lingering: ReadonlySet<string>;
   today: LocalDate;
   onSetDone: (bulletId: string, done: boolean) => void;
@@ -180,6 +190,9 @@ function BriefBody({
   loading,
   friendName,
   notes,
+  relations,
+  onAddRelation,
+  onEditRelation,
   lingering,
   today,
   onSetDone,
@@ -291,6 +304,32 @@ function BriefBody({
             empty={t('brief.situationsEmpty')}
             renderItem={(item) => openRow(item, 'situation')}
           />
+          <View testID="brief-relations">
+            <SectionHeading
+              icon="people-outline"
+              title={t('brief.relations')}
+              action={
+                <TextButton
+                  testID="add-relation"
+                  label={t('brief.addRelation')}
+                  accessibilityLabel={t('brief.addRelationA11y')}
+                  onPress={onAddRelation}
+                />
+              }
+            />
+            {relations.length === 0 ? (
+              <AppText color="textSecondary">
+                {t('brief.relationsEmpty', { name: friendName })}
+              </AppText>
+            ) : null}
+            {relations.map((relation) => (
+              <RelationRow
+                key={relation.id}
+                relation={relation}
+                onPress={() => onEditRelation(relation.id)}
+              />
+            ))}
+          </View>
           <View
             testID="brief-notes"
             style={{ gap: theme.space.md }}
@@ -369,10 +408,12 @@ function SectionHeading({
   icon,
   title,
   count = 0,
+  action,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   title: string;
   count?: number;
+  action?: ReactNode;
 }) {
   const theme = useTheme();
   return (
@@ -389,6 +430,7 @@ function SectionHeading({
           {count}
         </AppText>
       ) : null}
+      {action}
     </View>
   );
 }
@@ -415,32 +457,7 @@ function ArchivedBanner({ name, onUnarchive }: { name: string; onUnarchive: () =
   );
 }
 
-function TextButton({
-  label,
-  onPress,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  testID?: string;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[styles.button, { minHeight: theme.size.minTapTarget }]}
-    >
-      <AppText variant="bodyStrong" color="accentText">
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center' },
-  button: { alignItems: 'center', justifyContent: 'center' },
 });

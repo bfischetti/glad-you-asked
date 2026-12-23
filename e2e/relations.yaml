@@ -1,0 +1,101 @@
+# Add two Relations on a Friend's Brief, edit one, restart, then remove it. Cancelling
+# keeps it.
+# Run: maestro test -e METRO_PORT=<port> e2e/relations.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: 'Loves jazz'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 10000
+- tapOn: '.*Ana.*in touch today.*'
+- extendedWaitUntil:
+    visible:
+      id: add-relation
+    timeout: 10000
+
+- assertVisible: No relations yet.*
+
+- tapOn:
+    id: add-relation
+- extendedWaitUntil:
+    visible: in Ana's life
+    timeout: 10000
+- inputText: Sofia
+- pressKey: Enter
+- inputText: daughter
+- pressKey: Enter
+- inputText: born 2022
+- takeScreenshot: relation-add
+- tapOn:
+    id: relation-save
+- extendedWaitUntil:
+    visible: Sofia, daughter, born 2022
+    timeout: 10000
+
+- tapOn:
+    id: add-relation
+- extendedWaitUntil:
+    visible: in Ana's life
+    timeout: 10000
+- inputText: Luis
+- tapOn:
+    id: relation-save
+- extendedWaitUntil:
+    visible: Luis
+    timeout: 10000
+- takeScreenshot: relations
+
+- tapOn: Luis
+- extendedWaitUntil:
+    visible: Edit relation
+    timeout: 10000
+- tapOn:
+    id: relation-relation
+- inputText: boss
+- tapOn:
+    id: relation-save
+- extendedWaitUntil:
+    visible: Luis, boss
+    timeout: 10000
+
+# Still there after a restart.
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 60000
+- tapOn: '.*Ana.*in touch today.*'
+- extendedWaitUntil:
+    visible: Luis, boss
+    timeout: 10000
+- assertVisible: Sofia, daughter, born 2022
+
+- tapOn: Luis, boss
+- extendedWaitUntil:
+    visible:
+      id: relation-remove
+    timeout: 10000
+- tapOn:
+    id: relation-remove
+- assertVisible: Remove Luis from Ana's relations\?
+- tapOn: (?i)Cancel
+- tapOn:
+    id: relation-remove
+- tapOn: (?i)Remove
+- extendedWaitUntil:
+    notVisible: Luis, boss
+    timeout: 10000
+- assertVisible: Sofia, daughter, born 2022
+- takeScreenshot: relation-removed
