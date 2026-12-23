@@ -1,7 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme/useTheme';
+
+import { DecorativeIcon } from './DecorativeIcon';
 
 type FriendSearchBoxProps = Pick<
   TextInputProps,
@@ -24,7 +25,11 @@ export function FriendSearchBox({ placeholder, ...input }: FriendSearchBoxProps)
         },
       ]}
     >
-      <Ionicons name="search" size={theme.size.iconSmall} color={theme.colors.textSecondary} />
+      <DecorativeIcon
+        name="search"
+        size={theme.size.iconSmall}
+        color={theme.colors.textSecondary}
+      />
       <TextInput
         {...input}
         submitBehavior="submit"

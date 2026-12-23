@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 
+import { DecorativeIcon } from './DecorativeIcon';
 import { AppText } from './AppText';
 
 interface ErrorBannerProps {
@@ -27,7 +27,11 @@ export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
         },
       ]}
     >
-      <Ionicons name="alert-circle-outline" size={theme.size.icon} color={theme.colors.danger} />
+      <DecorativeIcon
+        name="alert-circle-outline"
+        size={theme.size.icon}
+        color={theme.colors.danger}
+      />
       <AppText variant="callout" style={styles.text}>
         {message}
       </AppText>

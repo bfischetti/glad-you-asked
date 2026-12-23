@@ -37,6 +37,8 @@ export function PrimaryButton({
   return (
     <Pressable
       accessibilityRole="button"
+      // Without it, the icon's glyph becomes part of the name read out.
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
