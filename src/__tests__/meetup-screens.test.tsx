@@ -345,7 +345,7 @@ describe('Edit meetup', () => {
     expect(deleteMeetup).toHaveBeenCalledWith(mockDb, 'm-1');
     expect(cancelReminders).toHaveBeenCalledWith('m-1');
     expect(mockShowSnackbar).toHaveBeenCalledWith('Meetup deleted');
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it('opens one dialog on a double tap, and can ask again after Cancel', async () => {
@@ -370,6 +370,6 @@ describe('Edit meetup', () => {
     await fireEvent.press(await screen.findByText('Delete meetup'));
     await dialog().press('Delete');
     expect(mockShowSnackbar).toHaveBeenCalledWith("Couldn't update. Try again.");
-    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 });

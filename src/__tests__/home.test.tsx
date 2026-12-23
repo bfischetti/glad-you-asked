@@ -225,7 +225,7 @@ describe('Upcoming', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/meetup/new');
   });
 
-  it("opens the Friend's Brief for one Friend, and the Meetup for several", async () => {
+  it("opens the Friend's Brief for one Friend, and the Combined brief for several", async () => {
     jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight, group]);
     await render(<HomeScreen />);
     await fireEvent.press(await screen.findByTestId('upcoming-m-1'));
@@ -235,7 +235,7 @@ describe('Upcoming', () => {
     });
     await fireEvent.press(screen.getByTestId('upcoming-m-2'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({
-      pathname: '/meetup/[id]/edit',
+      pathname: '/meetup/[id]/brief',
       params: { id: 'm-2' },
     });
   });

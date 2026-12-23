@@ -1,5 +1,6 @@
 import type { FormatContext } from '../format';
 import {
+  meetupTitle,
   attendeeNames,
   upcomingDayLabel,
   doneLabel,
@@ -107,4 +108,19 @@ it('attendeeNames names at most two Friends and counts the rest', () => {
   expect(attendeeNames(['Martín'])).toBe('Martín');
   expect(attendeeNames(['Martín', 'Lucía'])).toBe('Martín and Lucía');
   expect(attendeeNames(['Martín', 'Lucía', 'Ana', 'Ben'])).toBe('Martín, Lucía +2');
+});
+
+describe('meetupTitle', () => {
+  const now = new Date(2026, 11, 23, 15);
+  const local: FormatContext = { locale: 'en-GB', uses24hourClock: true };
+  it.each([
+    [new Date(2026, 11, 23, 20), 'Today, 20:00'],
+    [new Date(2026, 11, 24, 13, 30), 'Tomorrow, 13:30'],
+    [new Date(2026, 11, 28, 20), 'Mon 28 Dec, 20:00'],
+    [new Date(2026, 11, 22, 20), 'Tue 22 Dec, 20:00'],
+    [new Date(2027, 0, 2, 20), 'Sat 2 Jan 2027, 20:00'],
+  ])('reads %s as "%s"', (startsAt, title) => {
+    // Some engines put a comma after the weekday.
+    expect(meetupTitle(startsAt, now, local).replace(/^(\w{3}),/, '$1')).toBe(title);
+  });
 });

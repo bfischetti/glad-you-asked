@@ -14,6 +14,7 @@ import {
   formatLocalDate,
   formatRelativeDay,
   formatTime,
+  formatWeekdayDate,
   formatWeekdayDay,
   type FormatContext,
 } from './format';
@@ -76,6 +77,18 @@ export function upcomingDayLabel(startsAt: Date, now: Date, ctx: FormatContext):
   if (days <= 0) return t('common.today');
   if (days === 1) return t('common.tomorrow');
   return days < 7 ? formatWeekdayDay(startsAt, ctx) : formatDate(startsAt, { ...ctx, now });
+}
+
+/** When a Meetup is, in full: "Today, 20:00", "Sat 28 Dec, 13:30". Past ones have their date. */
+export function meetupTitle(startsAt: Date, now: Date, ctx: FormatContext): string {
+  const days = daysBetween(toLocalDate(now), toLocalDate(startsAt));
+  const day =
+    days === 0
+      ? t('common.today')
+      : days === 1
+        ? t('common.tomorrow')
+        : formatWeekdayDate(startsAt, { ...ctx, now });
+  return t('combined.title', { day, time: formatTime(startsAt, ctx) });
 }
 
 /** A Meetup's Friends in one line: at most two names, then "+N" for the rest. */

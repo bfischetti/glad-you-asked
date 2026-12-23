@@ -1,0 +1,94 @@
+# A Meetup with two Friends opens the Combined brief: tick a Follow-up there, see it Done on
+# the Friend's Brief, then delete the Meetup from its menu.
+# Run: maestro test -e METRO_PORT=<port> e2e/combined-brief.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: 'Ask about Rome #followup'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: 'Ana, in touch today'
+    timeout: 10000
+
+- tapOn:
+    id: plan-meetup
+- extendedWaitUntil:
+    visible:
+      id: meetup-search
+    timeout: 10000
+- tapOn:
+    id: meetup-search
+- inputText: Ana
+- tapOn: 'Ana, .*'
+- tapOn:
+    id: meetup-search
+- inputText: Ben
+- tapOn: Add “Ben”
+- tapOn:
+    id: meetup-save
+# The first Meetup asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Ana and Ben'
+    timeout: 10000
+
+- tapOn: '(Today|Tomorrow), .*, Ana and Ben'
+- extendedWaitUntil:
+    visible: Open Ana's brief
+    timeout: 10000
+- assertVisible: Open Ben's brief
+- assertVisible: Nothing to follow up\.
+- takeScreenshot: combined-brief
+- tapOn:
+    id: 'open-item-.*'
+- extendedWaitUntil:
+    notVisible:
+      id: 'open-item-.*'
+    timeout: 5000
+
+- tapOn: Open Ana's brief
+- extendedWaitUntil:
+    visible:
+      id: brief-screen
+    timeout: 10000
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'note-item-.*'
+      STATE: checked
+- takeScreenshot: combined-brief-friend
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Back
+- extendedWaitUntil:
+    visible:
+      id: meetup-more
+    timeout: 10000
+
+- tapOn:
+    id: meetup-more
+- tapOn: (?i)Delete meetup
+- tapOn: (?i)Delete
+- extendedWaitUntil:
+    visible: 'Ana, in touch today'
+    timeout: 10000
+- assertNotVisible: Upcoming

@@ -46,8 +46,15 @@ appId: com.bfischetti.gladyouasked
 - assertVisible: Upcoming
 - takeScreenshot: meetup-upcoming
 
-# A Meetup with several Friends opens for editing until the Combined brief exists.
+# A Meetup with several Friends opens their Combined brief; edit it from there.
 - tapOn: '(Today|Tomorrow), .*, Ana and Ben, Bar Lucia'
+- extendedWaitUntil:
+    visible:
+      id: meetup-more
+    timeout: 10000
+- tapOn:
+    id: meetup-more
+- tapOn: (?i)Edit meetup
 - extendedWaitUntil:
     visible: Edit meetup
     timeout: 10000
@@ -58,9 +65,16 @@ appId: com.bfischetti.gladyouasked
 - inputText: Park
 - tapOn:
     id: meetup-save
+# With Ana alone, it goes on to her Brief.
+- extendedWaitUntil:
+    visible:
+      id: brief-screen
+    timeout: 10000
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 - extendedWaitUntil:
     visible: '(Today|Tomorrow), .*, Ana, Park'
-    timeout: 10000
+    timeout: 60000
 - takeScreenshot: meetup-edited
 
 # With one Friend it opens their Brief.
