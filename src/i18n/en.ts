@@ -18,6 +18,7 @@ export const en = {
     inTouch: 'in touch {{relative}}',
     noNotesYet: 'no notes yet',
     inTouchNoNotes: 'in touch {{relative}} · no notes yet',
+    overAYearAgo: 'over a year ago',
     relative: {
       today: 'today',
       yesterday: 'yesterday',
@@ -27,7 +28,6 @@ export const en = {
       weeksAgo_other: '{{count}} weeks ago',
       monthsAgo_one: '{{count}} month ago',
       monthsAgo_other: '{{count}} months ago',
-      overAYearAgo: 'over a year ago',
     },
   },
   home: {

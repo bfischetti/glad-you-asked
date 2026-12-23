@@ -137,18 +137,16 @@ describe('formatRelativeDay and formatInTouch (Last in touch buckets)', () => {
 });
 
 describe('formattingLocale', () => {
-  it('uses the device locale when it matches the UI language', () => {
-    expect(formattingLocale('en', 'en-GB')).toBe('en-GB');
-    expect(formattingLocale('en', 'en-US')).toBe('en-US');
+  it('is the UI language with the region of the device', () => {
+    expect(formattingLocale('en', 'GB')).toBe('en-GB');
+    expect(formattingLocale('en', 'US')).toBe('en-US');
+    expect(formattingLocale('en', 'DE')).toBe('en-DE');
   });
 
-  it('keeps the UI language with the device region otherwise, so month names match the UI', () => {
-    expect(formattingLocale('en', 'es-AR')).toBe('en-AR');
-    expect(formattingLocale('en', 'de-DE')).toBe('en-DE');
-  });
-
-  it('falls back to the UI language without a usable region', () => {
-    expect(formattingLocale('en', 'es')).toBe('en');
-    expect(formattingLocale('en', 'not a locale')).toBe('en');
+  it('is international, not US, when there is no such locale or no region', () => {
+    expect(formattingLocale('en', 'AR')).toBe('en-001');
+    expect(formattingLocale('en', 'MX')).toBe('en-001');
+    expect(formattingLocale('en', null)).toBe('en-001');
+    expect(formattingLocale('en', 'not a region')).toBe('en-001');
   });
 });

@@ -87,7 +87,7 @@ export function formatRelativeDay(bucket: LastInTouchBucket): string {
       return t('date.relative.monthsAgo', { count: bucket.count });
     case 'years':
       // docs/design/copy.md: past 12 months it's "over a year ago", not a count.
-      return t('date.relative.overAYearAgo');
+      return t('date.overAYearAgo');
   }
 }
 
@@ -97,19 +97,18 @@ export function formatInTouch(bucket: LastInTouchBucket): string {
 }
 
 /**
- * The locale to format dates in: the UI language with the device's region. On an
- * `es-AR` phone with an English UI that's `en-AR`: Argentine day/month order and
- * conventions, but English month names that match the surrounding copy.
+ * The locale to format dates in: the UI language with the device's region, so month names
+ * match the surrounding copy. Many pairs don't exist (`en-AR`), and `Intl` would quietly
+ * use plain `en`, which is US order. Those get international English: "12 Dec".
  */
-export function formattingLocale(uiLanguage: string, deviceLocale: string): string {
-  const region = deviceLocale
-    .split(/[-_]/)
-    .slice(1)
-    .find((part) => /^[A-Za-z]{2}$|^\d{3}$/.test(part));
-  const candidate = region ? `${uiLanguage}-${region.toUpperCase()}` : uiLanguage;
+export function formattingLocale(uiLanguage: string, region: string | null): string {
+  const international = `${uiLanguage}-001`;
+  if (!region) return international;
+  const candidate = `${uiLanguage}-${region}`;
   try {
-    return Intl.DateTimeFormat.supportedLocalesOf(candidate).length > 0 ? candidate : uiLanguage;
+    const { locale } = new Intl.DateTimeFormat(candidate).resolvedOptions();
+    return locale === candidate ? candidate : international;
   } catch {
-    return uiLanguage;
+    return international;
   }
 }
