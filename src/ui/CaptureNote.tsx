@@ -260,7 +260,11 @@ export function CaptureNote({
               <View
                 key={index}
                 testID={`bullet-row-${index}`}
-                onLayout={(e) => onBulletLayout(index, e)}
+                // When it wraps, its new height arrives after the content's new size.
+                onLayout={(e) => {
+                  onBulletLayout(index, e);
+                  if (index === focused) showBullet(index);
+                }}
                 style={[styles.bullet, { gap: theme.space.sm }]}
               >
                 <AppText color="textSecondary" importantForAccessibility="no" style={styles.dot}>

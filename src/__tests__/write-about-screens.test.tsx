@@ -267,6 +267,17 @@ describe('Capture', () => {
     await layout('bullet-row-1', 172, 48);
     await fireEvent(screen.getByTestId('capture-scroll'), 'contentSizeChange', 300, 260);
     expect(scrollTo).toHaveBeenCalledWith({ y: 20, animated: true });
+    scrollTo.mockClear();
+
+    // It wraps. The phone reports the content's new size before the row's.
+    await fireEvent(screen.getByTestId('capture-scroll'), 'contentSizeChange', 300, 282);
+    await layout('bullet-row-1', 172, 70);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 42, animated: true });
+    scrollTo.mockClear();
+
+    // Another Bullet's size is no reason to scroll.
+    await layout('bullet-row-0', 120, 47);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('starts a new Bullet below on Return', async () => {
