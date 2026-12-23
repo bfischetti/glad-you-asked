@@ -240,8 +240,11 @@ describe('Capture', () => {
       screen.queryByText('What did you talk about?', { includeHiddenElements: true });
     await render(<CaptureScreen />);
     expect(hint()).toBeOnTheScreen();
+    // The placeholder sets the height, so the input's box holds it when it wraps.
+    expect(screen.getByTestId('bullet-0')).toHaveStyle({ position: 'absolute' });
     await fireEvent.changeText(screen.getByTestId('bullet-0'), 'L');
     expect(hint()).toBeNull();
+    expect(screen.getByTestId('bullet-0')).not.toHaveStyle({ position: 'absolute' });
     await fireEvent.changeText(screen.getByTestId('bullet-0'), '');
     expect(hint()).toBeOnTheScreen();
     await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');

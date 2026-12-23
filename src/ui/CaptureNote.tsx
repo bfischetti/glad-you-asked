@@ -154,6 +154,8 @@ export function CaptureNote({
     }
   };
 
+  /** Only an empty Note's one Bullet has it. */
+  const showsPlaceholder = bullets.length === 1 && bullets[0] === '';
   const hasText = bullets.some((b) => b.trim() !== '');
   const isEdit = editing !== undefined;
   const hasChanges = isEdit
@@ -316,16 +318,18 @@ export function CaptureNote({
                       theme.type.body,
                       styles.input,
                       { color: theme.colors.text, minHeight: theme.size.minTapTarget },
+                      showsPlaceholder && StyleSheet.absoluteFill,
                     ]}
                   />
                   {/* Not the input's own placeholder: iOS reuses the last Friend's inputs, and
-                    after a Note with several Bullets it stayed hidden. */}
-                  {bullets.length === 1 && text === '' ? (
+                    after a Note with several Bullets it stayed hidden. It sets the height, as it
+                    wraps at large text sizes. */}
+                  {showsPlaceholder ? (
                     <View
                       pointerEvents="none"
                       accessibilityElementsHidden
                       importantForAccessibility="no-hide-descendants"
-                      style={styles.placeholder}
+                      style={[styles.placeholder, { minHeight: theme.size.minTapTarget }]}
                     >
                       <AppText color="textPlaceholder">{t('capture.placeholder')}</AppText>
                     </View>
@@ -384,7 +388,7 @@ const styles = StyleSheet.create({
   bullet: { flexDirection: 'row', alignItems: 'flex-start' },
   dot: { paddingTop: INPUT_PADDING },
   text: { flex: 1 },
-  placeholder: { position: 'absolute', top: INPUT_PADDING, left: 0, right: 0 },
+  placeholder: { paddingVertical: INPUT_PADDING },
   input: { paddingVertical: INPUT_PADDING, textAlignVertical: 'top' },
   accessory: { flexDirection: 'row', alignItems: 'center' },
 });
