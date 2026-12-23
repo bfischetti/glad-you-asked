@@ -1,0 +1,134 @@
+# Rename a Friend from their Brief: the Brief, Home, Upcoming and search show the new name.
+# Cancelling keeps the old one, and a name another Friend has is allowed.
+# Run: maestro test -e METRO_PORT=<port> e2e/rename-friend.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+# A Friend with a Meetup planned.
+- tapOn: Plan a meetup instead
+- extendedWaitUntil:
+    visible:
+      id: meetup-search
+    timeout: 10000
+- tapOn:
+    id: meetup-search
+- inputText: Martin
+- tapOn: Add “Martin”
+- tapOn:
+    id: meetup-save
+# The first Meetup asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Martin'
+    timeout: 10000
+- tapOn: '(Today|Tomorrow), .*, Martin'
+- extendedWaitUntil:
+    visible:
+      id: brief-more
+    timeout: 10000
+
+# Cancel changes nothing.
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Rename
+- extendedWaitUntil:
+    visible: Rename friend
+    timeout: 10000
+- assertVisible:
+    id: rename-save
+    enabled: false
+- tapOn:
+    id: rename-name
+- eraseText
+- assertVisible:
+    id: rename-save
+    enabled: false
+- tapOn:
+    id: modal-close
+- extendedWaitUntil:
+    visible: No notes about Martin yet.
+    timeout: 10000
+
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Rename
+- extendedWaitUntil:
+    visible: Rename friend
+    timeout: 10000
+- tapOn:
+    id: rename-name
+- eraseText
+- inputText: Marta
+- takeScreenshot: rename-friend
+- tapOn:
+    id: rename-save
+- extendedWaitUntil:
+    visible: No notes about Marta yet.
+    timeout: 10000
+- takeScreenshot: rename-friend-brief
+
+# Home and Upcoming, also after a restart.
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Marta'
+    timeout: 60000
+- assertVisible: 'Marta, .*'
+- assertNotVisible: '.*Martin.*'
+- takeScreenshot: rename-friend-home
+
+# Search finds the new name. Then a second Friend takes the same name.
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible:
+      id: write-search
+    timeout: 10000
+- tapOn:
+    id: write-search
+- inputText: Mart
+- assertVisible: 'Marta.*'
+- eraseText
+- inputText: Ana
+- tapOn:
+    id: write-add
+- tapOn:
+    id: write-go
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- inputText: Loves jazz
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 10000
+- tapOn: '.*Ana.*in touch today.*'
+- extendedWaitUntil:
+    visible:
+      id: brief-more
+    timeout: 10000
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Rename
+- extendedWaitUntil:
+    visible: Rename friend
+    timeout: 10000
+- tapOn:
+    id: rename-name
+- eraseText
+- inputText: marta
+- assertVisible: You already have a friend called Marta\..*
+- takeScreenshot: rename-friend-duplicate
+- tapOn:
+    id: rename-save
+- extendedWaitUntil:
+    visible: marta
+    timeout: 10000
