@@ -1,8 +1,7 @@
 # Smoke test: the dev build opens, connects to Metro and shows the placeholder home.
-# Run: npm run e2e (see README "End-to-end tests").
+# Run: npm run e2e, or maestro test -e METRO_PORT=<port> e2e/smoke.yaml (see README).
+# METRO_PORT has no default here on purpose: a flow-level env would override -e.
 appId: com.bfischetti.gladyouasked
-env:
-  METRO_PORT: '8090'
 ---
 - clearState
 # The dev-client link starts the app pointed at Metro on localhost. disableAutoLaunch

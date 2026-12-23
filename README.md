@@ -24,15 +24,18 @@ If `xcode-select -p` is not Xcode, prefix iOS commands with
 ## End-to-end tests (Maestro)
 
 Flows live in `e2e/*.yaml` and run on both platforms. Install Maestro once
-(`brew install mobile-dev-inc/tap/maestro`), then, with the dev build installed on one
-booted simulator or emulator and Metro running:
+(`brew install mobile-dev-inc/tap/maestro`). Then, with the dev build installed on one
+booted simulator or emulator and Metro running, pass the Metro port with `-e METRO_PORT`:
 
 ```sh
-maestro test e2e/smoke.yaml                      # Metro on 8090
-maestro test -e METRO_PORT=8081 e2e/smoke.yaml   # Metro on another port
+maestro test -e METRO_PORT=8081 e2e/smoke.yaml   # Metro on 8081
+METRO_PORT=8082 npm run e2e                      # every flow; npm run e2e alone uses 8090
 ```
 
-The flow opens the dev build through its `exp+glad-you-asked://expo-development-client` link so it
-connects to Metro on `localhost:METRO_PORT`. On Android, forward the port first:
-`adb reverse tcp:<port> tcp:<port>`. With more than one device booted, pass
-`--device <id>`.
+Flows don't set a default `METRO_PORT`, because an `env:` block in a flow overrides `-e`.
+Always pass it: plain `maestro test` without `-e` leaves the link unresolved. `npm run e2e`
+passes `-e METRO_PORT=${METRO_PORT:-8090}` for you.
+
+The smoke flow opens the dev build through its `exp+glad-you-asked://expo-development-client`
+link so it connects to Metro on `localhost:<METRO_PORT>`. On Android, forward the port first:
+`adb reverse tcp:<port> tcp:<port>`. With more than one device booted, pass `--device <id>`.

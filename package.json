@@ -11,7 +11,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "jest",
-    "e2e": "maestro test e2e/"
+    "e2e": "maestro test -e METRO_PORT=${METRO_PORT:-8090} e2e/"
   },
   "dependencies": {
     "expo": "58.1.5",
