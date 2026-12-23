@@ -19,7 +19,25 @@ module.exports = defineConfig([
         {
           property: 'withExclusiveTransactionAsync',
           message:
-            'Use db.withTransactionAsync: exclusive transactions open a connection without foreign keys.',
+            'Use writeTx from src/db/tx.ts: exclusive transactions open a connection without foreign keys.',
+        },
+        {
+          property: 'withTransactionAsync',
+          message:
+            'Use writeTx from src/db/tx.ts: overlapping transactions on the one connection undo each other.',
+        },
+      ],
+    },
+  },
+  {
+    // Migrations run before anything else, so they may open their transactions directly.
+    files: ['src/db/migrate.ts', 'src/db/testing/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'withExclusiveTransactionAsync',
+          message: 'Exclusive transactions open a connection without foreign keys.',
         },
       ],
     },
