@@ -35,7 +35,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 
 - **Meetups can only be created for a future time.** Past conversations go through "Write about…".
 - **Before**: later of (start − 2 h) and 09:00 that day, but never later than the start; if 09:00 is after the start, use start − 2 h. If the computed time has already passed when saving, skip the before notification.
-- **After**: start + 3 h; if that is after 23:00, next day 09:00.
+- **After**: start + 3 h (or the chosen offset); if that falls in the quiet window **23:00–09:00**, it moves to the next 09:00 (e.g. a 00:30 Meetup prompts at 09:00 the same morning, not 03:30).
 - Times are wall-clock in the phone's timezone at scheduling time; rescheduled only when the Meetup is edited. No travel handling in v1.
 - Once a Meetup has passed it leaves "Upcoming" and is gone from home. No "pending notes" row (deferred, as in the spec).
 
