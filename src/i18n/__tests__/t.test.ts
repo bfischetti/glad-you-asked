@@ -40,3 +40,19 @@ describe('t', () => {
     expect(() => t('home.nope')).toThrow(/home\.nope/);
   });
 });
+
+describe('t with plurals', () => {
+  const plural = createTranslator({
+    ago: { weeks_one: '{{count}} week ago', weeks_other: '{{count}} weeks ago' },
+  } as const);
+
+  it('picks the _one or _other form from count', () => {
+    expect(plural('ago.weeks', { count: 1 })).toBe('1 week ago');
+    expect(plural('ago.weeks', { count: 3 })).toBe('3 weeks ago');
+    expect(plural('ago.weeks', { count: 0 })).toBe('0 weeks ago');
+  });
+
+  it('still allows a specific form by its full key', () => {
+    expect(plural('ago.weeks_one', { count: 1 })).toBe('1 week ago');
+  });
+});
