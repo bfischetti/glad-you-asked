@@ -78,6 +78,8 @@ export interface EditorState {
   readonly bullets: readonly string[];
   /** The stored Bullet each one is, when editing a Note. */
   readonly ids?: readonly (string | null)[];
+  /** The stored Bullets that are Done. */
+  readonly doneIds?: ReadonlySet<string>;
   readonly focus: {
     readonly index: number;
     readonly cursor: number;
@@ -96,6 +98,22 @@ function mainPart(first: string, second: string): 0 | 1 {
   const [a, b] = [first, second].map((text) => parseBullet(text).kind);
   if (kind !== null && a !== b) return a === kind ? 0 : 1;
   return first.trim() === '' && second.trim() !== '' ? 1 : 0;
+}
+
+/**
+ * Which of two joined Bullets goes on: one that is Open, if any, so that joining it to a
+ * Done one never hides it; otherwise the main part.
+ */
+function joinedId(
+  parts: readonly [string, string],
+  ids: readonly [string | null, string | null],
+  doneIds: ReadonlySet<string> | undefined,
+): string | null {
+  const open = parts.findIndex((text, i) => {
+    const id = ids[i] ?? null;
+    return parseBullet(text).kind !== null && !(id !== null && doneIds?.has(id));
+  });
+  return ids[open === -1 ? mainPart(...parts) : open] ?? null;
 }
 
 /**
@@ -124,7 +142,7 @@ export function splitBullet({ bullets, ids, focus }: EditorState): EditorState {
  * on the first Bullet, or when text is selected (the key deletes the selection).
  */
 export function backspaceAtStart(state: EditorState): EditorState {
-  const { bullets, ids, focus } = state;
+  const { bullets, ids, doneIds, focus } = state;
   if (focus.index === 0 || focus.cursor !== 0 || endOf(focus) !== 0) return state;
   const previous = bullets[focus.index - 1] ?? '';
   const current = bullets[focus.index] ?? '';
@@ -136,7 +154,11 @@ export function backspaceAtStart(state: EditorState): EditorState {
     ],
     ids: ids && [
       ...ids.slice(0, focus.index - 1),
-      ids[focus.index - 1 + mainPart(previous, current)] ?? null,
+      joinedId(
+        [previous, current],
+        [ids[focus.index - 1] ?? null, ids[focus.index] ?? null],
+        doneIds,
+      ),
       ...ids.slice(focus.index + 1),
     ],
     focus: { index: focus.index - 1, cursor: previous.length },

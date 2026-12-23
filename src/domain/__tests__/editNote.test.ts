@@ -105,6 +105,33 @@ describe('which stored Bullet a text belongs to while editing', () => {
     expect(joined.ids).toEqual(['b']);
   });
 
+  describe('when an Open and a Done one are joined', () => {
+    const join = (first: [string | null, string], second: [string | null, string]) =>
+      backspaceAtStart({
+        bullets: [first[1], second[1]],
+        ids: [first[0], second[0]],
+        doneIds: new Set(['done']),
+        focus: { index: 1, cursor: 0 },
+      }).ids;
+
+    it('is the Open one, whichever comes first', () => {
+      expect(join(['done', 'Rome #followup '], ['open', 'Job #followup'])).toEqual(['open']);
+      expect(join(['open', 'Job #followup '], ['done', 'Rome #followup'])).toEqual(['open']);
+    });
+
+    it('is the Open one even if it is the Situation', () => {
+      expect(join(['done', 'Rome #followup '], ['open', 'Job #situation'])).toEqual(['open']);
+    });
+
+    it('is a new, Open one if the Open one was not saved yet', () => {
+      expect(join(['done', 'Rome #followup '], [null, 'Job #followup'])).toEqual([null]);
+    });
+
+    it('stays the Done one if the other is a plain Bullet', () => {
+      expect(join(['plain', 'Loves jazz '], ['done', 'Rome #followup'])).toEqual(['done']);
+    });
+  });
+
   it('is not changed by a Tag chip', () => {
     expect(insertTag(at('Rome', 4), 'followup').ids).toEqual(['a']);
   });

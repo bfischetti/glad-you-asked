@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -30,6 +30,14 @@ export function EditNote({ noteId }: { noteId: string }) {
   /** Null until the owner picks another date. */
   const [picked, setPicked] = useState<LocalDate | null>(null);
 
+  const closed = useRef(false);
+  /** Once: a second tap while the screen closes would close the Brief too. */
+  const close = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    router.back();
+  }, [router]);
+
   const read = useCallback(() => {
     getNote(db, noteId).then(
       (note) => setLoad(note ?? 'notFound'),
@@ -45,7 +53,7 @@ export function EditNote({ noteId }: { noteId: string }) {
         friendId={load.friendId}
         editing={{
           bullets: load.bullets,
-          onDelete: () => void deleteNote(noteId).then((deleted) => deleted && router.back()),
+          onDelete: () => void deleteNote(noteId).then((deleted) => deleted && close()),
         }}
         spokeOn={spokeOn}
         onSpokeOnChange={load.standalone ? setPicked : undefined}
@@ -58,10 +66,10 @@ export function EditNote({ noteId }: { noteId: string }) {
           }
           haptic('success');
           showSnackbar(t('snackbar.noteSaved'));
-          router.back();
+          close();
         }}
-        onSkip={router.back}
-        onCancel={router.back}
+        onSkip={close}
+        onCancel={close}
       />
     );
   }
@@ -73,7 +81,7 @@ export function EditNote({ noteId }: { noteId: string }) {
         { backgroundColor: theme.colors.background, paddingHorizontal: theme.size.screenPadding },
       ]}
     >
-      <ModalHeader onClose={router.back} />
+      <ModalHeader onClose={close} />
       {load === 'loading' ? (
         <SkeletonRows padded={false} />
       ) : load === 'failed' ? (

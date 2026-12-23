@@ -44,8 +44,8 @@ const stored: NoteToEdit = {
   spokeOn: '2026-01-12',
   standalone: true,
   bullets: [
-    { id: 'b-1', text: 'Loves jazz' },
-    { id: 'b-2', text: 'Rome #followup' },
+    { id: 'b-1', text: 'Loves jazz', done: false },
+    { id: 'b-2', text: 'Rome #followup', done: false },
   ],
 };
 
@@ -169,4 +169,50 @@ it('says so when the Note is gone', async () => {
   jest.mocked(getNote).mockResolvedValue(null);
   await render(<CaptureScreen />);
   expect(await screen.findByText("This note isn't in your notebook any more.")).toBeOnTheScreen();
+});
+
+it('keeps an Open Follow-up when it is joined to a Done one', async () => {
+  jest.mocked(getNote).mockResolvedValue({
+    ...stored,
+    bullets: [
+      { id: 'b-1', text: 'Rome #followup ', done: true },
+      { id: 'b-2', text: 'Job #followup', done: false },
+    ],
+  });
+  await open();
+  await fireEvent(screen.getByTestId('bullet-1'), 'selectionChange', {
+    nativeEvent: { selection: { start: 0, end: 0 } },
+  });
+  await fireEvent(screen.getByTestId('bullet-1'), 'keyPress', {
+    nativeEvent: { key: 'Backspace' },
+  });
+  await fireEvent.press(screen.getByTestId('capture-save'));
+  expect(updateNote).toHaveBeenCalledWith(mockDb, 'n-1', {
+    spokeOn: '2026-01-12',
+    bullets: [{ id: 'b-2', text: 'Rome #followup Job #followup' }],
+  });
+});
+
+it('closes only once on a double tap on Cancel, or Cancel right after Save', async () => {
+  await open();
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  await screen.unmount();
+
+  mockRouter.back.mockClear();
+  await open();
+  await fireEvent.press(screen.getByTestId('capture-save'));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+it('drops the error once there is no text left to save', async () => {
+  jest.mocked(updateNote).mockRejectedValue(new Error('disk'));
+  await open();
+  await fireEvent.press(screen.getByTestId('capture-save'));
+  expect(await screen.findByText(/Couldn't save this note/)).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByTestId('bullet-0'), '');
+  await fireEvent.changeText(screen.getByTestId('bullet-1'), '');
+  expect(screen.queryByText(/Couldn't save this note/)).toBeNull();
 });

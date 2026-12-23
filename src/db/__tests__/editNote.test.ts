@@ -30,14 +30,15 @@ afterEach(() => onFollowUpsChanged(null));
 describe('getNote', () => {
   it('gives what the editor needs, Bullets in order', async () => {
     const { db, ana, noteId, ids } = await notebook('One', 'Two #followup');
+    await setBulletDone(db, ids[1]!, new Date());
     expect(await getNote(db, noteId)).toEqual({
       id: noteId,
       friendId: ana,
       spokeOn: '2026-12-20',
       standalone: true,
       bullets: [
-        { id: ids[0], text: 'One' },
-        { id: ids[1], text: 'Two #followup' },
+        { id: ids[0], text: 'One', done: false },
+        { id: ids[1], text: 'Two #followup', done: true },
       ],
     });
     expect(await getNote(db, 'gone')).toBeNull();

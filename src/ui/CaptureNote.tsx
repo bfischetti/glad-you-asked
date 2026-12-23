@@ -13,6 +13,7 @@ import {
   type EditorState,
   type TextSelection,
 } from '@/domain/capture';
+import type { NoteToEdit } from '@/db/notes';
 import type { LocalDate } from '@/domain/localDate';
 import { chipTags, insertTag } from '@/domain/tagChips';
 import { parseBullet } from '@/domain/tags';
@@ -40,7 +41,7 @@ interface CaptureNoteProps {
   position?: { readonly index: number; readonly total: number };
   /** Set when editing a saved Note instead of writing a new one. */
   editing?: {
-    readonly bullets: readonly EditedBullet[];
+    readonly bullets: NoteToEdit['bullets'];
     /** Offered instead of Save once no Bullet has text. */
     readonly onDelete: () => void;
   };
@@ -71,11 +72,14 @@ export function CaptureNote({
   const [friend, setFriend] = useState<FriendListItem | null>(null);
   const [initial] = useState(() => ({
     texts: editing?.bullets.map(({ text }) => text) ?? [''],
+    doneIds: new Set(editing?.bullets.filter(({ done }) => done).map(({ id }) => id)),
     spokeOn,
   }));
   const [bullets, setBullets] = useState<readonly string[]>(initial.texts);
   /** Which stored Bullet each one is; null for new ones. */
-  const [ids, setIds] = useState(() => editing?.bullets.map(({ id }) => id) ?? [null]);
+  const [ids, setIds] = useState<readonly (string | null)[]>(
+    () => editing?.bullets.map(({ id }) => id) ?? [null],
+  );
   /** The Bullet the cursor is in, or was last in; Tag chips act on it. */
   const [focused, setFocused] = useState(initial.texts.length - 1);
   const [tags, setTags] = useState(() => chipTags([]));
@@ -131,12 +135,13 @@ export function CaptureNote({
     const next = edit({
       bullets,
       ids,
+      doneIds: initial.doneIds,
       focus: { index, cursor: selection.start, selectionEnd: selection.end },
     });
     if (next.bullets !== bullets) {
       pendingFocus.current = next.focus;
       setBullets(next.bullets);
-      setIds([...(next.ids ?? [])]);
+      setIds(next.ids ?? []);
     }
   };
 
@@ -206,7 +211,7 @@ export function CaptureNote({
                 : undefined
             }
           />
-          {failed ? (
+          {failed && (hasText || !isEdit) ? (
             <ErrorBanner message={t('capture.error.save')} onRetry={() => void save()} />
           ) : null}
         </View>

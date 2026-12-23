@@ -73,7 +73,11 @@ export interface NoteToEdit {
   readonly spokeOn: LocalDate;
   /** False when it belongs to a Meetup, which then owns the Spoke on date. */
   readonly standalone: boolean;
-  readonly bullets: readonly { readonly id: string; readonly text: string }[];
+  readonly bullets: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly done: boolean;
+  }[];
 }
 
 interface NoteRow {
@@ -87,15 +91,16 @@ const selectNote = 'SELECT friend_id, meetup_id, spoke_on FROM note WHERE id = ?
 export async function getNote(db: SqlDatabase, noteId: string): Promise<NoteToEdit | null> {
   const row = await db.getFirstAsync<NoteRow>(selectNote, [noteId]);
   if (!row) return null;
+  const bullets = await db.getAllAsync<{ id: string; text: string; state: string | null }>(
+    'SELECT id, text, state FROM bullet WHERE note_id = ? ORDER BY position',
+    [noteId],
+  );
   return {
     id: noteId,
     friendId: row.friend_id,
     spokeOn: row.spoke_on,
     standalone: row.meetup_id === null,
-    bullets: await db.getAllAsync<{ id: string; text: string }>(
-      'SELECT id, text FROM bullet WHERE note_id = ? ORDER BY position',
-      [noteId],
-    ),
+    bullets: bullets.map(({ id, text, state }) => ({ id, text, done: state === 'done' })),
   };
 }
 
