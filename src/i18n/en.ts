@@ -72,6 +72,7 @@ export const en = {
     save: 'Save',
     placeholder: 'What did you talk about?',
     bulletA11y: 'Bullet {{index}}',
+    tagA11y: 'Tag {{tag}}',
     discard: {
       title: 'Discard this note?',
       confirm: 'Discard',

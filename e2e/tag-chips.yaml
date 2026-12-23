@@ -1,0 +1,69 @@
+# Tag chips: only the fixed Tags at first; a chip puts its Tag at the cursor; a free-form
+# Tag that was saved is offered as a chip the next time.
+# Run: maestro test -e METRO_PORT=<port> e2e/tag-chips.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible: Type a name to add your first friend.
+    timeout: 10000
+- inputText: Ana
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- assertVisible:
+    id: chip-followup
+- assertVisible:
+    id: chip-situation
+- assertNotVisible:
+    id: chip-work
+
+# The Tag goes in with its spaces, and typing goes on after it.
+- inputText: Ask about Rome
+- tapOn:
+    id: chip-followup
+- inputText: in May
+- assertVisible:
+    id: bullet-0
+    text: 'Ask about Rome #followup in May'
+- takeScreenshot: tag-chips-inserted
+
+- pressKey: Enter
+- inputText: 'New job #work'
+- tapOn:
+    id: capture-save
+
+# The new free-form Tag comes after the fixed ones, which may push it out of view.
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 10000
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible: Ana
+    timeout: 10000
+- tapOn: Ana
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- swipe:
+    from:
+      id: chip-situation
+    direction: LEFT
+- tapOn:
+    id: chip-work
+- assertVisible:
+    id: bullet-0
+    text: '#work ?'
+- takeScreenshot: tag-chips-free-form
