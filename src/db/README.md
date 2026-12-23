@@ -85,8 +85,18 @@ back only itself.
 migrations only; never edit or reorder one that has shipped (v1 is the empty baseline from
 #1, v2 the M1 notebook schema).
 
+Every migration also needs a step in `payloadMigrations` (`src/domain/notebookPayload.ts`), so
+older Snapshots can still be restored, and new columns or tables go in `COLUMNS` in
+`notebook.ts`. Tests fail until both are there.
+
 A migration that rebuilds a table (SQLite's "12-step" ALTER) needs foreign keys off. That
 has to happen outside the transaction, so add support to the runner first.
+
+## Snapshots
+
+`exportNotebook` and `restoreNotebook` (`notebook.ts`) turn the notebook into a payload and back.
+`scheduled_notification` is left out, and so is any setting not in `NOTEBOOK_SETTINGS`: those
+belong to one phone. A new setting is left out until it is added there.
 
 ## Testing
 

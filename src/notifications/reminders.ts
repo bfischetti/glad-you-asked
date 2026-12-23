@@ -64,11 +64,11 @@ export function startReminders(db: SqlDatabase): void {
     refreshBeforeNotificationsForFriend(db, friendId).catch(() => {});
   });
   // Tried again the next time the app opens, so a failure needs no message.
-  const reconcile = () => void reconcileReminders(db).catch(() => {});
-  reconcile();
+  const catchUp = () => void reconcileReminders(db).catch(() => {});
+  catchUp();
   foreground?.remove();
   foreground = AppState.addEventListener('change', (state) => {
-    if (state === 'active') reconcile();
+    if (state === 'active') catchUp();
   });
 }
 
@@ -82,44 +82,62 @@ const LATEST_AFTER_MS = 48 * 60 * 60 * 1000;
  * Any left from a Meetup that is gone are cancelled.
  */
 export function reconcileReminders(db: SqlDatabase): Promise<void> {
+  return inTurn(() => reconcile(db));
+}
+
+/**
+ * After the notebook is restored from a Snapshot: replaces every Meetup notification with those
+ * of the restored Meetups that are still to come. Doesn't ask to allow notifications; if they
+ * are off, `reconcileReminders` catches up once they are on.
+ */
+export function notebookRestored(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
-    if ((await getReminderPermission(db)) !== 'on') return;
-    const now = new Date();
-    // Also those that started: their after notification can still be ahead.
-    const recent = await listMeetupsFrom(db, new Date(now.getTime() - LATEST_AFTER_MS));
-    const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
-    const settled = new Set<string>();
-    await ensureChannel();
-
+    // All of them: a Meetup in both notebooks may have had another time.
     for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
-      const meetupId = meetupIdOf(identifier);
-      if (meetupId !== undefined && !meetups.has(meetupId)) {
-        // One the phone refuses must not keep the rest; it is tried again the next time.
-        await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
-      }
+      if (meetupIdOf(identifier) === undefined) continue;
+      // One the phone refuses must not keep the rest.
+      await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
     }
-
-    for (const { meetupId, kind, firesAt } of await listReminders(db)) {
-      const meetup = meetups.get(meetupId);
-      if (!meetup) {
-        await forgetReminders(db, meetupId);
-        continue;
-      }
-      // One that fired, or was skipped, stays on record: without it, a change in Settings
-      // could bring it up again.
-      settled.add(osIdOf(meetupId, kind));
-      if (firesAt > now) await schedule(db, meetup, kind, firesAt);
-    }
-
-    const timings = await getNotificationTimings(db);
-    for (const meetup of recent) {
-      const { before, after } = reminderTimes(meetup.startsAt, timings, now);
-      if (!settled.has(osIdOf(meetup.id, 'before'))) await scheduleBefore(db, meetup, before, now);
-      if (!settled.has(osIdOf(meetup.id, 'after')) && after > now) {
-        await schedule(db, meetup, 'after', after);
-      }
-    }
+    await reconcile(db);
   });
+}
+
+async function reconcile(db: SqlDatabase): Promise<void> {
+  if ((await getReminderPermission(db)) !== 'on') return;
+  const now = new Date();
+  // Also those that started: their after notification can still be ahead.
+  const recent = await listMeetupsFrom(db, new Date(now.getTime() - LATEST_AFTER_MS));
+  const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
+  const settled = new Set<string>();
+  await ensureChannel();
+
+  for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
+    const meetupId = meetupIdOf(identifier);
+    if (meetupId !== undefined && !meetups.has(meetupId)) {
+      await Notifications.cancelScheduledNotificationAsync(identifier);
+    }
+  }
+
+  for (const { meetupId, kind, firesAt } of await listReminders(db)) {
+    const meetup = meetups.get(meetupId);
+    if (!meetup) {
+      await forgetReminders(db, meetupId);
+      continue;
+    }
+    // One that fired, or was skipped, stays on record: without it, a change in Settings
+    // could bring it up again.
+    settled.add(osIdOf(meetupId, kind));
+    if (firesAt > now) await schedule(db, meetup, kind, firesAt);
+  }
+
+  const timings = await getNotificationTimings(db);
+  for (const meetup of recent) {
+    const { before, after } = reminderTimes(meetup.startsAt, timings, now);
+    if (!settled.has(osIdOf(meetup.id, 'before'))) await scheduleBefore(db, meetup, before, now);
+    if (!settled.has(osIdOf(meetup.id, 'after')) && after > now) {
+      await schedule(db, meetup, 'after', after);
+    }
+  }
 }
 
 /**

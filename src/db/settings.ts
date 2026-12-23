@@ -20,6 +20,12 @@ const KEYS = {
   after: 'notification_timing_after',
 } as const satisfies Record<keyof NotificationTimings, string>;
 
+/**
+ * The settings that go into a Snapshot and are replaced by a restore. Any other is about this
+ * phone, like whether it asked to allow notifications, and stays on it.
+ */
+export const NOTEBOOK_SETTINGS: readonly string[] = Object.values(KEYS);
+
 /** The stored timings, or the default for any not chosen yet. */
 export async function getNotificationTimings(db: SqlDatabase): Promise<NotificationTimings> {
   const [before, after] = [await read(db, KEYS.before), await read(db, KEYS.after)];
