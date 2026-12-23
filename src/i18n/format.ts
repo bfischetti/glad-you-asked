@@ -5,7 +5,7 @@
  * Hermes supports; relative copy comes from i18n strings rather than
  * `Intl.RelativeTimeFormat`.
  */
-import type { DayBucket } from '@/domain/dayBucket';
+import type { LastInTouchBucket } from '@/domain/lastInTouch';
 
 import { t } from '.';
 
@@ -58,15 +58,22 @@ export function formatDate(instant: Date, ctx: FormatContext): string {
 /** The local time of an instant (e.g. a Meetup start) as "20:00" or "8:00 PM". */
 export function formatTime(instant: Date, ctx: FormatContext): string {
   return new Intl.DateTimeFormat(ctx.locale, {
-    hour: 'numeric',
+    ...clockOptions(ctx.uses24hourClock),
     minute: '2-digit',
-    ...(ctx.uses24hourClock === null ? {} : { hour12: !ctx.uses24hourClock }),
     timeZone: ctx.timeZone,
   }).format(instant);
 }
 
+function clockOptions(uses24hourClock: boolean | null): Intl.DateTimeFormatOptions {
+  if (uses24hourClock === null) return { hour: 'numeric' };
+  // hourCycle rather than hour12, which some engines turn into 24:05 just after midnight.
+  return uses24hourClock
+    ? { hour: '2-digit', hourCycle: 'h23' }
+    : { hour: 'numeric', hourCycle: 'h12' };
+}
+
 /** A Last in touch bucket as copy: "today", "yesterday", "3 weeks ago", "over a year ago". */
-export function formatRelativeDay(bucket: DayBucket): string {
+export function formatRelativeDay(bucket: LastInTouchBucket): string {
   switch (bucket.unit) {
     case 'today':
       return t('date.relative.today');
@@ -85,7 +92,7 @@ export function formatRelativeDay(bucket: DayBucket): string {
 }
 
 /** "in touch 3 weeks ago". */
-export function formatInTouch(bucket: DayBucket): string {
+export function formatInTouch(bucket: LastInTouchBucket): string {
   return t('date.inTouch', { relative: formatRelativeDay(bucket) });
 }
 

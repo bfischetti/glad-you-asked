@@ -25,6 +25,24 @@ module.exports = defineConfig([
     },
   },
   {
+    // Dates and times become text in one place: src/i18n/format.ts.
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/i18n/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'MemberExpression[property.name=/^toLocale(Date|Time)?String$/]',
+          message: 'Format dates and times with the helpers in src/i18n/format.ts.',
+        },
+        {
+          selector: "MemberExpression[object.name='Intl'][property.name='DateTimeFormat']",
+          message: 'Format dates and times with the helpers in src/i18n/format.ts.',
+        },
+      ],
+    },
+  },
+  {
     // node:sqlite is for tests only; the app uses expo-sqlite.
     files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
     ignores: ['**/__tests__/**', 'src/db/testing/**'],

@@ -96,6 +96,24 @@ describe('formatTime (Meetup times)', () => {
   });
 });
 
+describe('formatTime just after midnight', () => {
+  const midnight = new Date('2026-12-23T00:05:00Z'); // 00:05 in London
+
+  it('reads 00:05 on a 24 h clock and 12:05 on a 12 h one', () => {
+    expect(formatTime(midnight, gb24)).toBe('00:05');
+    expect(plain(formatTime(midnight, gb12)).toLowerCase()).toBe('12:05 am');
+    expect(formatTime(new Date('2026-12-23T05:05:00Z'), us24)).toBe('00:05');
+    expect(plain(formatTime(new Date('2026-12-23T05:05:00Z'), us12))).toBe('12:05 AM');
+  });
+});
+
+it('formatTime leaves the clock to the locale when the device gives no setting', () => {
+  const nineAtNight = new Date('2026-12-23T21:30:00Z');
+  const utc = { uses24hourClock: null, timeZone: 'UTC' };
+  expect(formatTime(nineAtNight, { ...utc, locale: 'en-GB' })).toBe('21:30');
+  expect(plain(formatTime(nineAtNight, { ...utc, locale: 'en-US' }))).toBe('9:30 PM');
+});
+
 describe('formatRelativeDay and formatInTouch (Last in touch buckets)', () => {
   it.each([
     [{ unit: 'today' }, 'today'],
