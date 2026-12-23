@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 
 import CaptureScreen from '../../app/capture';
 import WriteAboutScreen from '../../app/write';
@@ -245,6 +246,27 @@ describe('Capture', () => {
     expect(hint()).toBeOnTheScreen();
     await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
     expect(hint()).toBeNull();
+  });
+
+  it('scrolls to a Bullet added below the bar', async () => {
+    const scrollTo = jest.spyOn(
+      (ScrollView as unknown as { prototype: { scrollTo: (to: object) => void } }).prototype,
+      'scrollTo',
+    );
+    const layout = (id: string, y: number, height: number) =>
+      fireEvent(screen.getByTestId(id), 'layout', {
+        nativeEvent: { layout: { x: 0, y, width: 300, height } },
+      });
+    await render(<CaptureScreen />);
+    await layout('capture-scroll', 0, 200);
+    await layout('bullet-row-0', 120, 48);
+    await fireEvent(screen.getByTestId('bullet-0'), 'focus');
+    expect(scrollTo).not.toHaveBeenCalled();
+    await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
+    await fireEvent(screen.getByTestId('bullet-1'), 'focus');
+    await layout('bullet-row-1', 172, 48);
+    await fireEvent(screen.getByTestId('capture-scroll'), 'contentSizeChange', 300, 260);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 20, animated: true });
   });
 
   it('starts a new Bullet below on Return', async () => {

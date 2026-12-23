@@ -26,6 +26,7 @@ import { ModalHeader } from './ModalHeader';
 import { PrimaryButton } from './PrimaryButton';
 import { SpokeOnChip } from './SpokeOnChip';
 import { TagChips } from './TagChips';
+import { useRevealBullet } from './useRevealBullet';
 
 type Focus = EditorState['focus'];
 
@@ -97,6 +98,8 @@ export function CaptureNote({
   const selections = useRef<TextSelection[]>([]);
   /** Each Bullet's latest text change and the selection just before it (see mergesOnBackspace). */
   const lastChanges = useRef<({ at: number; selectionBefore: TextSelection } | null)[]>([]);
+  const { scroll, reveal, onScroll, onViewLayout, onListLayout, onBulletLayout } =
+    useRevealBullet();
   const savingRef = useRef(false);
   const openedAt = useRef(0);
 
@@ -130,6 +133,9 @@ export function CaptureNote({
     input?.setSelection?.(focus.cursor, focus.cursor);
     selections.current[focus.index] = { start: focus.cursor, end: focus.cursor };
   }, [bullets]);
+
+  const showBullet = (index: number) =>
+    reveal(index, (selections.current[index]?.end ?? 0) >= (bullets[index]?.length ?? 0));
 
   const apply = (edit: (state: EditorState) => EditorState, index: number) => {
     const selection = selections.current[index] ?? { start: 0, end: 0 };
@@ -220,6 +226,16 @@ export function CaptureNote({
         </View>
 
         <ScrollView
+          ref={scroll}
+          testID="capture-scroll"
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          // Also when the keyboard opens, which makes it shorter.
+          onLayout={(e) => {
+            onViewLayout(e);
+            showBullet(focused);
+          }}
+          onContentSizeChange={() => showBullet(focused)}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: theme.size.screenPadding,
@@ -239,9 +255,14 @@ export function CaptureNote({
             ) : null}
           </View>
 
-          <View style={{ gap: theme.space.xs }}>
+          <View style={{ gap: theme.space.xs }} onLayout={onListLayout}>
             {bullets.map((text, index) => (
-              <View key={index} style={[styles.bullet, { gap: theme.space.sm }]}>
+              <View
+                key={index}
+                testID={`bullet-row-${index}`}
+                onLayout={(e) => onBulletLayout(index, e)}
+                style={[styles.bullet, { gap: theme.space.sm }]}
+              >
                 <AppText color="textSecondary" importantForAccessibility="no" style={styles.dot}>
                   •
                 </AppText>
@@ -259,8 +280,12 @@ export function CaptureNote({
                     accessibilityHint={
                       index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
                     }
-                    onFocus={() => setFocused(index)}
+                    onFocus={() => {
+                      setFocused(index);
+                      showBullet(index);
+                    }}
                     onChangeText={(value) => {
+                      showBullet(index);
                       lastChanges.current[index] = {
                         at: Date.now(),
                         selectionBefore: selections.current[index] ?? { start: 0, end: 0 },
