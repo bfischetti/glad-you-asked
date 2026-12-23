@@ -55,6 +55,8 @@ export async function migrate(
     throw new Error(`Database schema version ${from} is newer than this app supports (${latest}).`);
   }
 
+  // Note: on expo-sqlite each exclusive transaction runs on its own connection, so the
+  // `PRAGMA foreign_keys = ON` set in `initDatabase` does not apply here (see src/db/index.ts).
   const applied: number[] = [];
   for (const migration of migrations.slice(from)) {
     await db.withExclusiveTransactionAsync(async (txn) => {

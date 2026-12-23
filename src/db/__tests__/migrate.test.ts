@@ -48,6 +48,21 @@ describe('migrate', () => {
     expect(result).toEqual({ from: 0, to: 2, applied: [1, 2] });
   });
 
+  it('runs each migration inside a transaction', async () => {
+    const { db, state } = fakeDatabase();
+    const seen: boolean[] = [];
+    const probe: Migration = {
+      version: 1,
+      up: async () => {
+        seen.push(state.inTransaction);
+      },
+    };
+
+    await migrate(db, [probe]);
+    expect(seen).toEqual([true]);
+    expect(state.inTransaction).toBe(false);
+  });
+
   it('only applies migrations newer than the current version', async () => {
     const { db, state } = fakeDatabase(1);
     await migrate(db, [sqlMigration(1, 'one'), sqlMigration(2, 'two')]);
