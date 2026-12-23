@@ -130,3 +130,23 @@ it('asks before discarding changes, and only then', async () => {
   expect(alert).toHaveBeenCalledTimes(1);
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
+
+it('saves and closes once however often Return, Save or Cancel follow', async () => {
+  await add();
+  await fireEvent.changeText(screen.getByTestId('relation-name'), 'Luis');
+  await fireEvent(screen.getByTestId('relation-note'), 'submitEditing');
+  await fireEvent(screen.getByTestId('relation-note'), 'submitEditing');
+  await fireEvent.press(screen.getByTestId('relation-save'));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(addRelation).toHaveBeenCalledTimes(1);
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  // Nor does it ask about changes that are already saved.
+  expect(alert).not.toHaveBeenCalled();
+});
+
+it('closes once on a double tap on Cancel', async () => {
+  await edit();
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});

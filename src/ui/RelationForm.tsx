@@ -55,17 +55,19 @@ export function RelationForm({
     details.relation !== initial.relation ||
     details.note !== initial.note;
 
-  /** One save, removal or question at a time. */
-  const run = useCallback(async (work: () => Promise<void>) => {
+  /**
+   * One save, removal or question at a time. `work` resolves to whether the form is closing:
+   * it stays on screen for a moment, and nothing may run again in it.
+   */
+  const run = useCallback(async (work: () => Promise<boolean>) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      await work();
+      busy.current = await work();
     } catch {
       haptic('error');
       setFailed(true);
       setSaving(false);
-    } finally {
       busy.current = false;
     }
   }, []);
@@ -76,6 +78,7 @@ export function RelationForm({
       setSaving(true);
       setFailed(false);
       await onSave(details);
+      return true;
     });
   };
 
@@ -87,6 +90,7 @@ export function RelationForm({
         destructive: true,
       });
       if (agreed) await removeIt();
+      return agreed;
     });
 
   const close = useCallback(
@@ -101,6 +105,7 @@ export function RelationForm({
             destructive: true,
           }));
         if (agreed) onClose();
+        return agreed;
       }),
     [hasChanges, onClose, run],
   );
