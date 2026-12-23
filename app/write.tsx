@@ -2,15 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addFriend, listFriends, unarchiveFriend, type FriendListItem } from '@/db/friends';
@@ -23,6 +15,7 @@ import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
+import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
 
 const RECENT_COUNT = 8;
@@ -139,14 +132,11 @@ export default function WriteAboutScreen() {
             style={[theme.type.body, styles.input, { color: theme.colors.text }]}
           />
         </View>
+        {readFailed ? <ErrorBanner message={t('home.error.title')} /> : null}
         {error ? <ErrorBanner message={error} /> : null}
       </View>
 
-      {readFailed ? <ErrorBanner message={t('home.error.title')} /> : null}
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <KeyboardFrame>
         {noFriendsYet ? (
           <View style={[styles.empty, { padding: theme.space.xl }]}>
             <AppText variant="callout" color="textSecondary" style={styles.centred}>
@@ -187,7 +177,7 @@ export default function WriteAboutScreen() {
             )}
           />
         )}
-      </KeyboardAvoidingView>
+      </KeyboardFrame>
     </SafeAreaView>
   );
 }
