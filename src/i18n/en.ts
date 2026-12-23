@@ -16,7 +16,6 @@ export const en = {
     yesterday: 'Yesterday',
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
-    cancel: 'Cancel',
     comingSoon: 'Coming soon',
     home: 'Home',
   },
