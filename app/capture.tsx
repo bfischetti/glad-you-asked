@@ -1,16 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import {
-  Alert,
-  BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, BackHandler, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFriend, type FriendListItem } from '@/db/friends';
@@ -27,6 +18,7 @@ import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
+import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { SpokeOnChip } from '@/ui/SpokeOnChip';
@@ -124,10 +116,7 @@ export default function CaptureScreen() {
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <KeyboardFrame>
         <View style={{ paddingHorizontal: theme.size.screenPadding }}>
           <ModalHeader onClose={close} />
           {failed ? (
@@ -220,7 +209,7 @@ export default function CaptureScreen() {
             disabled={saving || !friendId}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardFrame>
     </SafeAreaView>
   );
 }
