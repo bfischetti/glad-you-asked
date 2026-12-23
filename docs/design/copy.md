@@ -221,7 +221,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `settings.value.morning` | Morning of |
 | `settings.value.nextMorning` | Next morning |
 | `settings.before.helper` | If that's before {{time}}, you'll get it at {{time}} instead, as long as that's still before the meetup. |
-| `settings.after.helper` | If that's after {{cutoff}}, you'll get it the next morning at {{time}}. |
+| `settings.after.helper` | If that's between {{quietStart}} and {{quietEnd}}, you'll get it at {{quietEnd}} instead. |
 | `settings.pickerFooter` | Already planned meetups keep their reminders. |
 | `settings.remindersOff` | Reminders are off for this app. |
 | `settings.openPhoneSettings` | Open phone settings |
