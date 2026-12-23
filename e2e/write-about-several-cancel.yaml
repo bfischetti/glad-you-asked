@@ -1,0 +1,70 @@
+# Write about… several Friends, quitting midway: Martin's Note was saved and stays, the
+# text typed for Lucia is discarded, and Ana is never asked about.
+# Run: maestro test -e METRO_PORT=<port> e2e/write-about-several-cancel.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible: Type a name to add your first friend.
+    timeout: 10000
+# Typing before the box has focus loses letters.
+- tapOn:
+    id: write-search
+- inputText: Martin
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: Remove Martin
+    timeout: 10000
+- inputText: Lucia
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: Remove Lucia
+    timeout: 10000
+- inputText: Ana
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: Remove Ana
+    timeout: 10000
+- tapOn:
+    id: write-go
+
+- extendedWaitUntil:
+    visible: What do you remember about Martin?
+    timeout: 10000
+- inputText: New job
+- tapOn:
+    id: capture-save
+
+- extendedWaitUntil:
+    visible: What do you remember about Lucia?
+    timeout: 10000
+- inputText: Half a thought
+- tapOn:
+    id: modal-close
+- assertVisible: Discard this note?
+- tapOn: (?i)keep writing
+- assertVisible:
+    id: bullet-0
+    text: Half a thought
+- tapOn:
+    id: modal-close
+- tapOn: (?i)discard
+
+- extendedWaitUntil:
+    visible: 1 note saved
+    timeout: 5000
+- assertVisible: '.*Martin.*in touch today.*'
+- assertVisible: '.*Lucia.*no notes yet.*'
+- assertVisible: '.*Ana.*no notes yet.*'
+- takeScreenshot: write-about-several-cancelled
