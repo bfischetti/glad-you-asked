@@ -51,6 +51,17 @@ function matchesWordStart(name: string, query: string): boolean {
   return false;
 }
 
+/** Another Friend with this name, as search compares names. Allowed, but worth pointing out. */
+export function findNamesake<T extends { readonly id: string; readonly name: string }>(
+  friends: readonly T[],
+  name: string,
+  ownId: string,
+): T | undefined {
+  const folded = fold(name);
+  if (folded === '') return undefined;
+  return friends.find((friend) => friend.id !== ownId && fold(friend.name) === folded);
+}
+
 /** Folds away the differences search ignores: accents, case and extra whitespace. */
 export function foldName(text: string): string {
   return collapseWhitespace(text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());

@@ -9,6 +9,20 @@ export interface StoredReminder {
   readonly firesAt: Date;
 }
 
+interface ReminderRow {
+  id: string;
+  kind: ReminderKind;
+  osId: string;
+  firesAt: string;
+}
+
+const toReminder = ({ id, kind, osId, firesAt }: ReminderRow): StoredReminder => ({
+  meetupId: id,
+  kind,
+  osId,
+  firesAt: new Date(firesAt),
+});
+
 export async function storeReminder(db: SqlDatabase, reminder: StoredReminder): Promise<void> {
   await writeTx(db, (tx) =>
     tx.runAsync(
@@ -21,22 +35,12 @@ export async function storeReminder(db: SqlDatabase, reminder: StoredReminder): 
 
 /** Every stored notification, with those that already fired or were skipped. */
 export async function listReminders(db: SqlDatabase): Promise<StoredReminder[]> {
-  const rows = await db.getAllAsync<{
-    id: string;
-    kind: ReminderKind;
-    osId: string;
-    firesAt: string;
-  }>(
+  const rows = await db.getAllAsync<ReminderRow>(
     `SELECT meetup_id AS id, kind, os_notification_id AS osId, fires_at AS firesAt
      FROM scheduled_notification ORDER BY fires_at`,
     [],
   );
-  return rows.map(({ id, kind, osId, firesAt }) => ({
-    meetupId: id,
-    kind,
-    osId,
-    firesAt: new Date(firesAt),
-  }));
+  return rows.map(toReminder);
 }
 
 export async function forgetReminders(db: SqlDatabase, meetupId: string): Promise<void> {
@@ -45,26 +49,21 @@ export async function forgetReminders(db: SqlDatabase, meetupId: string): Promis
   );
 }
 
-/** Before notifications still to come, for the Meetups this Friend attends. */
-export async function listPendingBeforeReminders(
+/** Notifications still to come, for the Meetups this Friend attends. */
+export async function listPendingReminders(
   db: SqlDatabase,
   friendId: string,
   now: Date,
 ): Promise<StoredReminder[]> {
-  const rows = await db.getAllAsync<{ id: string; osId: string; firesAt: string }>(
-    `SELECT sn.meetup_id AS id, sn.os_notification_id AS osId, sn.fires_at AS firesAt
+  const rows = await db.getAllAsync<ReminderRow>(
+    `SELECT sn.meetup_id AS id, sn.kind, sn.os_notification_id AS osId, sn.fires_at AS firesAt
      FROM scheduled_notification sn
      JOIN meetup_friend mf ON mf.meetup_id = sn.meetup_id
-     WHERE mf.friend_id = ? AND sn.kind = 'before' AND sn.fires_at > ?
+     WHERE mf.friend_id = ? AND sn.fires_at > ?
      ORDER BY sn.fires_at`,
     [friendId, now.toISOString()],
   );
-  return rows.map(({ id, osId, firesAt }) => ({
-    meetupId: id,
-    kind: 'before',
-    osId,
-    firesAt: new Date(firesAt),
-  }));
+  return rows.map(toReminder);
 }
 
 /** Open Follow-ups across everyone at a Meetup, Sensitive ones included. */

@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { initDatabase } from '@/db';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import type { RepoDeps } from '@/db/deps';
-import { addFriend } from '@/db/friends';
+import { addFriend, renameFriend } from '@/db/friends';
 import { createMeetup, deleteMeetup, updateMeetup } from '@/db/meetups';
 import { saveStandaloneNote } from '@/db/notes';
 import { setNotificationTiming } from '@/db/settings';
@@ -15,6 +15,7 @@ import {
   cancelReminders,
   reconcileReminders,
   refreshBeforeNotificationsForFriend,
+  refreshNotificationsForFriend,
   scheduleReminders,
   startReminders,
 } from '../reminders';
@@ -42,9 +43,6 @@ jest.mock('expo-notifications', () => ({
       mockPhone.scheduled.set(identifier, { body: content.body, at: trigger.date });
       return identifier;
     },
-  ),
-  getAllScheduledNotificationsAsync: jest.fn(async () =>
-    [...mockPhone.scheduled.keys()].map((identifier) => ({ identifier })),
   ),
   cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
     mockPhone.scheduled.delete(id);
@@ -82,7 +80,11 @@ async function notebook() {
   const write = (friendId: string, ...bullets: string[]) =>
     saveStandaloneNote(db, { friendId, spokeOn: '2026-12-20', bullets }, deps);
   const rows = () =>
-    raw.prepare('SELECT meetup_id, kind, fires_at FROM scheduled_notification ORDER BY kind').all();
+    raw
+      .prepare(
+        'SELECT meetup_id, kind, fires_at FROM scheduled_notification ORDER BY kind, fires_at',
+      )
+      .all();
   return { db, deps, ana, ben, plan, write, rows };
 }
 
@@ -311,6 +313,55 @@ describe('when Follow-ups change', () => {
     await saving;
     await settle();
     expect(before()?.body).toMatch(/, 1 follow-up$/);
+  });
+});
+
+describe('when a Friend is renamed', () => {
+  it('puts the new name in both notifications of their upcoming Meetups, at the same times', async () => {
+    const { db, ana, ben, plan, write, rows } = await notebook();
+    await write(ana, 'Rome #followup');
+    const both = await plan(at(28, 20), ana, ben);
+    const bens = await plan(at(29, 20), ben);
+    await scheduleReminders(db, both);
+    await scheduleReminders(db, bens);
+    const [before, stored] = [phone(), rows()];
+    await setNotificationTiming(db, 'before', '1h');
+    await setNotificationTiming(db, 'after', '1h');
+    await renameFriend(db, ana, 'Anna');
+    await refreshNotificationsForFriend(db, ana);
+    expect(phone()).toEqual({
+      ...before,
+      [`${both}:before`]: { body: 'Seeing Anna and Ben at 20:00, 1 follow-up', at: at(28, 18) },
+      [`${both}:after`]: { body: 'What do you remember about Anna and Ben?', at: at(28, 23) },
+    });
+    expect(rows()).toEqual(stored);
+  });
+
+  it('leaves the before notification alone once it fired, during the Meetup too', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    jest.setSystemTime(at(28, 21));
+    mockPhone.scheduled.delete(`${id}:before`);
+    await renameFriend(db, ana, 'Anna');
+    await refreshNotificationsForFriend(db, ana);
+    expect(phone()).toEqual({
+      [`${id}:after`]: { body: 'What do you remember about Anna?', at: at(28, 23) },
+    });
+  });
+
+  it('catches up on both when the app opens, if it could not be done at once', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    mockPhone.permission = denied;
+    await renameFriend(db, ana, 'Anna');
+    await refreshNotificationsForFriend(db, ana);
+    expect(phone()[`${id}:after`]?.body).toBe('What do you remember about Ana?');
+    mockPhone.permission = on;
+    await reconcileReminders(db);
+    expect(phone()[`${id}:before`]?.body).toMatch(/^Seeing Anna at/);
+    expect(phone()[`${id}:after`]?.body).toBe('What do you remember about Anna?');
   });
 });
 
