@@ -3,7 +3,7 @@ import { ActionSheetIOS, Alert, Text } from 'react-native';
 
 import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
-import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
+import { archiveFriend, getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
 import { deleteNote } from '@/db/notes';
 import { listRelations } from '@/db/relations';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
@@ -46,7 +46,11 @@ jest.mock('@/i18n/device', () => ({
   deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true, timeZone: 'UTC' }),
 }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
-jest.mock('@/db/friends', () => ({ getFriend: jest.fn(), unarchiveFriend: jest.fn() }));
+jest.mock('@/db/friends', () => ({
+  getFriend: jest.fn(),
+  archiveFriend: jest.fn(),
+  unarchiveFriend: jest.fn(),
+}));
 jest.mock('@/db/relations', () => ({ listRelations: jest.fn(async () => []) }));
 jest.mock('@/db/notes', () => ({ deleteNote: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
@@ -352,10 +356,48 @@ describe('Brief', () => {
     await fireEvent.press(screen.getByText('Unarchive'));
     expect(unarchiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
     expect(screen.queryByText('Martín is archived.')).toBeNull();
+    expect(screen.getByText('Martín is back on Home')).toBeOnTheScreen();
   });
 });
 
 describe("the Friend's menu", () => {
+  const choose = async (label: string) => {
+    const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockReset();
+    await fireEvent.press(screen.getByLabelText('More options'));
+    const [{ options }, onPick] = menu.mock.calls[0]!;
+    await act(async () => onPick(options.indexOf(label)));
+    return options;
+  };
+
+  it('archives at once and goes Home, with Undo', async () => {
+    await openBrief([]);
+    expect(await choose('Archive')).toEqual(['Rename', 'Archive', 'Cancel']);
+    expect(archiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(screen.getByText('Martín archived')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Undo'));
+    expect(unarchiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+  });
+
+  it('stays, and says so, when archiving fails', async () => {
+    jest.mocked(archiveFriend).mockRejectedValueOnce(new Error('disk'));
+    await openBrief([]);
+    await choose('Archive');
+    expect(screen.getByText("Couldn't update. Try again.")).toBeOnTheScreen();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it('offers Unarchive instead for an Archived friend; its Undo archives again', async () => {
+    await openBrief([], { ...martin, archived: true });
+    jest.mocked(getFriend).mockResolvedValue(martin);
+    expect(await choose('Unarchive')).toEqual(['Rename', 'Unarchive', 'Cancel']);
+    expect(screen.queryByText('Martín is archived.')).toBeNull();
+    jest.mocked(getFriend).mockResolvedValue({ ...martin, archived: true });
+    await fireEvent.press(screen.getByText('Undo'));
+    expect(archiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+    expect(screen.getByText('Martín is archived.')).toBeOnTheScreen();
+  });
+
   it('opens Rename', async () => {
     const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockReset();
     await openBrief([]);

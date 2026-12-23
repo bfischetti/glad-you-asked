@@ -1,0 +1,141 @@
+# Archive a Friend who has a Note and a Meetup: they leave Home and search, the Meetup stays,
+# and "Show archived" leads to them. Undo, Unarchive in the list and on the Brief bring them back.
+# Run: maestro test -e METRO_PORT=<port> e2e/archive-friend.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Lucas
+- inputText: Loves jazz
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: 'Lucas, in touch today'
+    timeout: 10000
+- assertNotVisible: 'Show archived.*'
+- tapOn:
+    id: plan-meetup
+- extendedWaitUntil:
+    visible:
+      id: meetup-search
+    timeout: 10000
+- tapOn:
+    id: meetup-search
+- inputText: Lucas
+- tapOn: 'Lucas, .*'
+- tapOn:
+    id: meetup-save
+# The first Meetup asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Lucas'
+    timeout: 10000
+
+# Archive, then Undo from the snackbar on Home.
+- tapOn: 'Lucas, in touch today'
+- extendedWaitUntil:
+    visible:
+      id: brief-more
+    timeout: 10000
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Archive
+- extendedWaitUntil:
+    visible: Lucas archived
+    timeout: 10000
+- tapOn: Undo
+- extendedWaitUntil:
+    visible: 'Lucas, in touch today'
+    timeout: 10000
+
+# Archive for good. The Meetup stays.
+- tapOn: 'Lucas, in touch today'
+- extendedWaitUntil:
+    visible:
+      id: brief-more
+    timeout: 10000
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Archive
+- extendedWaitUntil:
+    visible: Show archived \(1\)
+    timeout: 10000
+- assertNotVisible: 'Lucas, in touch today'
+- assertVisible: '(Today|Tomorrow), .*, Lucas'
+- takeScreenshot: archive-friend-home
+
+# Part of the name finds nobody; the exact name offers to unarchive.
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible:
+      id: write-search
+    timeout: 10000
+- tapOn:
+    id: write-search
+- inputText: Luca
+- assertVisible: Add “Luca”
+- assertNotVisible: 'Lucas.*'
+- inputText: s
+- assertVisible: “Lucas” is archived · Unarchive
+- takeScreenshot: archive-friend-search
+- tapOn:
+    id: modal-close
+- extendedWaitUntil:
+    visible:
+      id: show-archived
+    timeout: 10000
+
+# Their Brief still has everything.
+- tapOn:
+    id: show-archived
+- extendedWaitUntil:
+    visible: 'Lucas, in touch today'
+    timeout: 10000
+- takeScreenshot: archived-friends
+- tapOn: 'Lucas, in touch today'
+- extendedWaitUntil:
+    visible: Lucas is archived\.
+    timeout: 10000
+- assertVisible: Loves jazz
+- takeScreenshot: archived-friend-brief
+- tapOn: Unarchive
+- extendedWaitUntil:
+    notVisible: Lucas is archived\.
+    timeout: 10000
+
+# Archive again, then unarchive from the list.
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Archive
+- extendedWaitUntil:
+    visible:
+      id: show-archived
+    timeout: 10000
+- tapOn:
+    id: show-archived
+- extendedWaitUntil:
+    visible: Unarchive Lucas
+    timeout: 10000
+- tapOn: Unarchive Lucas
+- extendedWaitUntil:
+    visible: No archived friends\.
+    timeout: 10000
+- assertVisible: Lucas is back on Home
+
+# Back on Home after a restart.
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: 'Lucas, in touch today'
+    timeout: 60000
+- assertNotVisible: 'Show archived.*'

@@ -56,6 +56,7 @@ export const en = {
     planA11y: 'Plan a meetup',
     planMeetup: 'Plan a meetup',
     showAllUpcoming: 'Show all ({{count}})',
+    showArchived: 'Show archived ({{count}})',
     meetupEdit: 'Edit meetup',
     meetupDelete: 'Delete meetup',
     namesPair: '{{a}}, {{b}}',
@@ -134,6 +135,7 @@ export const en = {
     },
     menu: {
       rename: 'Rename',
+      archive: 'Archive',
       unarchive: 'Unarchive',
     },
     sensitiveA11y: 'Sensitive: {{text}}',
@@ -152,6 +154,13 @@ export const en = {
     error: {
       rename: "Couldn't rename {{name}}. Try again.",
     },
+  },
+  archived: {
+    title: 'Archived friends',
+    unarchive: 'Unarchive',
+    unarchiveA11y: 'Unarchive {{name}}',
+    footer: "Archived friends don't show on Home or when you search to write.",
+    empty: 'No archived friends.',
   },
   relation: {
     addTitle: 'Add relation',
@@ -211,6 +220,8 @@ export const en = {
     noteDeleted: 'Note deleted',
     notesSaved_one: '{{count}} note saved',
     notesSaved_other: '{{count}} notes saved',
+    archived: '{{name}} archived',
+    unarchived: '{{name}} is back on Home',
     followupDone: 'Follow-up done',
     situationOver: 'Situation marked over',
     updateFailed: "Couldn't update. Try again.",
