@@ -71,6 +71,11 @@ appId: com.bfischetti.gladyouasked
     timeout: 10000
 - tapOn:
     id: write-about
+# Home lists Friends too, so wait for the search box first.
+- extendedWaitUntil:
+    visible:
+      id: write-search
+    timeout: 10000
 - extendedWaitUntil:
     visible: Martin, in touch today
     timeout: 10000
