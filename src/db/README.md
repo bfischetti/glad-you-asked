@@ -41,8 +41,9 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
 the ones added. Deleting and re-inserting every `meetup_friend` row fires the trigger and
 turns the Notes of Friends who stay into Standalone notes.
 
-Not in the schema: deleting a Meetup left with no attendees. Repository code does that,
-because it must also cancel the Meetup's OS notifications.
+Not in the schema: deleting a Meetup left with no attendees. `deleteFriend` does that, and
+returns the Meetups it touched so `friendDeleted` can cancel or reschedule their OS
+notifications.
 
 ## Foreign keys
 

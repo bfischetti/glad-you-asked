@@ -116,3 +116,51 @@ export async function archiveFriend(
 export async function unarchiveFriend(db: SqlDatabase, id: string): Promise<void> {
   await writeTx(db, (tx) => tx.runAsync('UPDATE friend SET archived_at = NULL WHERE id = ?', [id]));
 }
+
+/** What the owner is told before deleting a Friend. */
+export async function countBeforeDelete(
+  db: SqlDatabase,
+  id: string,
+  deps: RepoDeps = appDeps,
+): Promise<{ notes: number; upcomingMeetups: number }> {
+  const row = await db.getFirstAsync<{ notes: number; upcomingMeetups: number }>(
+    `SELECT
+       (SELECT count(*) FROM note WHERE friend_id = ?) AS notes,
+       (SELECT count(*) FROM meetup_friend mf JOIN meetup m ON m.id = mf.meetup_id
+         WHERE mf.friend_id = ? AND m.starts_at >= ?) AS upcomingMeetups`,
+    [id, id, deps.now().toISOString()],
+  );
+  return row ?? { notes: 0, upcomingMeetups: 0 };
+}
+
+/** The Meetups a deleted Friend was in, for their notifications. */
+export interface MeetupsAfterDelete {
+  /** Had no one else, so they are gone too. */
+  readonly deletedMeetupIds: readonly string[];
+  readonly keptMeetupIds: readonly string[];
+}
+
+/**
+ * Deletes a Friend for good. The schema takes their Notes, Bullets, Tags, Relations and
+ * attendance along; Meetups left with no one go too.
+ */
+export function deleteFriend(db: SqlDatabase, id: string): Promise<MeetupsAfterDelete> {
+  return writeTx(db, async (tx) => {
+    // Before the delete: it takes along the rows that say which Meetups these are.
+    const meetups = await tx.getAllAsync<{ id: string; others: number }>(
+      `SELECT mf.meetup_id AS id,
+         EXISTS (SELECT 1 FROM meetup_friend o
+           WHERE o.meetup_id = mf.meetup_id AND o.friend_id <> mf.friend_id) AS others
+       FROM meetup_friend mf WHERE mf.friend_id = ?`,
+      [id],
+    );
+    const idsWhere = (others: number) =>
+      meetups.filter((meetup) => meetup.others === others).map((meetup) => meetup.id);
+    const deletedMeetupIds = idsWhere(0);
+    await tx.runAsync('DELETE FROM friend WHERE id = ?', [id]);
+    for (const meetupId of deletedMeetupIds) {
+      await tx.runAsync('DELETE FROM meetup WHERE id = ?', [meetupId]);
+    }
+    return { deletedMeetupIds, keptMeetupIds: idsWhere(1) };
+  });
+}

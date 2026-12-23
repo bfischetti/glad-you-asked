@@ -4,7 +4,8 @@ import * as Notifications from 'expo-notifications';
 import { initDatabase } from '@/db';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import type { RepoDeps } from '@/db/deps';
-import { addFriend, renameFriend } from '@/db/friends';
+import { onFollowUpsChanged } from '@/db/followUpChanges';
+import { addFriend, deleteFriend, renameFriend } from '@/db/friends';
 import { createMeetup, deleteMeetup, updateMeetup } from '@/db/meetups';
 import { saveStandaloneNote } from '@/db/notes';
 import { setNotificationTiming } from '@/db/settings';
@@ -13,6 +14,7 @@ import { openTestDatabase } from '@/db/testing/node-sqlite';
 import { getReminderPermission } from '../permission';
 import {
   cancelReminders,
+  friendDeleted,
   reconcileReminders,
   refreshBeforeNotificationsForFriend,
   refreshNotificationsForFriend,
@@ -43,6 +45,9 @@ jest.mock('expo-notifications', () => ({
       mockPhone.scheduled.set(identifier, { body: content.body, at: trigger.date });
       return identifier;
     },
+  ),
+  getAllScheduledNotificationsAsync: jest.fn(async () =>
+    [...mockPhone.scheduled.keys()].map((identifier) => ({ identifier })),
   ),
   cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
     mockPhone.scheduled.delete(id);
@@ -102,6 +107,8 @@ beforeEach(() => {
   });
   mockPhone.scheduled.clear();
   mockPhone.permission = on;
+  // Otherwise the last test's notebook still hears about changes.
+  onFollowUpsChanged(null);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -365,6 +372,55 @@ describe('when a Friend is renamed', () => {
   });
 });
 
+describe('when a Friend is deleted', () => {
+  async function planned() {
+    const book = await notebook();
+    const { db, ana, ben, plan, write } = book;
+    await write(ana, 'Rome #followup');
+    await write(ben, 'Job #followup');
+    const alone = await plan(at(28, 20), ana);
+    const both = await plan(at(29, 20), ana, ben);
+    const bens = await plan(at(30, 20), ben);
+    for (const id of [alone, both, bens]) await scheduleReminders(db, id);
+    return { ...book, alone, both, bens };
+  }
+
+  it('cancels for Meetups left with no one, and takes them out of the others', async () => {
+    const { db, ana, alone, both, rows } = await planned();
+    const before = phone();
+    await setNotificationTiming(db, 'before', '1h');
+    await friendDeleted(db, await deleteFriend(db, ana));
+    const { [`${alone}:before`]: _b, [`${alone}:after`]: _a, ...others } = before;
+    expect(phone()).toEqual({
+      ...others,
+      [`${both}:before`]: { body: 'Seeing Ben at 20:00, 1 follow-up', at: at(29, 18) },
+      [`${both}:after`]: { body: 'What do you remember about Ben?', at: at(29, 23) },
+    });
+    expect(rows()).toHaveLength(4);
+    expect(JSON.stringify(phone())).not.toContain('Ana');
+  });
+
+  it('cancels even while notifications are off', async () => {
+    const { db, ana, alone } = await planned();
+    mockPhone.permission = denied;
+    await friendDeleted(db, await deleteFriend(db, ana));
+    expect(Object.keys(phone()).filter((id) => id.startsWith(alone))).toEqual([]);
+  });
+
+  it('goes on when the phone refuses one, and catches up when the app opens', async () => {
+    const { db, ana, alone, both } = await planned();
+    jest
+      .mocked(Notifications.cancelScheduledNotificationAsync)
+      .mockRejectedValueOnce(new Error('no'));
+    await friendDeleted(db, await deleteFriend(db, ana));
+    expect(phone()[`${both}:after`]?.body).toBe('What do you remember about Ben?');
+    expect(Object.keys(phone())).toContain(`${alone}:before`);
+    await reconcileReminders(db);
+    expect(JSON.stringify(phone())).not.toContain('Ana');
+    expect(Object.keys(phone())).toHaveLength(4);
+  });
+});
+
 describe('reconcileReminders', () => {
   it('gives Meetups planned while notifications were off theirs, on return to the app', async () => {
     const { db, ana, plan, rows } = await notebook();
@@ -476,6 +532,16 @@ describe('reconcileReminders', () => {
     await setNotificationTiming(db, 'before', '1h');
     await reconcileReminders(db);
     expect(Object.keys(phone())).toEqual([`${id}:after`]);
+  });
+
+  it('cancels what is still scheduled for a Meetup that is gone, and nothing else', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    await deleteMeetup(db, id);
+    mockPhone.scheduled.set('something-else', { body: 'Backup', at: at(28, 20) });
+    await reconcileReminders(db);
+    expect(Object.keys(phone())).toEqual(['something-else']);
   });
 
   it('drops the records of a past Meetup once both have fired', async () => {

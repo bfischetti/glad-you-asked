@@ -5,6 +5,8 @@ import { listBriefNotes } from '../brief';
 import {
   addFriend,
   archiveFriend,
+  countBeforeDelete,
+  deleteFriend,
   getFriend,
   listFriends,
   renameFriend,
@@ -94,5 +96,72 @@ describe('archiveFriend', () => {
     await archiveFriend(db, martin, deps);
     const archived = (await listFriends(db, deps)).filter((friend) => friend.archived);
     expect(archived.map(({ name }) => name)).toEqual(['Martin']);
+  });
+});
+
+describe('deleteFriend', () => {
+  const day = (d: number, hour = 20) => new Date(2026, 11, d, hour);
+
+  async function withMeetups() {
+    const { db, raw } = openTestDatabase();
+    await initDatabase(db);
+    let time = new Date(2026, 11, 1);
+    const at: RepoDeps = { ...deps, now: () => time };
+    const martin = (await addFriend(db, 'Martín', at)).id;
+    const lucia = (await addFriend(db, 'Lucía', at)).id;
+    const plan = (startsAt: Date, ...friendIds: string[]) =>
+      createMeetup(db, { startsAt, place: null, friendIds }, at);
+    const pastAlone = await plan(day(10), martin);
+    const pastBoth = await plan(day(11), martin, lucia);
+    const alone = await plan(day(28), martin);
+    const both = await plan(day(29), martin, lucia);
+    const lucias = await plan(day(30), lucia);
+    time = now;
+    const write = (friendId: string, ...bullets: string[]) =>
+      saveStandaloneNote(db, { friendId, spokeOn: '2026-12-20', bullets }, at);
+    await write(martin, 'Rome? #followup #travel', 'Loves jazz');
+    await write(martin, 'New job #situation');
+    await write(lucia, 'Paris #travel');
+    await addRelation(db, martin, { name: 'Sofía', relation: '', note: '' }, at);
+    await addRelation(db, lucia, { name: 'Teo', relation: '', note: '' }, at);
+    const count = (table: string) =>
+      (raw.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+    return { db, at, martin, lucia, pastAlone, pastBoth, alone, both, lucias, count };
+  }
+
+  it('says how many Notes and upcoming Meetups it affects', async () => {
+    const { db, at, martin, lucia } = await withMeetups();
+    expect(await countBeforeDelete(db, martin, at)).toEqual({ notes: 2, upcomingMeetups: 2 });
+    expect(await countBeforeDelete(db, lucia, at)).toEqual({ notes: 1, upcomingMeetups: 2 });
+  });
+
+  it('removes everything about them, and nothing about anyone else', async () => {
+    const { db, at, martin, lucia, count } = await withMeetups();
+    await deleteFriend(db, martin);
+    expect((await listFriends(db, at)).map(({ name }) => name)).toEqual(['Lucía']);
+    expect(await listBriefNotes(db, martin)).toEqual([]);
+    expect(await listBriefNotes(db, lucia)).toHaveLength(1);
+    expect(await listRelations(db, lucia)).toHaveLength(1);
+    expect(['note', 'bullet', 'bullet_tag', 'relation'].map(count)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('deletes the Meetups left with no one, past ones too, and says which it touched', async () => {
+    const { db, at, martin, pastAlone, pastBoth, alone, both, lucias, count } = await withMeetups();
+    const { deletedMeetupIds, keptMeetupIds } = await deleteFriend(db, martin);
+    expect([...deletedMeetupIds].sort()).toEqual([pastAlone, alone].sort());
+    expect([...keptMeetupIds].sort()).toEqual([pastBoth, both].sort());
+    expect(count('meetup')).toBe(3);
+    const upcoming = await listUpcomingMeetups(db, at);
+    expect(upcoming.map(({ id, friends }) => [id, friends.map(({ name }) => name)])).toEqual([
+      [both, ['Lucía']],
+      [lucias, ['Lucía']],
+    ]);
+  });
+
+  it('does nothing for a Friend who is already gone', async () => {
+    const { db, count } = await withMeetups();
+    expect(await deleteFriend(db, 'gone')).toEqual({ deletedMeetupIds: [], keptMeetupIds: [] });
+    expect(count('friend')).toBe(2);
+    expect(count('meetup')).toBe(5);
   });
 });

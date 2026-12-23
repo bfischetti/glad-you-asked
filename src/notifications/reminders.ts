@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AppState, type NativeEventSubscription } from 'react-native';
 
 import { onFollowUpsChanged } from '@/db/followUpChanges';
+import type { MeetupsAfterDelete } from '@/db/friends';
 import { getMeetup, listMeetupsFrom, type Meetup } from '@/db/meetups';
 import {
   countOpenFollowUps,
@@ -10,6 +11,7 @@ import {
   listReminders,
   storeReminder,
   type ReminderKind,
+  type StoredReminder,
 } from '@/db/reminders';
 import { getNotificationTimings, type NotificationTimings } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
@@ -31,6 +33,9 @@ export type ReminderOutcome = 'scheduled' | 'off' | 'failed';
 
 /** The same id every time, so a notification can always be found and cancelled again. */
 const osIdOf = (meetupId: string, kind: ReminderKind) => `${meetupId}:${kind}`;
+
+/** Undefined for a notification that isn't about a Meetup. */
+const meetupIdOf = (osId: string) => /^(.+):(?:before|after)$/.exec(osId)?.[1];
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -74,6 +79,7 @@ const LATEST_AFTER_MS = 48 * 60 * 60 * 1000;
  * Makes the phone match the notebook, once notifications are allowed: Meetups planned while
  * they were off get theirs, and those still to come are scheduled again at the same time.
  * That brings back any the phone lost, and updates names and counts that changed meanwhile.
+ * Any left from a Meetup that is gone are cancelled.
  */
 export function reconcileReminders(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
@@ -84,6 +90,13 @@ export function reconcileReminders(db: SqlDatabase): Promise<void> {
     const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
     const settled = new Set<string>();
     await ensureChannel();
+
+    for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
+      const meetupId = meetupIdOf(identifier);
+      if (meetupId !== undefined && !meetups.has(meetupId)) {
+        await Notifications.cancelScheduledNotificationAsync(identifier);
+      }
+    }
 
     for (const { meetupId, kind, firesAt } of await listReminders(db)) {
       const meetup = meetups.get(meetupId);
@@ -165,15 +178,45 @@ function refreshPending(
   kinds: readonly ReminderKind[],
 ): Promise<void> {
   return inTurn(async () => {
-    const all = await listPendingReminders(db, friendId, new Date());
-    const pending = all.filter(({ kind }) => kinds.includes(kind));
-    // While notifications are off, reconcileReminders catches up once they are on again.
-    if (pending.length === 0 || (await getReminderPermission(db)) !== 'on') return;
-    for (const { meetupId, kind, firesAt } of pending) {
-      const meetup = await getMeetup(db, meetupId);
-      if (meetup) await schedule(db, meetup, kind, firesAt);
-    }
+    const pending = await listPendingReminders(db, friendId, new Date());
+    await scheduleAgain(
+      db,
+      pending.filter(({ kind }) => kinds.includes(kind)),
+    );
   });
+}
+
+/**
+ * After a Friend is deleted: cancels the notifications of Meetups that went with them, and
+ * schedules those of the others again without them, at the same times.
+ */
+export function friendDeleted(
+  db: SqlDatabase,
+  { deletedMeetupIds, keptMeetupIds }: MeetupsAfterDelete,
+): Promise<void> {
+  return inTurn(async () => {
+    for (const meetupId of deletedMeetupIds) {
+      // One the phone refuses must not keep the rest; reconcileReminders tries it again.
+      await cancelBoth(meetupId).catch(() => {});
+    }
+    const now = new Date();
+    const kept = new Set(keptMeetupIds);
+    const reminders = await listReminders(db);
+    await scheduleAgain(
+      db,
+      reminders.filter(({ meetupId, firesAt }) => kept.has(meetupId) && firesAt > now),
+    );
+  });
+}
+
+/** At the same times, with the names and count of now. */
+async function scheduleAgain(db: SqlDatabase, pending: readonly StoredReminder[]): Promise<void> {
+  // While notifications are off, reconcileReminders catches up once they are on again.
+  if (pending.length === 0 || (await getReminderPermission(db)) !== 'on') return;
+  for (const { meetupId, kind, firesAt } of pending) {
+    const meetup = await getMeetup(db, meetupId);
+    if (meetup) await schedule(db, meetup, kind, firesAt);
+  }
 }
 
 /**
