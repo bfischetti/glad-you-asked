@@ -1,8 +1,14 @@
 import { lastInTouchBucket } from '@/domain/lastInTouch';
-import { daysBetween, type LocalDate } from '@/domain/localDate';
+import { daysBetween, toLocalDate, type LocalDate } from '@/domain/localDate';
 
 import { t } from '.';
-import { formatDate, formatLocalDate, formatRelativeDay, type FormatContext } from './format';
+import {
+  formatDate,
+  formatLocalDate,
+  formatRelativeDay,
+  formatWeekdayDay,
+  type FormatContext,
+} from './format';
 
 /** The Spoke on chip: "Today", "Yesterday", then "12 Dec" (with the year if not this one). */
 export function spokeOnLabel(spokeOn: LocalDate, today: LocalDate, ctx: FormatContext): string {
@@ -54,4 +60,21 @@ export function openItemDetail(
 ): string {
   const date = formatLocalDate(item.spokeOn, ctx);
   return item.faded ? t('date.from', { date }) : date;
+}
+
+/** An upcoming Meetup's day: "Today", "Tomorrow", "Sat 28" within a week, then "3 Jan". */
+export function upcomingDayLabel(startsAt: Date, now: Date, ctx: FormatContext): string {
+  const days = daysBetween(toLocalDate(now), toLocalDate(startsAt));
+  if (days <= 0) return t('common.today');
+  if (days === 1) return t('common.tomorrow');
+  return days < 7 ? formatWeekdayDay(startsAt, ctx) : formatDate(startsAt, { ...ctx, now });
+}
+
+/** A Meetup's Friends in one line: at most two names, then "+N" for the rest. */
+export function attendeeNames(names: readonly string[]): string {
+  const [a = '', b] = names;
+  if (b === undefined) return a;
+  return names.length === 2
+    ? t('common.namesTwo', { a, b })
+    : t('common.namesMore', { a, b, count: names.length - 2 });
 }
