@@ -1,4 +1,4 @@
-import { chipTags, FREE_FORM_CHIPS, insertTag } from '../tagChips';
+import { chipTags, insertTag } from '../tagChips';
 import { parseBullet } from '../tags';
 
 describe('chipTags', () => {
@@ -21,10 +21,9 @@ describe('chipTags', () => {
     ]);
   });
 
-  it('keeps the 5 most used', () => {
-    expect(FREE_FORM_CHIPS).toBe(5);
-    const tags = chipTags(uses({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 }));
-    expect(tags.slice(3)).toEqual(['f', 'e', 'd', 'c', 'b']);
+  it('keeps the 8 most used', () => {
+    const tags = chipTags(uses({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9 }));
+    expect(tags.slice(3)).toEqual(['i', 'h', 'g', 'f', 'e', 'd', 'c', 'b']);
   });
 
   it('never repeats a fixed Tag, however often it is used', () => {

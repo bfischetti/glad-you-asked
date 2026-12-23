@@ -2,7 +2,7 @@ import type { EditorState } from './capture';
 import { FIXED_TAGS, isFixedTag, parseBullet } from './tags';
 
 /** How many free-form Tags are offered as chips, after the fixed ones. */
-export const FREE_FORM_CHIPS = 5;
+export const FREE_FORM_CHIPS = 8;
 
 /** How many Bullets use a Tag. */
 export interface TagUses {
