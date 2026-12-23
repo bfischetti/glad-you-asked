@@ -1,7 +1,9 @@
-/** Settings choices for the notification before a Meetup. */
-export type BeforeTiming = '1h' | '2h' | '3h' | 'morning';
-/** Settings choices for the notification after a Meetup. */
-export type AfterTiming = '1h' | '2h' | '3h' | 'nextMorning';
+/** Settings choices for the notification before a Meetup, in the order they are offered. */
+export const BEFORE_TIMINGS = ['1h', '2h', '3h', 'morning'] as const;
+export type BeforeTiming = (typeof BEFORE_TIMINGS)[number];
+/** Settings choices for the notification after a Meetup, in the order they are offered. */
+export const AFTER_TIMINGS = ['1h', '2h', '3h', 'nextMorning'] as const;
+export type AfterTiming = (typeof AFTER_TIMINGS)[number];
 
 export const DEFAULT_BEFORE_TIMING: BeforeTiming = '2h';
 export const DEFAULT_AFTER_TIMING: AfterTiming = '3h';

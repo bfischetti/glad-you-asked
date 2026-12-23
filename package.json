@@ -14,10 +14,12 @@
     "e2e": "maestro test -e METRO_PORT=${METRO_PORT:-8090} e2e/"
   },
   "dependencies": {
+    "@expo/vector-icons": "15.1.1",
     "@noble/ciphers": "2.5.0",
     "@noble/hashes": "2.5.0",
     "@scure/bip39": "2.5.0",
     "expo": "58.1.5",
+    "expo-application": "58.1.2",
     "expo-constants": "58.0.16",
     "expo-dev-client": "58.0.23",
     "expo-linking": "58.0.18",

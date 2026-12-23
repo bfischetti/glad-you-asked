@@ -1,0 +1,189 @@
+import { Children, Fragment, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
+import { t } from '@/i18n';
+import { useTheme } from '@/theme/useTheme';
+
+const isIos = Platform.OS === 'ios';
+
+/** Rows under an optional header: an inset group on iOS, a Material list on Android. */
+export function Section({
+  title,
+  footers = [],
+  children,
+}: {
+  title?: string;
+  footers?: readonly string[];
+  children: ReactNode;
+}) {
+  const { colors, type, space, size, radius } = useTheme();
+  const inset = { paddingHorizontal: size.screenPadding };
+  return (
+    <View style={{ marginTop: space.xl }}>
+      {title !== undefined && (
+        <Text
+          accessibilityRole="header"
+          style={[
+            isIos ? type.footnote : type.label,
+            inset,
+            { marginBottom: space.sm },
+            isIos
+              ? { color: colors.textSecondary, marginHorizontal: space.lg, ...styles.caps }
+              : { color: colors.accentText },
+          ]}
+        >
+          {title}
+        </Text>
+      )}
+      <View
+        style={
+          isIos && {
+            marginHorizontal: size.screenPadding,
+            borderRadius: radius.md,
+            backgroundColor: colors.surfaceMuted,
+            overflow: 'hidden',
+          }
+        }
+      >
+        {Children.toArray(children).map((row, index) => (
+          <Fragment key={index}>
+            {isIos && index > 0 && (
+              <View
+                style={{
+                  height: StyleSheet.hairlineWidth,
+                  marginLeft: space.lg,
+                  backgroundColor: colors.border,
+                }}
+              />
+            )}
+            {row}
+          </Fragment>
+        ))}
+      </View>
+      {footers.map((footer) => (
+        <Text
+          key={footer}
+          style={[
+            type.footnote,
+            inset,
+            { color: colors.textSecondary, marginTop: space.sm },
+            isIos && { marginHorizontal: space.lg },
+          ]}
+        >
+          {footer}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** A label and its value: beside it on iOS, below it on Android. Pressable with `onPress`. */
+export function SettingRow({
+  label,
+  value,
+  onPress,
+  disabled = false,
+  testID,
+}: {
+  label: string;
+  value: string | null;
+  onPress?: () => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const { colors, type, space, size } = useTheme();
+  return (
+    <Pressable
+      accessible
+      testID={testID}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={value === null ? label : t('settings.rowA11y', { label, value })}
+      accessibilityState={{ disabled }}
+      disabled={disabled || !onPress}
+      onPress={onPress}
+      android_ripple={{ color: colors.surfacePressed }}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          minHeight: isIos ? size.minTapTarget : size.rowMinHeight,
+          paddingHorizontal: space.lg,
+          paddingVertical: space.md,
+          gap: space.sm,
+        },
+        isIos && pressed && { backgroundColor: colors.surfacePressed },
+      ]}
+    >
+      <View style={isIos ? [styles.iosContent, { columnGap: space.md }] : styles.fill}>
+        <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
+          {label}
+        </Text>
+        <Text style={[isIos ? type.body : type.callout, { color: colors.textSecondary }]}>
+          {value}
+        </Text>
+      </View>
+      {isIos && onPress && (
+        <Ionicons name="chevron-forward" size={size.iconSmall} color={colors.textSecondary} />
+      )}
+    </Pressable>
+  );
+}
+
+/** One option of a single choice: a checkmark on iOS, a radio button on Android. */
+export function ChoiceRow({
+  label,
+  checked,
+  onPress,
+  testID,
+}: {
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const { colors, type, space, size } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      android_ripple={{ color: colors.surfacePressed }}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          minHeight: size.minTapTarget,
+          paddingHorizontal: isIos ? space.lg : space.xl,
+          paddingVertical: space.md,
+          gap: space.lg,
+        },
+        isIos && pressed && { backgroundColor: colors.surfacePressed },
+      ]}
+    >
+      {!isIos && (
+        <Ionicons
+          name={checked ? 'radio-button-on' : 'radio-button-off'}
+          size={size.icon}
+          color={checked ? colors.accent : colors.borderStrong}
+        />
+      )}
+      <Text style={[type.body, styles.fill, { color: colors.text }]}>{label}</Text>
+      {isIos && checked && <Ionicons name="checkmark" size={size.icon} color={colors.accent} />}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  caps: { textTransform: 'uppercase' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
+  // Wraps the value under the label when they don't fit side by side.
+  iosContent: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+});

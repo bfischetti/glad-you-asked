@@ -23,6 +23,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `common.yesterday` | Yesterday |
 | `common.tomorrow` | Tomorrow |
 | `common.comingSoon` | Coming soon |
+| `common.home` | Home |
 | `common.namesTwo` | {{a}} and {{b}} |
 | `common.namesMore` | {{a}}, {{b}} +{{count}} |
 
@@ -204,9 +205,10 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | Key | English |
 | --- | --- |
 | `settings.title` | Settings |
+| `settings.rowA11y` | {{label}}, {{value}} |
 | `settings.reminders` | Reminders |
-| `settings.before` | Before a meetup |
-| `settings.after` | After a meetup |
+| `settings.before.title` | Before a meetup |
+| `settings.after.title` | After a meetup |
 | `settings.remindersFooter` | We'll never put what you wrote in a notification. |
 | `settings.before.1h` | 1 hour before |
 | `settings.before.2h` | 2 hours before |
@@ -231,6 +233,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `settings.privacy` | Privacy |
 | `settings.about` | About |
 | `settings.version` | Version |
+| `settings.versionValue` | {{version}} ({{build}}) |
 | `settings.aboutFooter` | Your notes stay on this phone. |
 | `snackbar.settingFailed` | Couldn't save the setting. Try again. |
 
