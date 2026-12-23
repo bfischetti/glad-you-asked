@@ -64,6 +64,7 @@ A PR is mergeable when CI is green and it has every applicable pass label. Pure-
 - iOS: if `xcode-select -p` is not Xcode, prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. QA uses the simulator named `GYA QA iPhone`; the designer uses `GYA Design iPhone` (create with `xcrun simctl create` if missing).
 - Metro ports: android-qa 8081, ios-qa 8082, designer 8083, coders 8090–8099 (pick by agent number).
 - Evidence (screenshots, recordings, logs) goes in `~/.herdr/qa/glad-you-asked/pr-<N>/<role>/`; reference absolute paths in PR comments.
+- **Native builds are serialised:** ask the orchestrator (`hc send t4 "build slot?"`) before any `expo run:*`/`prebuild`/Gradle/Xcode build, and report when done. Only one runs at a time.
 - **One native build per PR per platform.** QA builds it and drops the dev build at `~/.herdr/qa/glad-you-asked/pr-<N>/<platform>/` (`app-debug.apk` / `GladYouAsked.app`); the designer and others install that and run only Metro. Delete `android/`, `ios/`, DerivedData and `node_modules` from worktrees you're done with: disk is tight.
 - Run long builds in an `hc` terminal (`hc run --bg --name <x> ...` then `hc wait <x>`), not in your own shell tool.
 
