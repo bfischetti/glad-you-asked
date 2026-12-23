@@ -41,9 +41,27 @@ because it must also cancel the Meetup's OS notifications.
 `configureConnection` turns it on and checks that it took effect. Migrations run in
 `withTransactionAsync` on that same connection, so foreign keys apply inside them.
 
-**Don't use `withExclusiveTransactionAsync`** (ESLint rejects it). expo-sqlite opens a new
+**Don't use `withExclusiveTransactionAsync`** (ESLint rejects it; use `writeTx`). expo-sqlite opens a new
 connection for it, and foreign keys and cascades are off on that connection. If you need
 another connection, call `configureConnection` on it first.
+
+## Writes: always `writeTx`
+
+Every write goes through `writeTx(db, async (tx) => { … })` from `src/db/tx.ts`, with its
+statements run on `tx`. The app has one connection, and transactions can't overlap on
+it: a second `BEGIN` fails, and expo-sqlite's `ROLLBACK` after that failure undoes the
+**first** transaction's work. A plain write made while a transaction is open would also
+join it. `writeTx` queues transactions so they run one at a time; one that throws rolls
+back only itself.
+
+- ESLint rejects `withTransactionAsync` everywhere except `src/db/migrate.ts` (migrations
+  run before anything else) and `src/db/tx.ts`.
+- **No nesting.** `writeTx(tx, …)` rejects with a clear error. `writeTx(db, …)` called
+  from inside a transaction would wait forever behind itself. To compose, write repository
+  functions that take a `tx` and call them from one `writeTx`.
+- Reads outside a transaction can use `db` directly. Inside one, use `tx` to see its own
+  writes.
+- Using a `tx` after its transaction has ended throws.
 
 ## Migrations
 
