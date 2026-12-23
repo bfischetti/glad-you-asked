@@ -41,11 +41,17 @@ export const en = {
     },
   },
   home: {
+    title: 'Glad You Asked',
+    friends: 'Friends',
     settings: 'Settings',
-    placeholder: 'Your notebook is ready.',
     writeAbout: 'Write about…',
+    empty: {
+      title: 'Who did you talk to lately?',
+      body: "Write a few lines about a friend while it's fresh. Next time you see them, it'll be here.",
+    },
     error: {
       title: "Couldn't open your notebook.",
+      body: "Something went wrong reading your notes on this phone. They haven't been deleted.",
     },
   },
   write: {

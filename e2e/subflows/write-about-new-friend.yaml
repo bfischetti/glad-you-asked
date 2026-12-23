@@ -1,0 +1,15 @@
+# From Home: add a new Friend named ${NAME} and open Capture for them.
+appId: com.bfischetti.gladyouasked
+---
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible:
+      id: write-search
+    timeout: 10000
+- inputText: ${NAME}
+- tapOn:
+    id: write-add
+- extendedWaitUntil:
+    visible: What do you remember about ${NAME}?
+    timeout: 10000

@@ -6,12 +6,14 @@ appId: com.bfischetti.gladyouasked
 - clearState
 - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 - extendedWaitUntil:
-    visible: Your notebook is ready.
+    visible:
+      id: write-about
     timeout: 60000
 - stopApp
 - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 - extendedWaitUntil:
-    visible: Your notebook is ready.
+    visible:
+      id: write-about
     timeout: 60000
 - assertVisible: Glad You Asked
 - takeScreenshot: relaunch-home
