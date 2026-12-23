@@ -81,6 +81,15 @@ describe('parseRecoveryPhrase', () => {
   });
 });
 
+it('keeps the typed word out of a logged or serialised error object', () => {
+  const error = new RecoveryPhraseError({ kind: 'unknownWord', word: 'yeer', position: 4 });
+  expect(error.problem).toEqual({ kind: 'unknownWord', word: 'yeer', position: 4 });
+  expect(Object.keys(error)).not.toContain('problem');
+  const { inspect } = jest.requireActual<{ inspect: (value: unknown) => string }>('node:util');
+  expect(inspect(error)).not.toContain('yeer');
+  expect(JSON.stringify({ ...error })).not.toContain('yeer');
+});
+
 describe('pickConfirmationPositions', () => {
   it('returns 3 positions in ascending order', () => {
     expect(pickConfirmationPositions(scripted(11, 0, 5))).toEqual([1, 6, 12]);
