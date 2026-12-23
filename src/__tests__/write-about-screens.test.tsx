@@ -234,6 +234,19 @@ describe('Capture', () => {
     expect(screen.getByText('Spoke on Today')).toBeOnTheScreen();
   });
 
+  it('suggests what to write only while the one Bullet is empty', async () => {
+    const hint = () =>
+      screen.queryByText('What did you talk about?', { includeHiddenElements: true });
+    await render(<CaptureScreen />);
+    expect(hint()).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('bullet-0'), 'L');
+    expect(hint()).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('bullet-0'), '');
+    expect(hint()).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
+    expect(hint()).toBeNull();
+  });
+
   it('starts a new Bullet below on Return', async () => {
     await render(<CaptureScreen />);
     await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves jazz');

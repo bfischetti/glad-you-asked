@@ -245,50 +245,63 @@ export function CaptureNote({
                 <AppText color="textSecondary" importantForAccessibility="no" style={styles.dot}>
                   •
                 </AppText>
-                <TextInput
-                  ref={(input) => {
-                    inputs.current[index] = input;
-                  }}
-                  testID={`bullet-${index}`}
-                  accessibilityLabel={t('capture.bulletA11y', { index: index + 1 })}
-                  multiline
-                  submitBehavior="submit"
-                  returnKeyType="next"
-                  value={text}
-                  placeholder={
-                    index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
-                  }
-                  placeholderTextColor={theme.colors.textPlaceholder}
-                  onFocus={() => setFocused(index)}
-                  onChangeText={(value) => {
-                    lastChanges.current[index] = {
-                      at: Date.now(),
-                      selectionBefore: selections.current[index] ?? { start: 0, end: 0 },
-                    };
-                    setBullets((prev) => prev.map((b, i) => (i === index ? value : b)));
-                  }}
-                  onSelectionChange={(e) => {
-                    selections.current[index] = e.nativeEvent.selection;
-                  }}
-                  onSubmitEditing={() => apply(splitBullet, index)}
-                  onKeyPress={(e) => {
-                    if (
-                      e.nativeEvent.key === 'Backspace' &&
-                      mergesOnBackspace({
-                        selection: selections.current[index] ?? { start: 0, end: 0 },
-                        lastChange: lastChanges.current[index] ?? null,
-                        now: Date.now(),
-                      })
-                    ) {
-                      apply(backspaceAtStart, index);
+                <View style={styles.text}>
+                  <TextInput
+                    ref={(input) => {
+                      inputs.current[index] = input;
+                    }}
+                    testID={`bullet-${index}`}
+                    accessibilityLabel={t('capture.bulletA11y', { index: index + 1 })}
+                    multiline
+                    submitBehavior="submit"
+                    returnKeyType="next"
+                    value={text}
+                    accessibilityHint={
+                      index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
                     }
-                  }}
-                  style={[
-                    theme.type.body,
-                    styles.input,
-                    { color: theme.colors.text, minHeight: theme.size.minTapTarget },
-                  ]}
-                />
+                    onFocus={() => setFocused(index)}
+                    onChangeText={(value) => {
+                      lastChanges.current[index] = {
+                        at: Date.now(),
+                        selectionBefore: selections.current[index] ?? { start: 0, end: 0 },
+                      };
+                      setBullets((prev) => prev.map((b, i) => (i === index ? value : b)));
+                    }}
+                    onSelectionChange={(e) => {
+                      selections.current[index] = e.nativeEvent.selection;
+                    }}
+                    onSubmitEditing={() => apply(splitBullet, index)}
+                    onKeyPress={(e) => {
+                      if (
+                        e.nativeEvent.key === 'Backspace' &&
+                        mergesOnBackspace({
+                          selection: selections.current[index] ?? { start: 0, end: 0 },
+                          lastChange: lastChanges.current[index] ?? null,
+                          now: Date.now(),
+                        })
+                      ) {
+                        apply(backspaceAtStart, index);
+                      }
+                    }}
+                    style={[
+                      theme.type.body,
+                      styles.input,
+                      { color: theme.colors.text, minHeight: theme.size.minTapTarget },
+                    ]}
+                  />
+                  {/* Not the input's own placeholder: iOS reuses the last Friend's inputs, and
+                    after a Note with several Bullets it stayed hidden. */}
+                  {bullets.length === 1 && text === '' ? (
+                    <View
+                      pointerEvents="none"
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={styles.placeholder}
+                    >
+                      <AppText color="textPlaceholder">{t('capture.placeholder')}</AppText>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             ))}
           </View>
@@ -341,6 +354,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   bullet: { flexDirection: 'row', alignItems: 'flex-start' },
   dot: { paddingTop: INPUT_PADDING },
-  input: { flex: 1, paddingVertical: INPUT_PADDING, textAlignVertical: 'top' },
+  text: { flex: 1 },
+  placeholder: { position: 'absolute', top: INPUT_PADDING, left: 0, right: 0 },
+  input: { paddingVertical: INPUT_PADDING, textAlignVertical: 'top' },
   accessory: { flexDirection: 'row', alignItems: 'center' },
 });
