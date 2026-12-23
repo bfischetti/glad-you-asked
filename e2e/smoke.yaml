@@ -2,16 +2,12 @@
 # Run: npm run e2e (see README "End-to-end tests").
 appId: com.bfischetti.gladyouasked
 env:
-  METRO_URL: http://localhost:8090
+  METRO_PORT: '8090'
 ---
-- launchApp:
-    clearState: true
-- openLink: gladyouasked://expo-development-client/?url=${METRO_URL}
-- runFlow:
-    when:
-      visible: Continue
-    commands:
-      - tapOn: Continue
+- clearState
+# The dev-client link starts the app pointed at Metro on localhost. disableAutoLaunch
+# keeps the developer menu from opening over the screen; disableFab hides its button.
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 - extendedWaitUntil:
     visible: Your notebook is ready.
     timeout: 60000
