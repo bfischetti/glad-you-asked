@@ -219,7 +219,9 @@ export default function WriteAboutScreen() {
             },
           ]}
         >
-          <SpokeOnChip value={spokeOn} onChange={setSpokeOn} onBar />
+          <View>
+            <SpokeOnChip value={spokeOn} onChange={setSpokeOn} onBar />
+          </View>
           <PrimaryButton
             testID="write-go"
             size="compact"
