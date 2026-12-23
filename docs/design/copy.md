@@ -1,0 +1,283 @@
+# Copy
+
+Every user-facing string in M1, with a suggested i18n key. Feeds `src/i18n/en`. Interpolation is written `{{name}}`; plurals use `_one` / `_other` suffixes (i18next convention; adapt mechanically if the i18n layer differs). Relative and absolute dates/times are **not** strings here: format them with `Intl` in the device locale and pass them in as `{{date}}`, `{{time}}`, `{{relative}}`.
+
+Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `…` and `“ ”` typographic characters.
+
+## Common
+
+| Key | English |
+| --- | --- |
+| `common.cancel` | Cancel |
+| `common.save` | Save |
+| `common.saveChanges` | Save changes |
+| `common.delete` | Delete |
+| `common.remove` | Remove |
+| `common.discard` | Discard |
+| `common.undo` | Undo |
+| `common.tryAgain` | Try again |
+| `common.goHome` | Go home |
+| `common.close` | Close |
+| `common.more` | More options |
+| `common.today` | Today |
+| `common.yesterday` | Yesterday |
+| `common.tomorrow` | Tomorrow |
+| `common.comingSoon` | Coming soon |
+| `common.namesTwo` | {{a}} and {{b}} |
+| `common.namesMore` | {{a}}, {{b}} +{{count}} |
+
+## Dates (patterns only; values come from Intl)
+
+| Key | English |
+| --- | --- |
+| `date.spokeOn` | Spoke on {{date}} |
+| `date.spokeOnChip` | Spoke on {{date}} |
+| `date.done` | done {{date}} |
+| `date.from` | from {{date}} |
+| `date.inTouch` | in touch {{relative}} |
+| `date.noNotesYet` | no notes yet |
+| `date.inTouchNoNotes` | in touch {{relative}} · no notes yet |
+| `date.overAYearAgo` | over a year ago |
+
+`{{relative}}` examples: today, yesterday, 4 days ago, 3 weeks ago, 2 months ago; past 12 months use `date.overAYearAgo`. Use `Intl.RelativeTimeFormat` with `numeric: 'auto'` for the others.
+
+## Home
+
+| Key | English |
+| --- | --- |
+| `home.title` | Glad You Asked |
+| `home.settings` | Settings |
+| `home.upcoming` | Upcoming |
+| `home.plan` | + Plan |
+| `home.planA11y` | Plan a meetup |
+| `home.planMeetup` | Plan a meetup |
+| `home.showAllUpcoming` | Show all ({{count}}) |
+| `home.friends` | Friends |
+| `home.showArchived` | Show archived ({{count}}) |
+| `home.writeAbout` | Write about… |
+| `home.empty.title` | Who did you talk to lately? |
+| `home.empty.body` | Write a few lines about a friend while it's fresh. Next time you see them, it'll be here. |
+| `home.empty.planInstead` | Plan a meetup instead |
+| `home.error.title` | Couldn't open your notebook. |
+| `home.error.body` | Something went wrong reading your notes on this phone. They haven't been deleted. |
+| `home.meetupEdit` | Edit meetup |
+| `home.meetupDelete` | Delete meetup |
+| `snackbar.noteSaved` | Note saved |
+| `snackbar.notesSaved_one` | {{count}} note saved |
+| `snackbar.notesSaved_other` | {{count}} notes saved |
+
+## Write about…
+
+| Key | English |
+| --- | --- |
+| `write.title` | Write about… |
+| `write.searchPlaceholder` | Search or add a friend |
+| `write.recent` | Recent |
+| `write.add` | Add “{{name}}” |
+| `write.archivedMatch` | “{{name}}” is archived. Unarchive |
+| `write.noFriends` | Type a name to add your first friend. |
+| `write.go` | Write |
+| `write.goCount` | Write ({{count}}) |
+| `write.pickedA11y` | {{name}}, picked |
+| `write.unpickA11y` | Remove {{name}} |
+| `write.error.add` | Couldn't add {{name}}. Try again. |
+
+## Capture
+
+| Key | English |
+| --- | --- |
+| `capture.prompt` | What do you remember about {{name}}? |
+| `capture.counter` | {{index}} of {{total}} |
+| `capture.counterA11y` | Friend {{index}} of {{total}} |
+| `capture.skip` | Skip |
+| `capture.next` | Next |
+| `capture.save` | Save |
+| `capture.placeholder` | What did you talk about? |
+| `capture.appliesToAll_other` | Applies to all {{count}} notes |
+| `capture.discard.title` | Discard this note? |
+| `capture.discard.confirm` | Discard |
+| `capture.discard.keep` | Keep writing |
+| `capture.deleteNote` | Delete note |
+| `capture.error.save` | Couldn't save this note. Your text is still here. |
+
+## Brief
+
+| Key | English |
+| --- | --- |
+| `brief.menu.rename` | Rename |
+| `brief.menu.archive` | Archive |
+| `brief.menu.unarchive` | Unarchive |
+| `brief.menu.delete` | Delete |
+| `brief.followups` | Follow-ups |
+| `brief.followupsEmpty` | Nothing to follow up. |
+| `brief.situations` | Situations |
+| `brief.situationsEmpty` | Nothing ongoing. |
+| `brief.relations` | Relations |
+| `brief.addRelation` | + Add |
+| `brief.addRelationA11y` | Add relation |
+| `brief.relationsEmpty` | No relations yet. Add the people in {{name}}'s life you want to remember. |
+| `brief.notes` | Notes |
+| `brief.filterAll` | All |
+| `brief.notesEmpty` | No notes about {{name}} yet. |
+| `brief.filterEmpty` | No notes tagged #{{tag}}. |
+| `brief.showAll` | Show all |
+| `brief.showMore` | Show more notes |
+| `brief.addNote` | Add note |
+| `brief.note.edit` | Edit note |
+| `brief.note.delete` | Delete note |
+| `brief.note.deleteTitle` | Delete this note? |
+| `brief.note.deleteBody` | Its follow-ups and situations go too. |
+| `brief.note.spokeOnPlace` | Spoke on {{date}} · {{place}} |
+| `brief.sensitiveA11y` | Sensitive: {{text}} |
+| `brief.fadedA11y` | {{text}}, from {{date}} |
+| `brief.archivedBanner` | {{name}} is archived. |
+| `brief.notFound` | This friend isn't in your notebook any more. |
+| `brief.error.load` | Couldn't load {{name}}'s brief. |
+| `snackbar.followupDone` | Follow-up done |
+| `snackbar.situationOver` | Situation marked over |
+| `snackbar.updateFailed` | Couldn't update. Try again. |
+
+## Combined brief
+
+| Key | English |
+| --- | --- |
+| `combined.openBrief` | Brief |
+| `combined.openBriefA11y` | Open {{name}}'s brief |
+| `combined.followupA11y` | Follow-up: {{text}} |
+| `combined.situationA11y` | Situation: {{text}} |
+| `combined.archived` | archived |
+| `combined.meetupDeleted` | This meetup was deleted. |
+
+## Relation edit
+
+| Key | English |
+| --- | --- |
+| `relation.addTitle` | Add relation |
+| `relation.editTitle` | Edit relation |
+| `relation.subtitle` | in {{name}}'s life |
+| `relation.name` | Name |
+| `relation.relation` | How they relate |
+| `relation.relationPlaceholder` | daughter, partner, boss… |
+| `relation.note` | Note |
+| `relation.notePlaceholder` | born 2022, loves climbing… |
+| `relation.remove` | Remove relation |
+| `relation.removeTitle` | Remove {{relation}} from {{friend}}'s relations? |
+| `relation.discardTitle` | Discard changes? |
+| `relation.keepEditing` | Keep editing |
+| `relation.error.save` | Couldn't save. Try again. |
+
+## Meetup
+
+| Key | English |
+| --- | --- |
+| `meetup.createTitle` | Plan a meetup |
+| `meetup.editTitle` | Edit meetup |
+| `meetup.with` | With |
+| `meetup.addFriend` | Add a friend |
+| `meetup.noFriends` | Type a name to add a friend. |
+| `meetup.when` | When |
+| `meetup.where` | Where (optional) |
+| `meetup.wherePlaceholder` | Bar, park, video call… |
+| `meetup.pastTime` | Meetups are for the future. To write about a past conversation, use Write about… on Home. |
+| `meetup.preview` | Reminder at {{before}} · Note prompt at {{after}} |
+| `meetup.previewNextDay` | Reminder at {{before}} · Note prompt tomorrow at {{after}} |
+| `meetup.previewTooSoon` | No reminder (too soon) · Note prompt at {{after}} |
+| `meetup.remindersOff` | Reminders are off for this app. You can turn them on in your phone's settings. |
+| `meetup.save` | Save meetup |
+| `meetup.delete` | Delete meetup |
+| `meetup.removeWithNote_one` | {{name}}'s note will be kept as a standalone note. |
+| `meetup.removeWithNote_other` | {{count}} notes will be kept as standalone notes. |
+| `meetup.deleteTitle` | Delete this meetup? |
+| `meetup.deleteNoNotes` | Its reminders will be cancelled. |
+| `meetup.deleteKeepsNotes_one` | {{count}} note will be kept as a standalone note. |
+| `meetup.deleteKeepsNotes_other` | {{count}} notes will be kept as standalone notes. |
+| `meetup.alreadyHappened` | This meetup has already happened. |
+| `meetup.error.save` | Couldn't save this meetup. Try again. |
+| `snackbar.meetupSaved` | Meetup saved |
+| `snackbar.meetupSavedRemindersOff` | Meetup saved. Reminders are off. |
+| `snackbar.meetupSavedScheduleFailed` | Meetup saved, but its reminders couldn't be set. |
+| `snackbar.meetupDeleted` | Meetup deleted |
+
+## Settings
+
+| Key | English |
+| --- | --- |
+| `settings.title` | Settings |
+| `settings.reminders` | Reminders |
+| `settings.before` | Before a meetup |
+| `settings.after` | After a meetup |
+| `settings.remindersFooter` | We'll never put what you wrote in a notification. |
+| `settings.before.1h` | 1 hour before |
+| `settings.before.2h` | 2 hours before |
+| `settings.before.3h` | 3 hours before |
+| `settings.before.morning` | Morning of ({{time}}) |
+| `settings.after.1h` | 1 hour after |
+| `settings.after.2h` | 2 hours after |
+| `settings.after.3h` | 3 hours after |
+| `settings.after.nextMorning` | Next morning ({{time}}) |
+| `settings.value.1h` | 1 hour |
+| `settings.value.2h` | 2 hours |
+| `settings.value.3h` | 3 hours |
+| `settings.value.morning` | Morning of |
+| `settings.value.nextMorning` | Next morning |
+| `settings.before.helper` | If that's before {{time}}, you'll get it at {{time}} instead, as long as that's still before the meetup. |
+| `settings.after.helper` | If that's after {{cutoff}}, you'll get it the next morning at {{time}}. |
+| `settings.pickerFooter` | Already planned meetups keep their reminders. |
+| `settings.remindersOff` | Reminders are off for this app. |
+| `settings.openPhoneSettings` | Open phone settings |
+| `settings.backup` | Backup |
+| `settings.appLock` | App lock |
+| `settings.privacy` | Privacy |
+| `settings.about` | About |
+| `settings.version` | Version |
+| `settings.aboutFooter` | Your notes stay on this phone. |
+| `snackbar.settingFailed` | Couldn't save the setting. Try again. |
+
+## Friend lifecycle
+
+| Key | English |
+| --- | --- |
+| `friend.renameTitle` | Rename friend |
+| `friend.renameDuplicate` | You already have a friend called {{name}}. Names can repeat; there's no merge. |
+| `friend.deleteTitle_zero` | Delete {{name}}? |
+| `friend.deleteTitle_one` | Delete {{name}} and {{count}} note? |
+| `friend.deleteTitle_other` | Delete {{name}} and {{count}} notes? |
+| `friend.deleteBodyEmpty` | This can't be undone. |
+| `friend.deleteBody` | Their relations and follow-ups go too. This can't be undone. |
+| `friend.deleteMeetups_one` | They'll be removed from {{count}} upcoming meetup. |
+| `friend.deleteMeetups_other` | They'll be removed from {{count}} upcoming meetups. |
+| `archived.title` | Archived friends |
+| `archived.unarchive` | Unarchive |
+| `archived.footer` | Archived friends don't show on Home or when you search to write. |
+| `archived.empty` | No archived friends. |
+| `snackbar.archived` | {{name}} archived |
+| `snackbar.unarchived` | {{name}} is back on Home |
+| `snackbar.deleted` | {{name}} deleted |
+
+Note: i18next only uses `_zero` when the language's plural rules have it (English doesn't); implement `friend.deleteTitle_zero` as a separate key chosen in code when `count === 0`.
+
+## Notifications
+
+| Key | English |
+| --- | --- |
+| `notif.before` | Seeing {{names}} at {{time}}, {{followups}} |
+| `notif.beforeTomorrow` | Seeing {{names}} tomorrow at {{time}}, {{followups}} |
+| `notif.beforeNone` | Seeing {{names}} at {{time}} · nothing to follow up |
+| `notif.beforeTomorrowNone` | Seeing {{names}} tomorrow at {{time}} · nothing to follow up |
+| `notif.followups_one` | {{count}} follow-up |
+| `notif.followups_other` | {{count}} follow-ups |
+| `notif.after` | What do you remember about {{names}}? |
+| `notif.channelName` | Meetup reminders |
+| `notif.channelDescription` | Before and after a meetup you planned. |
+
+`{{names}}` uses `common.namesTwo` / `common.namesMore` (at most 2 names, then +N).
+
+## Accessibility-only labels
+
+| Key | English |
+| --- | --- |
+| `a11y.checkboxFollowup` | Follow-up |
+| `a11y.checkboxSituation` | Situation |
+| `a11y.sensitive` | Sensitive |
+| `a11y.place` | Place |
+| `a11y.back` | Back |
