@@ -1,9 +1,14 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { ActionSheetIOS, Alert, AppState, Platform } from 'react-native';
 
 import HomeScreen from '../../app/index';
 import { listFriends, type FriendListItem } from '@/db/friends';
-import { listUpcomingMeetups, type Meetup } from '@/db/meetups';
+import {
+  deleteMeetup,
+  listMeetupNoteFriends,
+  listUpcomingMeetups,
+  type Meetup,
+} from '@/db/meetups';
 import { toLocalDate } from '@/domain/localDate';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -30,7 +35,12 @@ jest.mock('expo-router', () => {
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@/db/friends', () => ({ listFriends: jest.fn() }));
-jest.mock('@/db/meetups', () => ({ listUpcomingMeetups: jest.fn() }));
+jest.mock('@/db/meetups', () => ({
+  listUpcomingMeetups: jest.fn(),
+  listMeetupNoteFriends: jest.fn(),
+  deleteMeetup: jest.fn(),
+}));
+jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/device', () => ({
   deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),
 }));
@@ -179,7 +189,10 @@ describe('Upcoming', () => {
     jest.useFakeTimers({ now });
     jest.mocked(listFriends).mockResolvedValue([friend('Martín', '2026-12-23')]);
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
 
   it('lists Meetups above Friends with their day, time, Friends and place', async () => {
     jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight, group]);
@@ -206,16 +219,44 @@ describe('Upcoming', () => {
     });
   });
 
-  it('edits from a long-press, or the screen reader action', async () => {
+  it('edits from the long-press menu, or the screen reader action', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockReturnValue();
     jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight]);
     await render(<HomeScreen />);
     const row = await screen.findByTestId('upcoming-m-1');
     const edit = { pathname: '/meetup/[id]/edit', params: { id: 'm-1' } };
     await fireEvent(row, 'longPress');
+    expect(sheet.mock.lastCall![0]).toMatchObject({
+      options: ['Edit meetup', 'Delete meetup', 'Cancel'],
+      destructiveButtonIndex: [1],
+      cancelButtonIndex: 2,
+    });
+    sheet.mock.lastCall![1](2);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    sheet.mock.lastCall![1](0);
     expect(mockRouter.push).toHaveBeenLastCalledWith(edit);
     mockRouter.push.mockClear();
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'edit' } });
     expect(mockRouter.push).toHaveBeenLastCalledWith(edit);
+  });
+
+  it('deletes from the long-press menu on Android, then leaves Upcoming', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const press = (text: string) =>
+      act(async () => alert.mock.lastCall![2]!.find((b) => b.text === text)!.onPress!());
+    jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight]);
+    jest.mocked(listMeetupNoteFriends).mockResolvedValue([]);
+    jest.mocked(deleteMeetup).mockResolvedValue(undefined);
+    await render(<HomeScreen />);
+    await fireEvent(await screen.findByTestId('upcoming-m-1'), 'longPress');
+    await press('Delete meetup');
+    expect(alert.mock.lastCall![0]).toBe('Delete this meetup?');
+    expect(deleteMeetup).not.toHaveBeenCalled();
+    jest.mocked(listUpcomingMeetups).mockResolvedValue([]);
+    await press('Delete');
+    expect(deleteMeetup).toHaveBeenCalledWith(mockDb, 'm-1');
+    expect(screen.queryByText('Upcoming')).toBeNull();
   });
 
   it('folds more than five behind "Show all"', async () => {
