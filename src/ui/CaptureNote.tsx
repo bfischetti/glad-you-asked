@@ -1,6 +1,14 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, BackHandler, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Alert,
+  BackHandler,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFriend, type FriendListItem } from '@/db/friends';
@@ -129,10 +137,12 @@ export function CaptureNote({
     if (!focus) return;
     pendingFocus.current = null;
     const input = inputs.current[focus.index];
-    input?.focus();
+    // On open, Android leaves it to autoFocus: the screen isn't in the window yet, so this would
+    // move the focus without opening the keyboard.
+    if (bullets !== initial.texts || Platform.OS !== 'android') input?.focus();
     input?.setSelection?.(focus.cursor, focus.cursor);
     selections.current[focus.index] = { start: focus.cursor, end: focus.cursor };
-  }, [bullets]);
+  }, [bullets, initial]);
 
   const showBullet = (index: number) =>
     reveal(index, (selections.current[index]?.end ?? 0) >= (bullets[index]?.length ?? 0));
@@ -279,6 +289,8 @@ export function CaptureNote({
                     }}
                     testID={`bullet-${index}`}
                     accessibilityLabel={t('capture.bulletA11y', { index: index + 1 })}
+                    // Only on open: later the effect above moves the cursor.
+                    autoFocus={bullets === initial.texts && index === bullets.length - 1}
                     multiline
                     submitBehavior="submit"
                     returnKeyType="next"

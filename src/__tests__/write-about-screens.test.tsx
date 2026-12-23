@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView, TextInput } from 'react-native';
 
 import CaptureScreen from '../../app/capture';
 import WriteAboutScreen from '../../app/write';
@@ -282,6 +282,26 @@ describe('Capture', () => {
     await layout('bullet-row-0', 120, 47);
     expect(scrollTo).not.toHaveBeenCalled();
   });
+
+  it.each(['ios', 'android'] as const)(
+    'opens with the cursor in the Bullet and the keyboard up on %s',
+    async (os) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      const focus = jest.spyOn(TextInput.State, 'focusTextInput');
+      await render(<CaptureScreen />);
+      await screen.findByText('What do you remember about Martín?');
+      // On Android only autoFocus waits until the keyboard can open.
+      expect(screen.getByTestId('bullet-0').props.autoFocus).toBe(true);
+      if (os === 'android') expect(focus).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(screen.getByTestId('bullet-0'), 'One');
+      await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
+      expect(screen.getByTestId('bullet-0').props.autoFocus).toBe(false);
+      expect(screen.getByTestId('bullet-1').props.autoFocus).toBe(false);
+      platform.restore();
+      focus.mockRestore();
+    },
+  );
 
   it('starts a new Bullet below on Return', async () => {
     await render(<CaptureScreen />);
