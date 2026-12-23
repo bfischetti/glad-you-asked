@@ -16,11 +16,11 @@ function fakeDatabase(initialVersion = 0) {
       if (sql.trim() !== 'PRAGMA user_version') throw new Error(`unexpected query: ${sql}`);
       return { user_version: state.userVersion } as T;
     },
-    async withExclusiveTransactionAsync(task) {
+    async withTransactionAsync(task) {
       const snapshot = { userVersion: state.userVersion, executed: [...state.executed] };
       state.inTransaction = true;
       try {
-        await task(db);
+        await task();
       } catch (error) {
         state.userVersion = snapshot.userVersion;
         state.executed = snapshot.executed;
@@ -83,8 +83,8 @@ describe('migrate', () => {
     const { db, state } = fakeDatabase();
     const failing: Migration = {
       version: 2,
-      up: async (txn) => {
-        await txn.execAsync('partial');
+      up: async (db) => {
+        await db.execAsync('partial');
         throw new Error('boom');
       },
     };
