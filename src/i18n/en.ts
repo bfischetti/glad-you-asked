@@ -141,6 +141,9 @@ export const en = {
     aboutFooter: 'Your notes stay on this phone.',
   },
   snackbar: {
+    noteSaved: 'Note saved',
+    notesSaved_one: '{{count}} note saved',
+    notesSaved_other: '{{count}} notes saved',
     settingFailed: "Couldn't save the setting. Try again.",
   },
 } as const;

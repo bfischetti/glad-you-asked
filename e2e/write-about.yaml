@@ -32,6 +32,10 @@ appId: com.bfischetti.gladyouasked
 - inputText: 'Ask about Rome #followup'
 - tapOn:
     id: capture-save
+- extendedWaitUntil:
+    visible: Note saved
+    timeout: 5000
+- takeScreenshot: write-about-note-saved
 
 - extendedWaitUntil:
     visible:

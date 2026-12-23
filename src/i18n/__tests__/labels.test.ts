@@ -1,5 +1,5 @@
 import type { FormatContext } from '../format';
-import { friendDetail, spokeOnLabel } from '../labels';
+import { friendDetail, spokeOnLabel, notesSavedMessage } from '../labels';
 
 const ctx: FormatContext = {
   locale: 'en-GB',
@@ -37,5 +37,18 @@ describe('friendDetail (second line of a Friend row)', () => {
     expect(friendDetail({ lastInTouch: '2026-12-23', hasNotes: false }, today)).toBe(
       'in touch today · no notes yet',
     );
+  });
+});
+
+describe('notesSavedMessage', () => {
+  it('names the one Note, or counts the Notes of several Friends', () => {
+    expect(notesSavedMessage(1, 1)).toBe('Note saved');
+    expect(notesSavedMessage(2, 3)).toBe('2 notes saved');
+    expect(notesSavedMessage(1, 3)).toBe('1 note saved');
+  });
+
+  it('is nothing when every Friend was skipped or left empty', () => {
+    expect(notesSavedMessage(0, 1)).toBeNull();
+    expect(notesSavedMessage(0, 3)).toBeNull();
   });
 });

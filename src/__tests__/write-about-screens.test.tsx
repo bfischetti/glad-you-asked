@@ -6,6 +6,7 @@ import { addFriend, getFriend, listFriends, unarchiveFriend } from '@/db/friends
 import { saveStandaloneNote } from '@/db/notes';
 import { listTagUses } from '@/db/tags';
 import { toLocalDate } from '@/domain/localDate';
+import { haptic } from '@/ui/haptics';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -34,6 +35,9 @@ jest.mock('@/db/friends', () => ({
   addFriend: jest.fn(),
   unarchiveFriend: jest.fn(),
 }));
+const mockShowSnackbar = jest.fn();
+jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
+jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/notes', () => ({ saveStandaloneNote: jest.fn() }));
 jest.mock('@/db/tags', () => ({ listTagUses: jest.fn() }));
 
@@ -257,6 +261,18 @@ describe('Capture', () => {
       spokeOn: toLocalDate(new Date()),
       bullets: ['Loves jazz', 'Ask about Rome #followup'],
     });
+    expect(mockShowSnackbar).toHaveBeenCalledWith('Note saved');
+    expect(jest.mocked(haptic).mock.calls).toEqual([['success']]);
+  });
+
+  it('says nothing when there was no Note to save', async () => {
+    // What the repository answers when every Bullet is empty.
+    jest.mocked(saveStandaloneNote).mockResolvedValue(null);
+    await render(<CaptureScreen />);
+    await fireEvent.press(screen.getByTestId('capture-save'));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+    expect(haptic).not.toHaveBeenCalled();
   });
 
   it('keeps the text and shows an error when saving fails', async () => {
@@ -270,6 +286,8 @@ describe('Capture', () => {
     ).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(screen.getByTestId('bullet-0').props.value).toBe('Loves jazz');
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+    expect(jest.mocked(haptic).mock.calls).toEqual([['error']]);
   });
 
   it("deletes a selected Bullet's text on Backspace without touching the others", async () => {
