@@ -48,10 +48,12 @@ appId: com.bfischetti.gladyouasked
 - extendedWaitUntil:
     visible: Nothing to follow up.
     timeout: 10000
-- assertVisible:
-    id: 'open-item-.*'
-    text: New job
-    checked: false
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'open-item-.*'
+      STATE: unchecked
+- assertVisible: '.*New job.*'
 - assertVisible: Ask about Rome
 - takeScreenshot: edit-note-saved
 

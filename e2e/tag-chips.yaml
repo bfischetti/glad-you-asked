@@ -15,6 +15,9 @@ appId: com.bfischetti.gladyouasked
 - extendedWaitUntil:
     visible: Type a name to add your first friend.
     timeout: 10000
+# Typing before the box has focus loses letters.
+- tapOn:
+    id: write-search
 - inputText: Ana
 - tapOn:
     id: write-add
