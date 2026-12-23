@@ -14,6 +14,8 @@
     "e2e": "maestro test -e METRO_PORT=${METRO_PORT:-8090} e2e/"
   },
   "dependencies": {
+    "@noble/hashes": "2.5.0",
+    "@scure/bip39": "2.5.0",
     "expo": "58.1.5",
     "expo-constants": "58.0.16",
     "expo-dev-client": "58.0.23",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@testing-library/react-native": "14.1.1",
     "@types/jest": "30.0.0",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "eslint": "9.39.5",
     "eslint-config-expo": "58.0.4",

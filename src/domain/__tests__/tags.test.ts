@@ -45,7 +45,7 @@ describe('parseBullet', () => {
     expect(parseBullet(text).tags).toEqual([tag]);
   });
 
-  it.each(['learning C#', 'a#b', '(#work)', '##work', '#', '# work', '#-', '#!'])(
+  it.each(['learning C#', 'a#b', '(#work)', '##work', '#', '# work', '#-', '#!', '#️⃣ one'])(
     'finds no Tag in %j',
     (text) => {
       expect(parseBullet(text).tags).toEqual([]);

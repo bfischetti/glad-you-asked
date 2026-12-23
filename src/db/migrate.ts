@@ -8,13 +8,13 @@
 export interface MigrationDatabase {
   execAsync(source: string): Promise<void>;
   getFirstAsync<T>(source: string): Promise<T | null>;
-  withExclusiveTransactionAsync(task: (txn: MigrationDatabase) => Promise<void>): Promise<void>;
+  withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
 
 export interface Migration {
   /** Schema version this migration produces. Versions start at 1 and have no gaps. */
   version: number;
-  up(txn: MigrationDatabase): Promise<void>;
+  up(db: MigrationDatabase): Promise<void>;
 }
 
 export interface MigrationResult {
@@ -42,6 +42,12 @@ async function readVersion(db: MigrationDatabase): Promise<number> {
  * Brings the database up to the latest version. Each migration runs in its own
  * transaction together with the version bump, so a failure leaves the database
  * at the last version that fully applied.
+ *
+ * Migrations run on the app's one connection (`withTransactionAsync`, not
+ * `withExclusiveTransactionAsync`, which opens a second connection without
+ * `foreign_keys`), so foreign keys are enforced inside them. Nothing else queries
+ * the database while `initDatabase` runs, so no other statement can join the
+ * transaction.
  */
 export async function migrate(
   db: MigrationDatabase,
@@ -55,13 +61,11 @@ export async function migrate(
     throw new Error(`Database schema version ${from} is newer than this app supports (${latest}).`);
   }
 
-  // Note: on expo-sqlite each exclusive transaction runs on its own connection, so the
-  // `PRAGMA foreign_keys = ON` set in `initDatabase` does not apply here (see src/db/index.ts).
   const applied: number[] = [];
   for (const migration of migrations.slice(from)) {
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      await migration.up(txn);
-      await txn.execAsync(`PRAGMA user_version = ${migration.version}`);
+    await db.withTransactionAsync(async () => {
+      await migration.up(db);
+      await db.execAsync(`PRAGMA user_version = ${migration.version}`);
     });
     applied.push(migration.version);
   }

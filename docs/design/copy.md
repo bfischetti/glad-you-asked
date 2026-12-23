@@ -74,7 +74,8 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `write.searchPlaceholder` | Search or add a friend |
 | `write.recent` | Recent |
 | `write.add` | Add “{{name}}” |
-| `write.archivedMatch` | “{{name}}” is archived. Unarchive |
+| `write.addAnother` | Add another “{{name}}” |
+| `write.archivedMatch` | “{{name}}” is archived · Unarchive |
 | `write.noFriends` | Type a name to add your first friend. |
 | `write.go` | Write |
 | `write.goCount` | Write ({{count}}) |
@@ -221,7 +222,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `settings.value.morning` | Morning of |
 | `settings.value.nextMorning` | Next morning |
 | `settings.before.helper` | If that's before {{time}}, you'll get it at {{time}} instead, as long as that's still before the meetup. |
-| `settings.after.helper` | If that's after {{cutoff}}, you'll get it the next morning at {{time}}. |
+| `settings.after.helper` | If that's between {{quietStart}} and {{quietEnd}}, you'll get it at {{quietEnd}} instead. |
 | `settings.pickerFooter` | Already planned meetups keep their reminders. |
 | `settings.remindersOff` | Reminders are off for this app. |
 | `settings.openPhoneSettings` | Open phone settings |

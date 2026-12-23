@@ -22,8 +22,9 @@ export type BulletState =
 /**
  * `#` at the start or after whitespace, then letters (with their combining marks), digits, `_` or
  * `-`. A trailing `-` is punctuation ("#work- busy"), so the last character can't be one.
+ * A combining mark can't come first: the keycap emoji is `#` plus two marks.
  */
-const TAG_PATTERN = /(?:^|\s)#([\p{L}\p{M}\p{Nd}_-]*[\p{L}\p{M}\p{Nd}_])/gu;
+const TAG_PATTERN = /(?:^|\s)#(?!\p{M})([\p{L}\p{M}\p{Nd}_-]*[\p{L}\p{M}\p{Nd}_])/gu;
 
 export function isFixedTag(tag: string): tag is FixedTag {
   return (FIXED_TAGS as readonly string[]).includes(tag);

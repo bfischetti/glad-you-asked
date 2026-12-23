@@ -47,7 +47,7 @@ Tapping a row opens a picker:
 | After a meetup | 1 hour after · 2 hours after · **3 hours after** · Next morning (09:00) |
 
 - Row value shows the short form: "1 hour", "2 hours", "3 hours", "Morning of", "Next morning".
-- Helper under each picker list (footnote): Before — "If that's before 09:00, you'll get it at 09:00 instead, as long as that's still before the meetup." After — "If that's after 23:00, you'll get it the next morning at 09:00." (Times locale-formatted.)
+- Helper under each picker list (footnote): Before — "If that's before 09:00, you'll get it at 09:00 instead, as long as that's still before the meetup." After — "If that's between 23:00 and 09:00, you'll get it at 09:00 instead." (Quiet window per DECISIONS.md: a prompt that would land at night moves to the next 09:00, which can be the same morning. Times locale-formatted.)
 - Changing a setting applies to Meetups saved or edited afterwards. Footer note in the picker: "Already planned meetups keep their reminders." (Rescheduling everything is not in v1 per DECISIONS: reminders are rescheduled only when a Meetup is edited.)
 - If notification permission is denied: a row above the group: "🔕 Reminders are off for this app." [Open phone settings] (deep-link via `Linking.openSettings()`).
 

@@ -10,6 +10,32 @@ module.exports = defineConfig([
     ignores: ['node_modules/*', '.expo/*', 'dist/*', 'ios/*', 'android/*', 'coverage/*'],
   },
   {
+    // withExclusiveTransactionAsync opens a second connection without foreign keys
+    // (see configureConnection in src/db/index.ts).
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'withExclusiveTransactionAsync',
+          message:
+            'Use db.withTransactionAsync: exclusive transactions open a connection without foreign keys.',
+        },
+      ],
+    },
+  },
+  {
+    // node:sqlite is for tests only; the app uses expo-sqlite.
+    files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    ignores: ['**/__tests__/**', 'src/db/testing/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'node:sqlite', message: 'Tests only: the app uses expo-sqlite.' }] },
+      ],
+    },
+  },
+  {
     // Domain rules stay pure: no React, React Native or Expo, directly or through src/db.
     files: ['src/domain/**/*.{ts,tsx}'],
     rules: {
@@ -28,6 +54,7 @@ module.exports = defineConfig([
             '@/db/*',
             '**/db',
             '**/db/*',
+            'node:sqlite',
           ],
         },
       ],
