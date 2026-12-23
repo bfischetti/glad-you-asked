@@ -11,7 +11,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 ## Last in touch and dates
 
 - **Last in touch** = latest of (past Meetups the Friend attended, with or without a Note) and (Standalone notes' Spoke on dates). Home rows read "in touch 3 weeks ago". Calls count; there is no contact-type field (a free-form `#call` tag is available if wanted).
-- A Note shows "Spoke on 12 Dec" at the top. For Meetup notes it's the Meetup date; for Standalone notes it defaults to now and is editable. `written_at` is metadata only.
+- A Note shows "Spoke on 12 Dec" at the top. For Meetup notes it's the Meetup date; for Standalone notes it defaults to today and is editable to any date up to today (never in the future). `written_at` is metadata only.
 
 ## Notes outlive meetups (ADR-0001)
 
