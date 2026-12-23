@@ -51,9 +51,9 @@ appId: com.bfischetti.gladyouasked
 - tapOn:
     id: write-about
 - extendedWaitUntil:
-    visible: Ana
+    visible: Ana, in touch today
     timeout: 10000
-- tapOn: Ana
+- tapOn: Ana, in touch today
 - extendedWaitUntil:
     visible: What do you remember about Ana?
     timeout: 10000
