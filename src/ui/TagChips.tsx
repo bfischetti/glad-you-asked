@@ -7,6 +7,7 @@ import type { ColorTokens } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
+import { haptic } from './haptics';
 
 interface TagChipsProps {
   /** Without the `#`, in the order to show. */
@@ -56,7 +57,10 @@ export function TagChips({ tags, selected, onPress }: TagChipsProps) {
             accessibilityRole="button"
             accessibilityLabel={t('capture.tagA11y', { tag })}
             accessibilityState={{ selected: isSelected }}
-            onPress={() => onPress(tag)}
+            onPress={() => {
+              if (!isSelected) haptic('selection');
+              onPress(tag);
+            }}
             hitSlop={{ top: hitSlop, bottom: hitSlop }}
             style={({ pressed }) => [
               styles.chip,

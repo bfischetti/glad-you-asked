@@ -16,6 +16,7 @@ import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
+import { haptic } from '@/ui/haptics';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
 import { PickedFriends } from '@/ui/PickedFriends';
@@ -69,6 +70,7 @@ export default function WriteAboutScreen() {
   };
 
   const toggle = (friendId: string) => {
+    haptic('selection');
     setPicked((prev) => togglePicked(prev, friendId));
     setQuery('');
   };

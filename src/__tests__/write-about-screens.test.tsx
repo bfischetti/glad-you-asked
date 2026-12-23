@@ -140,6 +140,7 @@ describe('Write about…', () => {
     await fireEvent.press(screen.getByLabelText(/^Ana, /));
     expect(screen.getByLabelText('Remove Martín')).toBeOnTheScreen();
     expect(screen.getByLabelText('Remove Ana')).toBeOnTheScreen();
+    expect(jest.mocked(haptic).mock.calls).toEqual([['selection'], ['selection']]);
 
     await fireEvent(screen.getByTestId('spoke-on'), 'press');
     await fireEvent(
@@ -269,7 +270,7 @@ describe('Capture', () => {
     // What the repository answers when every Bullet is empty.
     jest.mocked(saveStandaloneNote).mockResolvedValue(null);
     await render(<CaptureScreen />);
-    await fireEvent.press(screen.getByTestId('capture-save'));
+    await tapAfterPause(screen.getByTestId('capture-save'));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(haptic).not.toHaveBeenCalled();
@@ -439,6 +440,8 @@ describe('Capture', () => {
 
       await fireEvent.press(screen.getByTestId('chip-followup'));
       expect(screen.getByTestId('bullet-1').props.value).toBe('Ask about Rome #followup ');
+      // Only the tap that added the Tag is felt.
+      expect(jest.mocked(haptic).mock.calls).toEqual([['selection']]);
 
       await fireEvent(screen.getByTestId('bullet-0'), 'focus');
       expect(screen.getByTestId('chip-followup')).not.toBeSelected();
@@ -525,6 +528,39 @@ describe('Capture for several Friends', () => {
     expect(saveStandaloneNote).not.toHaveBeenCalled();
   });
 
+  it('counts only the Notes really saved, not skipped or empty ones', async () => {
+    jest.mocked(saveStandaloneNote).mockResolvedValueOnce('n-1').mockResolvedValueOnce(null);
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    await write('New job');
+    await tapAfterPause(screen.getByText('Next'));
+    await screen.findByText('What do you remember about Lucía?');
+    await tapAfterPause(screen.getByText('Next'));
+    await screen.findByText('What do you remember about Ana?');
+    await write('Moving');
+    await tapAfterPause(screen.getByText('Save'));
+    await waitFor(() => expect(mockShowSnackbar.mock.calls).toEqual([['2 notes saved']]));
+    expect(jest.mocked(haptic).mock.calls).toEqual([['success'], ['success']]);
+  });
+
+  it('says nothing when every Friend was skipped', async () => {
+    mockParams = { friendIds: 'f-martin,f-ana', spokeOn: today };
+    await render(<CaptureScreen />);
+    await tapAfterPause(await screen.findByText('Skip'));
+    await screen.findByText('What do you remember about Ana?');
+    await tapAfterPause(screen.getByText('Skip'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('says nothing on Cancel before any Note was saved', async () => {
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
   it('closes after skipping the last Friend', async () => {
     mockParams = { friendIds: 'f-martin,f-ana', spokeOn: today };
     await render(<CaptureScreen />);
@@ -544,6 +580,7 @@ describe('Capture for several Friends', () => {
     await fireEvent.press(screen.getByTestId('modal-close'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(saveStandaloneNote).toHaveBeenCalledTimes(1);
+    expect(mockShowSnackbar.mock.calls).toEqual([['1 note saved']]);
   });
 
   it('stays on the Friend whose Note could not be saved', async () => {

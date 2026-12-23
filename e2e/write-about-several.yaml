@@ -64,6 +64,9 @@ appId: com.bfischetti.gladyouasked
     text: Moving in May
 - tapOn:
     id: capture-save
+- extendedWaitUntil:
+    visible: 2 notes saved
+    timeout: 5000
 
 - extendedWaitUntil:
     visible:
