@@ -56,6 +56,7 @@ describe('Write about…', () => {
     await fireEvent.changeText(screen.getByTestId('write-search'), 'martin');
     expect(await screen.findByText('Martín')).toBeOnTheScreen();
     expect(screen.getByText('Add another “martin”')).toBeOnTheScreen();
+    expect(screen.getByTestId('write-add')).toHaveAccessibleName('Add another “martin”');
 
     await fireEvent.changeText(screen.getByTestId('write-search'), 'luc');
     expect(screen.queryByText('Lucía')).toBeNull();
