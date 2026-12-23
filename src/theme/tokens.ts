@@ -189,15 +189,39 @@ export type TextVariant =
 export type TypeScale = Record<TextVariant, TextStyleToken>;
 
 export const typeScaleIos: TypeScale = {
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.37, maxFontSizeMultiplier: 1.5 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: 0.36, maxFontSizeMultiplier: 1.6 },
+  largeTitle: {
+    fontSize: 34,
+    lineHeight: 41,
+    fontWeight: '700',
+    letterSpacing: 0.37,
+    maxFontSizeMultiplier: 1.5,
+  },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+    letterSpacing: 0.36,
+    maxFontSizeMultiplier: 1.6,
+  },
   heading: { fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: 0.38 },
   body: { fontSize: 17, lineHeight: 24, fontWeight: '400', letterSpacing: -0.41 },
   bodyStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600', letterSpacing: -0.41 },
   callout: { fontSize: 15, lineHeight: 20, fontWeight: '400', letterSpacing: -0.24 },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: -0.08 },
-  label: { fontSize: 15, lineHeight: 20, fontWeight: '500', letterSpacing: -0.24, maxFontSizeMultiplier: 1.8 },
-  overline: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.6, maxFontSizeMultiplier: 1.8 },
+  label: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '500',
+    letterSpacing: -0.24,
+    maxFontSizeMultiplier: 1.8,
+  },
+  overline: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    maxFontSizeMultiplier: 1.8,
+  },
 };
 
 export const typeScaleAndroid: TypeScale = {
@@ -208,8 +232,20 @@ export const typeScaleAndroid: TypeScale = {
   bodyStrong: { fontSize: 16, lineHeight: 24, fontWeight: '500', letterSpacing: 0.15 },
   callout: { fontSize: 14, lineHeight: 20, fontWeight: '400', letterSpacing: 0.25 },
   footnote: { fontSize: 12, lineHeight: 16, fontWeight: '400', letterSpacing: 0.4 },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: '500', letterSpacing: 0.1, maxFontSizeMultiplier: 1.8 },
-  overline: { fontSize: 11, lineHeight: 16, fontWeight: '500', letterSpacing: 0.5, maxFontSizeMultiplier: 1.8 },
+  label: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+    maxFontSizeMultiplier: 1.8,
+  },
+  overline: {
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '500',
+    letterSpacing: 0.5,
+    maxFontSizeMultiplier: 1.8,
+  },
 };
 
 export const typeScale: Record<PlatformName, TypeScale> = {

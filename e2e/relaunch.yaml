@@ -1,0 +1,17 @@
+# Relaunch test: after the first launch has migrated the database, killing the app and
+# opening it again must reach the home screen (the migration runner finds nothing to do).
+# Run: npm run e2e, or maestro test -e METRO_PORT=<port> e2e/relaunch.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Your notebook is ready.
+    timeout: 60000
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Your notebook is ready.
+    timeout: 60000
+- assertVisible: Glad You Asked
+- takeScreenshot: relaunch-home
