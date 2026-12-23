@@ -1,0 +1,93 @@
+# Decisions from the spec grilling (2026-12-23)
+
+Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec disagree, this file wins. Vocabulary lives in [CONTEXT.md](../CONTEXT.md); hard-to-reverse choices in [adr/](./adr/).
+
+## Product shape
+
+- **Writing notes is the main flow; meetups are secondary.** The home screen's primary action is **"Write about…"**: search for a Friend, or add a new one from the same search box, then write bullets. Most use is expected to go through this path, not through notifications.
+- "Write about…" may pick several Friends; each gets their own capture screen (with skip), all sharing one editable **Spoke on** date (default today). It creates **Standalone notes** and never creates a hidden Meetup. Notes about the same occasion are not linked to each other.
+- The Brief has an "Add note" action that opens the same capture screen with that Friend preselected.
+
+## Last in touch and dates
+
+- **Last in touch** = latest of (past Meetups the Friend attended, with or without a Note) and (Standalone notes' Spoke on dates). Home rows read "in touch 3 weeks ago". Calls count; there is no contact-type field (a free-form `#call` tag is available if wanted).
+- A Note shows "Spoke on 12 Dec" at the top. For Meetup notes it's the Meetup date; for Standalone notes it defaults to now and is editable. `written_at` is metadata only.
+
+## Notes outlive meetups (ADR-0001)
+
+- Deleting a Meetup, or removing a Friend from it, turns the affected Notes into Standalone notes that keep the Meetup's date. Deleting a Meetup with notes confirms: "2 notes will be kept as standalone notes." Deleting a Note is always its own explicit action.
+
+## Bullets and tags
+
+- Tags are parsed from bullet text on every save; text is the source of truth. Several tags per bullet are allowed. Removing `#followup`/`#situation` from the text removes the checkbox.
+- Fixed tags: `#followup`, `#situation`, `#sensitive`. **`#person` is not a fixed tag** (it's free-form if typed).
+- A bullet with both `#followup` and `#situation` is listed under Follow-ups.
+- Ticking moves an item out of the Brief's open lists; it stays struck through in its Note with "done 3 Jan" and can be unticked from either place.
+- Open Follow-ups older than **90 days** (from their Note's Spoke on date) are shown faded. Tunable constant.
+- Sensitive Follow-ups still count in notification text ("2 follow-ups"); notification text never includes content.
+- Tag chips above the keyboard: the three fixed tags first, then the owner's most-used free-form tags.
+
+## Relations
+
+- Relations are a **hand-edited** section on the Brief (add, edit, remove: name, relation, note). No promotion from bullets, no suggestions. Never linked to Friends.
+
+## Meetups and notifications
+
+- **Meetups can only be created for a future time.** Past conversations go through "Write about…".
+- **Before**: later of (start − 2 h) and 09:00 that day, but never later than the start; if 09:00 is after the start, use start − 2 h. If the computed time has already passed when saving, skip the before notification.
+- **After**: start + 3 h; if that is after 23:00, next day 09:00.
+- Times are wall-clock in the phone's timezone at scheduling time; rescheduled only when the Meetup is edited. No travel handling in v1.
+- Once a Meetup has passed it leaves "Upcoming" and is gone from home. No "pending notes" row (deferred, as in the spec).
+
+## Group meetups
+
+- **Combined brief** (opened from a group *before* notification): one scrolling screen with a compact section per attendee (name, open Follow-ups with checkboxes, open Situations). No Relations or old notes; tapping a name opens that Friend's full Brief. A single-friend Meetup opens the full Brief directly.
+- Notification text: at most 2 names then "+N": "Seeing Martín, Lucía +1 at 20:00, 5 follow-ups"; with none, "… · nothing to follow up". Never content.
+- After-prompt: one capture screen per attendee in the order they were added, each with skip. Quitting midway keeps the notes saved so far; there is no later reminder.
+
+## Friend lifecycle
+
+- Friend search is accent- and case-insensitive ("martin" finds "Martín"); *Add "…"* appears below existing matches to discourage duplicates.
+- Rename from the Brief. **No merge in v1.**
+- **Archive** (v1): hides a Friend from home and from "Write about…" search; reachable via "show archived" on home; all data kept; reversible.
+- **Delete**: permanent; removes the Friend's Notes, Bullets and Relations and their Meetup attendance. A Meetup left with no attendees is deleted with its scheduled notifications. Confirmation names the Friend and note count ("Delete Martín and 14 notes?"). Older backups still hold the data.
+
+## Backups (M2 local + file, M3 cloud targets)
+
+- Backups are **off by default** and switched on in **Settings → Backup** (there are no accounts or profiles; it's "Settings").
+- Turning backups on asks for a mode (ADR-0002):
+  - **Encrypted (recommended)**: generate the 12-word phrase, show it, confirm 3 random words; only then enable and take a first snapshot immediately.
+  - **Not encrypted**: explicit warning ("Anyone with access to your iCloud/Google account can read these notes."); enable and snapshot immediately.
+- The mode can be switched later; new snapshots use the new mode, old ones are left as they were. Switching to Encrypted runs the phrase flow.
+- Turning backups **off** stops automatic snapshots; keeps the phrase and existing snapshots. Turning back on reuses the same phrase. **Reset recovery phrase** is separate, explicit, and warns that old encrypted backups become unreadable.
+- The phrase can be viewed again while backups are on, behind app lock or the device passcode (deliberate change from the spec's "shown once").
+- Snapshot file: same format for both modes, with a versioned header stating encrypted/unencrypted; restore detects the mode and only asks for the 12 words when needed.
+- **Export backup** (share sheet) is available while backups are on, in the current mode.
+- **Restore from backup** is always available: on the first-launch screen ("Restore from backup" / "Start fresh") and in Settings. It replaces everything (confirm if the notebook isn't empty) and turns backups on in the restored file's mode.
+- Automatic snapshots: after a Note save, throttled to at most once an hour, last 10 kept.
+- **M2** writes snapshots to the app's own storage and delivers export/restore from file. **M3** adds iCloud Drive (iOS) and Google Drive appdata (Android) as `BackupTarget`s.
+- A human-readable (Markdown/JSON) export is **out of v1** (later idea).
+
+## App lock (M2)
+
+- Biometrics with fallback to the **device passcode** (via `expo-local-authentication`), not an app-specific PIN.
+- Off by default; turning it on in Settings requires one successful authentication.
+- Locks on cold start and when returning from background after more than **1 minute** (constant, not a setting).
+- While enabled, app content is hidden in the OS app switcher.
+- Opening from a notification requires unlocking first, then routes to the Brief or capture.
+
+## Language and formats
+
+- UI is **English only** in v1, but **every user-facing string goes through an i18n layer** from day one (no hardcoded copy), so locales can be added later as translation files.
+- Dates and times follow the device locale and 12/24 h setting; never hardcoded formats.
+- Fixed tags stay ASCII/English (`#followup`, `#situation`, `#sensitive`) regardless of UI language.
+
+## Small defaults
+
+- **Notification timings in Settings (M1):** Before = 1 h / **2 h** / 3 h / morning of (09:00); After = 1 h / 2 h / **3 h** / next morning (09:00). The 23:00 cutoff and 09:00 are fixed constants.
+- **Friends with no Notes** show **"no notes yet"** on their home row (alongside "in touch …" if a past Meetup exists). Friends with no Last in touch sort at the bottom. Archived friends are hidden.
+- **Notification permission** is requested the first time a Meetup is saved, not on first launch. If denied, the Meetup still saves and a one-line hint explains reminders are off.
+- **Brief notes:** the 3 most recent Notes in full, then "show more" loads older ones 10 at a time.
+- **Capture:** Enter starts a new bullet; empty bullets are dropped on save; a Note with zero bullets is not saved (counts as skip). Notes and bullets remain editable later from the Brief.
+- **Out of v1:** full-text search across notes. In: Friend search, and filtering a Friend's notes by free-form tag on their Brief.
+- **Spec open questions → M3 issues:** spike to choose the iCloud Drive module; store-name availability check (assigned to the owner).

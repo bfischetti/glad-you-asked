@@ -1,0 +1,3 @@
+# No accounts and no server
+
+The app has no sign-up, sign-in or user accounts, and no backend of its own. Each phone holds one notebook in on-device SQLite; "separate notebooks" for different people is simply separate phones. The only identities used are the platform's own, for backups: the iCloud account the iPhone is already signed into, and on Android a one-time Google sign-in scoped to `drive.appdata`, shown only when Drive backups are turned on. Moving to a new phone is a restore from a Snapshot, not a login. Accounts would require a server holding user data, which contradicts "data stays on the phone"; laptop access with an E2E-encrypted sync backend stays a later idea.
