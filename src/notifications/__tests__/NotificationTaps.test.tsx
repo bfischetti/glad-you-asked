@@ -103,19 +103,87 @@ it.each([
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
-it.each([
-  '/capture',
-  '/write',
-  '/relation',
-  '/meetup/new',
-  '/meetup/m-2/edit',
-  '/friend/f-1/rename',
-])('does not leave %s for Home, where something may be typed', async (pathname) => {
-  jest.mocked(getMeetup).mockResolvedValue(null);
-  mockPathname = pathname;
-  await render(<NotificationTaps />);
-  await tap();
-  expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+describe('while the owner is writing', () => {
+  const forms = [
+    '/capture',
+    '/write',
+    '/relation',
+    '/meetup/new',
+    '/meetup/m-2/edit',
+    '/friend/f-1/rename',
+  ];
+
+  it.each(forms)('waits until %s closes, then opens the Brief once', async (form) => {
+    mockPathname = form;
+    const { rerender } = await render(<NotificationTaps />);
+    await tap();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    mockPathname = '/';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith(martinsBrief);
+
+    mockPathname = '/capture';
+    await rerender(<NotificationTaps />);
+    mockPathname = '/';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps waiting when one form leads to the next', async () => {
+    mockPathname = '/write';
+    const { rerender } = await render(<NotificationTaps />);
+    await tap();
+    mockPathname = '/capture';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    mockPathname = '/';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.push).toHaveBeenCalledWith(martinsBrief);
+  });
+
+  it('reads the Meetup only then, and stays on its Brief if that is where the form was', async () => {
+    mockPathname = '/capture';
+    const { rerender } = await render(<NotificationTaps />);
+    await tap();
+    expect(getMeetup).not.toHaveBeenCalled();
+    attending(martin, lucia);
+    mockPathname = '/meetup/m-1/brief';
+    await rerender(<NotificationTaps />);
+    expect(getMeetup).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockTaps.last).toBeNull();
+  });
+
+  it('waits too when the form opens while the Meetup is being read', async () => {
+    let finish = () => {};
+    const read = getMeetup(mockDb as never, 'm-1');
+    jest.mocked(getMeetup).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve(read);
+      }),
+    );
+    const { rerender } = await render(<NotificationTaps />);
+    await tap();
+    mockPathname = '/capture';
+    await rerender(<NotificationTaps />);
+    await act(async () => finish());
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    mockPathname = '/';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not go Home for a deleted Meetup until the form closes', async () => {
+    jest.mocked(getMeetup).mockResolvedValue(null);
+    mockPathname = '/capture';
+    const { rerender } = await render(<NotificationTaps />);
+    await tap();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    mockPathname = '/friend/f-1';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+  });
 });
 
 it('ignores a notification that is not ours', async () => {
