@@ -260,7 +260,7 @@ export function CaptureNote({
           </AppText>
           <View style={{ gap: theme.space.xs }}>
             <SpokeOnChip value={spokeOn} onChange={onSpokeOnChange} />
-            {position?.index === 1 ? (
+            {position?.index === 1 && onSpokeOnChange ? (
               <AppText variant="footnote" color="textSecondary">
                 {t('capture.appliesToAll', { count: position.total })}
               </AppText>

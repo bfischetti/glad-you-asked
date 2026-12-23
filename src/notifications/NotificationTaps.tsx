@@ -9,6 +9,7 @@ import {
   readNotificationData,
   type NotificationRoute,
 } from '@/domain/notificationRoute';
+import { captureMeetupRoute } from '@/ui/captureRoute';
 
 /** Screens where something may be typed and not saved yet. */
 const isWriting = (pathname: string) =>
@@ -58,6 +59,8 @@ export function NotificationTaps() {
         const { friendId: id, name } = route;
         if (current.current === `/friend/${id}`) return;
         router.push({ pathname: '/friend/[id]', params: { id, name } });
+      } else if (route.screen === 'capture') {
+        router.push(captureMeetupRoute(route.meetupId));
       } else {
         const { meetupId: id } = route;
         if (current.current === `/meetup/${id}/brief`) return;
@@ -65,7 +68,7 @@ export function NotificationTaps() {
       }
     };
     getMeetup(db, data.meetupId).then(
-      (meetup) => open(notificationRoute(data, meetup?.friends ?? [])),
+      (meetup) => open(notificationRoute(data, meetup, new Date())),
       () => open({ screen: 'home' }),
     );
     return () => {

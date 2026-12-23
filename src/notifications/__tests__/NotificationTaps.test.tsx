@@ -186,6 +186,25 @@ describe('while the owner is writing', () => {
   });
 });
 
+it('opens Capture for the Meetup from the after notification, once no form is open', async () => {
+  jest.mocked(getMeetup).mockResolvedValue({
+    id: 'm-1',
+    startsAt: new Date(Date.now() - 3 * 3600 * 1000),
+    place: null,
+    friends: [martin, lucia],
+  });
+  mockPathname = '/capture';
+  const { rerender } = await render(<NotificationTaps />);
+  await tap({ kind: 'after', meetupId: 'm-1' });
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  mockPathname = '/';
+  await rerender(<NotificationTaps />);
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/capture',
+    params: { meetupId: 'm-1' },
+  });
+});
+
 it('ignores a notification that is not ours', async () => {
   await render(<NotificationTaps />);
   await tap({ kind: 'backup' });

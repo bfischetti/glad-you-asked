@@ -27,18 +27,55 @@ export async function saveStandaloneNote(
   note: NewStandaloneNote,
   deps: RepoDeps = appDeps,
 ): Promise<string | null> {
+  return insertNote(db, note.friendId, null, note.bullets, async () => note.spokeOn, deps);
+}
+
+export interface NewMeetupNote {
+  readonly meetupId: string;
+  /** One of the Meetup's Friends, without a Note for it yet. */
+  readonly friendId: string;
+  readonly bullets: readonly string[];
+}
+
+/** Like `saveStandaloneNote`, for a Note that belongs to a Meetup and takes its date. */
+export async function saveMeetupNote(
+  db: SqlDatabase,
+  { meetupId, friendId, bullets }: NewMeetupNote,
+  deps: RepoDeps = appDeps,
+): Promise<string | null> {
+  const meetupDate = async (tx: Tx) => {
+    const meetup = await tx.getFirstAsync<{ starts_at: string }>(
+      `SELECT m.starts_at FROM meetup m JOIN meetup_friend mf ON mf.meetup_id = m.id
+       WHERE m.id = ? AND mf.friend_id = ?`,
+      [meetupId, friendId],
+    );
+    if (!meetup) throw new Error(`Friend is not at the Meetup: ${friendId}, ${meetupId}`);
+    return toLocalDate(new Date(meetup.starts_at));
+  };
+  return insertNote(db, friendId, meetupId, bullets, meetupDate, deps);
+}
+
+async function insertNote(
+  db: SqlDatabase,
+  friendId: string,
+  meetupId: string | null,
+  texts: readonly string[],
+  spokeOnDate: (tx: Tx) => Promise<LocalDate>,
+  deps: RepoDeps,
+): Promise<string | null> {
   const now = deps.now();
-  assertSpokeOn(note.spokeOn, now);
-  const bullets = bulletsToSave(note.bullets);
+  const bullets = bulletsToSave(texts);
   if (bullets.length === 0) return null;
 
   const noteId = deps.newId();
   const stamp = now.toISOString();
   await writeTx(db, async (tx) => {
+    const spokeOn = await spokeOnDate(tx);
+    assertSpokeOn(spokeOn, now);
     await tx.runAsync(
       `INSERT INTO note (id, friend_id, meetup_id, spoke_on, written_at, updated_at)
-       VALUES (?, ?, NULL, ?, ?, ?)`,
-      [noteId, note.friendId, note.spokeOn, stamp, stamp],
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [noteId, friendId, meetupId, spokeOn, stamp, stamp],
     );
     for (const bullet of bullets) {
       const bulletId = deps.newId();
@@ -50,7 +87,7 @@ export async function saveStandaloneNote(
       await insertTags(tx, bulletId, bullet.tags);
     }
   });
-  followUpsChanged(note.friendId);
+  followUpsChanged(friendId);
   return noteId;
 }
 
@@ -102,6 +139,15 @@ export async function getNote(db: SqlDatabase, noteId: string): Promise<NoteToEd
     standalone: row.meetup_id === null,
     bullets: bullets.map(({ id, text, state }) => ({ id, text, done: state === 'done' })),
   };
+}
+
+/** The Notes already written for a Meetup, at most one per Friend. */
+export async function listMeetupNotes(db: SqlDatabase, meetupId: string): Promise<NoteToEdit[]> {
+  const rows = await db.getAllAsync<{ id: string }>('SELECT id FROM note WHERE meetup_id = ?', [
+    meetupId,
+  ]);
+  const notes = await Promise.all(rows.map(({ id }) => getNote(db, id)));
+  return notes.filter((note) => note !== null);
 }
 
 export interface NoteChanges {

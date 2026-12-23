@@ -1,17 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getNote, updateNote, type NoteToEdit } from '@/db/notes';
 import type { LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
-import { useTheme } from '@/theme/useTheme';
 
+import { CaptureFrame } from './CaptureFrame';
 import { CaptureNote } from './CaptureNote';
 import { haptic } from './haptics';
-import { ModalHeader } from './ModalHeader';
 import { ScreenMessage } from './ScreenMessage';
 import { SkeletonRows } from './SkeletonRows';
 import { useSnackbar } from './SnackbarHost';
@@ -23,7 +20,6 @@ type Load = 'loading' | 'failed' | 'notFound' | NoteToEdit;
 export function EditNote({ noteId }: { noteId: string }) {
   const db = useSQLiteContext();
   const router = useRouter();
-  const theme = useTheme();
   const showSnackbar = useSnackbar();
   const deleteNote = useDeleteNote();
   const [load, setLoad] = useState<Load>('loading');
@@ -75,13 +71,7 @@ export function EditNote({ noteId }: { noteId: string }) {
   }
 
   return (
-    <SafeAreaView
-      style={[
-        styles.fill,
-        { backgroundColor: theme.colors.background, paddingHorizontal: theme.size.screenPadding },
-      ]}
-    >
-      <ModalHeader onClose={close} />
+    <CaptureFrame onClose={close}>
       {load === 'loading' ? (
         <SkeletonRows padded={false} />
       ) : load === 'failed' ? (
@@ -95,8 +85,6 @@ export function EditNote({ noteId }: { noteId: string }) {
           action={{ label: t('common.goHome'), onPress: () => router.dismissTo('/') }}
         />
       )}
-    </SafeAreaView>
+    </CaptureFrame>
   );
 }
-
-const styles = StyleSheet.create({ fill: { flex: 1 } });

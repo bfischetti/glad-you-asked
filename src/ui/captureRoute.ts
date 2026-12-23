@@ -8,9 +8,17 @@ export type CaptureParams = {
 
 export type EditNoteParams = { noteId: string };
 
+export type CaptureMeetupParams = { meetupId: string };
+
 /** Opens Capture to edit a saved Note. */
 export function editNoteRoute(noteId: string) {
   const params: EditNoteParams = { noteId };
+  return { pathname: '/capture' as const, params };
+}
+
+/** Opens Capture for each Friend at a Meetup, in the order they were added. */
+export function captureMeetupRoute(meetupId: string) {
+  const params: CaptureMeetupParams = { meetupId };
   return { pathname: '/capture' as const, params };
 }
 
