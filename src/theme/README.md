@@ -1,4 +1,4 @@
 # Theme
 
-Design tokens (`tokens.ts`) come from the designer in issue #2. Don't add tokens here
-from feature work; use the ones #2 provides.
+Design tokens live in `tokens.ts`, owned by the designer (issue #2, `docs/design/DESIGN.md`).
+Screens use these tokens; don't add ad-hoc colours, sizes or spacing in feature work.
