@@ -5,6 +5,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { saveStandaloneNote } from '@/db/notes';
 import { notesSavedMessage } from '@/i18n/labels';
 import { CaptureSequence, type CapturedNote } from '@/ui/CaptureSequence';
+import type { CaptureParams } from '@/ui/captureRoute';
 import { haptic } from '@/ui/haptics';
 import { useSnackbar } from '@/ui/SnackbarHost';
 
@@ -13,8 +14,7 @@ export default function CaptureScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const showSnackbar = useSnackbar();
-  /** `friendIds` is a comma-separated list, in the order picked. */
-  const params = useLocalSearchParams<{ friendIds: string; spokeOn: string }>();
+  const params = useLocalSearchParams<CaptureParams>();
   const friendIds = useMemo(() => params.friendIds.split(','), [params.friendIds]);
   /** How many Notes were really saved: an empty one isn't. */
   const saved = useRef(0);

@@ -4,6 +4,7 @@ import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
+import { haptic } from '@/ui/haptics';
 
 const mockRouter = { push: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -30,6 +31,7 @@ jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@/i18n/device', () => ({
   deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true, timeZone: 'UTC' }),
 }));
+jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/friends', () => ({ getFriend: jest.fn(), unarchiveFriend: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
 
@@ -158,6 +160,7 @@ describe('Brief', () => {
       expect(noteItem('b-1')).toBeChecked();
       expect(within(noteItem('b-1')).getByText('done 23 Dec')).toBeOnTheScreen();
       expect(screen.getByText('Follow-up done')).toBeOnTheScreen();
+      expect(jest.mocked(haptic).mock.calls).toEqual([['selection']]);
 
       await advance(600);
       expect(openItem('b-1')).toBeNull();
@@ -243,10 +246,8 @@ describe('Brief', () => {
   it('opens Capture for this Friend from "Add note" and shows the new Note on return', async () => {
     await openBrief([]);
     await fireEvent.press(screen.getByText('Add note'));
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/capture',
-      params: { friendId: 'f-1' },
-    });
+    // What Capture does with the route is tested in brief-add-note.test.tsx.
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
     jest
       .mocked(listBriefNotes)
       .mockResolvedValue([note('n-1', '2026-12-23', plain('b-1', 'Got the job'))]);

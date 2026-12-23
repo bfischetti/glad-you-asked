@@ -29,11 +29,13 @@ import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
 import { useBrief } from '@/ui/brief/useBrief';
+import { captureRoute } from '@/ui/captureRoute';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
 import { Snackbar } from '@/ui/Snackbar';
+import { haptic } from '@/ui/haptics';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
 /** How long a source Note stays highlighted after a long-press on its open item. */
@@ -68,6 +70,7 @@ export default function BriefScreen() {
   const onSetDone = async (bulletId: string, done: boolean) => {
     const bullet = data?.notes.flatMap(({ bullets }) => bullets).find((b) => b.id === bulletId);
     if (!bullet) return;
+    haptic('selection');
     if (done) {
       say(
         t(bullet.kind === 'situation' ? 'snackbar.situationOver' : 'snackbar.followupDone'),
@@ -139,7 +142,7 @@ export default function BriefScreen() {
             icon="create-outline"
             label={t('brief.addNote')}
             disabled={data === null}
-            onPress={() => router.push({ pathname: '/capture', params: { friendId: id } })}
+            onPress={() => router.push(captureRoute([id], toLocalDate(new Date())))}
           />
         </View>
       </SafeAreaView>
@@ -259,7 +262,7 @@ function BriefBody({
       {title}
       {notes === null ? (
         loading ? (
-          <SkeletonRows />
+          <SkeletonRows padded={false} />
         ) : null
       ) : (
         <>

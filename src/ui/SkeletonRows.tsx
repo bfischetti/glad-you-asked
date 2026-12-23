@@ -4,8 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { motion } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-/** Nothing for the first 300 ms, then three placeholder rows (DESIGN §9 Loading). */
-export function SkeletonRows() {
+/**
+ * Nothing for the first 300 ms, then three placeholder rows (DESIGN §9 Loading). Pass
+ * `padded={false}` inside something that already has the screen's side padding.
+ */
+export function SkeletonRows({ padded = true }: { padded?: boolean }) {
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -34,7 +37,7 @@ export function SkeletonRows() {
           key={i}
           style={{
             minHeight: theme.size.rowMinHeight,
-            paddingHorizontal: theme.size.screenPadding,
+            paddingHorizontal: padded ? theme.size.screenPadding : 0,
             justifyContent: 'center',
             gap: theme.space.xs,
           }}
