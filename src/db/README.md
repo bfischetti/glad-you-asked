@@ -59,8 +59,13 @@ back only itself.
 - **No nesting.** `writeTx(tx, …)` rejects with a clear error. `writeTx(db, …)` called
   from inside a transaction would wait forever behind itself. To compose, write repository
   functions that take a `tx` and call them from one `writeTx`.
+- **Await every statement inside `fn`, one after another.** The `tx` handle closes as soon
+  as `fn` settles, so a statement left running (for example a sibling in a rejected
+  `Promise.all`) is rejected instead of running after the ROLLBACK and being saved. Prefer
+  a plain `for … await` loop over `Promise.all` for several inserts.
 - Reads outside a transaction can use `db` directly. Inside one, use `tx` to see its own
-  writes.
+  writes. A read on `db` while another transaction is open can see that transaction's
+  uncommitted rows, which may still be rolled back; reread after it settles if that matters.
 - Using a `tx` after its transaction has ended throws.
 
 ## Migrations

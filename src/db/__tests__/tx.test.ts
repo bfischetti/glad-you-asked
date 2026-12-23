@@ -1,8 +1,47 @@
 /** @jest-environment node */
 import { openTestDatabase } from '../testing/node-sqlite';
-import { writeTx } from '../tx';
+import { writeTx, type SqlDatabase, type Tx } from '../tx';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/**
+ * Like a device: every statement completes on a later macrotask, one at a time in
+ * the order issued (expo-sqlite queues native calls on one connection).
+ */
+function deviceLike(db: SqlDatabase): SqlDatabase {
+  let queue = Promise.resolve();
+  const later = <T>(run: () => Promise<T>): Promise<T> => {
+    const result = queue.then(() => new Promise<void>((r) => setTimeout(r, 0))).then(run);
+    queue = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  };
+  const slow: SqlDatabase = {
+    execAsync: (source) => later(() => db.execAsync(source)),
+    getFirstAsync: <T>(source: string, params: Parameters<SqlDatabase['getAllAsync']>[1] = []) =>
+      later(() => db.getFirstAsync<T>(source, params)),
+    getAllAsync: (source, params) => later(() => db.getAllAsync(source, params)),
+    runAsync: (source, params) => later(() => db.runAsync(source, params)),
+    // Same shape as expo-sqlite's withTransactionAsync, on the slowed statements.
+    async withTransactionAsync(task) {
+      try {
+        await slow.execAsync('BEGIN');
+        await task();
+        await slow.execAsync('COMMIT');
+      } catch (error) {
+        try {
+          await slow.execAsync('ROLLBACK');
+        } catch {
+          // keep the original error
+        }
+        throw error;
+      }
+    },
+  };
+  return slow;
+}
 
 async function setup() {
   const { db, raw } = openTestDatabase();
@@ -86,6 +125,37 @@ describe('writeTx', () => {
     await expect(passing).resolves.toBeUndefined();
     expect(names()).toEqual(['kept']);
   });
+
+  it.each([
+    ['the test adapter', (db: SqlDatabase) => db],
+    ['a device-like adapter where each statement takes a macrotask', deviceLike],
+  ])(
+    'saves nothing from a failed transaction, even statements still in flight (%s)',
+    async (_label, wrap) => {
+      const { db, names } = await setup();
+      const slow = wrap(db);
+      const insert = (tx: Tx, name: string) =>
+        tx.runAsync('INSERT INTO item (name) VALUES (?)', [name]);
+
+      await expect(
+        writeTx(slow, (tx) =>
+          Promise.all([
+            (async () => {
+              for (const name of ['a1', 'a2', 'a3', 'a4']) await insert(tx, name);
+            })(),
+            (async () => {
+              await insert(tx, 'b1');
+              throw new Error('boom');
+            })(),
+          ]),
+        ),
+      ).rejects.toThrow('boom');
+
+      // Let the abandoned branch try its remaining inserts.
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(names()).toEqual([]);
+    },
+  );
 
   it('keeps going after a failed transaction', async () => {
     const { db, names } = await setup();

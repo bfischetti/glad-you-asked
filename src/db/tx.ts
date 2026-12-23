@@ -46,7 +46,9 @@ const ignore = () => {};
  * *first* transaction. Queuing makes them run one at a time. A throwing `fn` rolls
  * back only its own work and rejects with its error; the queue keeps going.
  *
- * Run statements on the `tx` given to `fn`. Nesting is not supported:
+ * Run statements on the `tx` given to `fn`, and await every one before `fn` returns:
+ * the handle closes as soon as `fn` settles, and a statement started after that is
+ * rejected. Nesting is not supported:
  * `writeTx(tx, …)` rejects, and `writeTx(db, …)` from inside `fn` would wait forever
  * behind its own transaction. To compose, pass `tx` to the inner function.
  */
@@ -93,14 +95,17 @@ async function runTransaction<R>(db: SqlDatabase, fn: (tx: Tx) => Promise<R>): P
   };
 
   let result: { value: R } | undefined;
-  try {
-    // The only sanctioned use outside migrations; see the ESLint rule.
-    // eslint-disable-next-line no-restricted-properties
-    await db.withTransactionAsync(async () => {
+  // The only sanctioned use outside migrations; see the ESLint rule.
+  // eslint-disable-next-line no-restricted-properties
+  await db.withTransactionAsync(async () => {
+    try {
       result = { value: await fn(tx) };
-    });
-  } finally {
-    open = false;
-  }
+    } finally {
+      // Close the handle the moment fn settles, before COMMIT or ROLLBACK: a statement
+      // fn left running (e.g. a sibling in a rejected Promise.all) must not run after
+      // the ROLLBACK, outside any transaction, and be saved.
+      open = false;
+    }
+  });
   return (result as { value: R }).value;
 }
