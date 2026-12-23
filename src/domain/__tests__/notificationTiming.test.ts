@@ -91,7 +91,26 @@ describe('afterNotificationTime', () => {
     expect(after('1h', dec(12, 23, 30))).toEqual(dec(13, 9));
   });
 
+  it('moves to 09:00 the same morning when it lands after midnight', () => {
+    expect(after('3h', dec(12, 0, 30))).toEqual(dec(12, 9));
+    expect(after('1h', dec(12, 7, 59))).toEqual(dec(12, 9));
+  });
+
+  it('keeps exactly 09:00 and later', () => {
+    expect(after('3h', dec(12, 6))).toEqual(dec(12, 9));
+    expect(after('3h', dec(12, 6, 1))).toEqual(dec(12, 9, 1));
+  });
+
+  it('keeps an evening time before 23:00', () => {
+    expect(after('3h', dec(12, 19, 30))).toEqual(dec(12, 22, 30));
+  });
+
+  it('waits for the next day with "next morning", even for an early Meetup', () => {
+    expect(after('nextMorning', dec(12, 6))).toEqual(dec(13, 9));
+  });
+
   it('rolls over the end of the year', () => {
+    expect(after('3h', dec(31, 21))).toEqual(new Date(2027, 0, 1, 9));
     expect(after('nextMorning', dec(31, 19))).toEqual(new Date(2027, 0, 1, 9));
   });
 });
@@ -110,15 +129,11 @@ describe('on a DST transition day', () => {
   it('counts hour offsets as real hours when clocks go forward', () => {
     // 04:00 EDT − 2 h = 01:00 EST
     expect(before('2h', at('2026-03-08T08:00:00Z'), now)).toEqual(at('2026-03-08T06:00:00Z'));
-    // 00:30 EST + 3 h = 04:30 EDT
-    expect(after('3h', at('2026-03-08T05:30:00Z'))).toEqual(at('2026-03-08T08:30:00Z'));
   });
 
   it('counts hour offsets as real hours when clocks go back', () => {
     // 03:00 EST − 2 h = 01:00 EST, the second 01:00 of the night
     expect(before('2h', at('2026-11-01T08:00:00Z'), now)).toEqual(at('2026-11-01T06:00:00Z'));
-    // 00:30 EDT + 3 h = 02:30 EST
-    expect(after('3h', at('2026-11-01T04:30:00Z'))).toEqual(at('2026-11-01T07:30:00Z'));
   });
 
   it('keeps 09:00 and 23:00 on the wall clock', () => {
@@ -130,6 +145,13 @@ describe('on a DST transition day', () => {
     const autumn = at('2026-11-02T01:00:00Z');
     expect(before('morning', autumn, now)).toEqual(at('2026-11-01T14:00:00Z'));
     expect(after('3h', autumn)).toEqual(at('2026-11-02T04:00:00Z'));
+  });
+
+  it('moves an after notification in the small hours to 09:00 the same morning', () => {
+    // 00:30 EST + 3 h = 04:30 EDT → 09:00 EDT
+    expect(after('3h', at('2026-03-08T05:30:00Z'))).toEqual(at('2026-03-08T13:00:00Z'));
+    // 00:30 EDT + 3 h = 02:30 EST → 09:00 EST
+    expect(after('3h', at('2026-11-01T04:30:00Z'))).toEqual(at('2026-11-01T14:00:00Z'));
   });
 
   it('gives 09:00 the next morning across the change', () => {

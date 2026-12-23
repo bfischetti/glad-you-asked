@@ -6,9 +6,9 @@ export type AfterTiming = '1h' | '2h' | '3h' | 'nextMorning';
 export const DEFAULT_BEFORE_TIMING: BeforeTiming = '2h';
 export const DEFAULT_AFTER_TIMING: AfterTiming = '3h';
 
-/** 09:00 on the phone's wall clock: "morning", and the earliest a before notification waits for. */
+/** 09:00 on the phone's wall clock: "morning", when notifications held back overnight fire. */
 export const MORNING_HOUR = 9;
-/** 23:00 on the phone's wall clock: an after notification later than this waits for the morning. */
+/** 23:00 on the phone's wall clock: an after notification later than this waits for 09:00. */
 export const EVENING_CUTOFF_HOUR = 23;
 
 const MS_PER_HOUR = 60 * 60 * 1000;
@@ -38,7 +38,7 @@ export function beforeNotificationTime({
   return time > now ? time : null;
 }
 
-/** When the after notification fires. */
+/** When the after notification fires: never later than 23:00 or earlier than 09:00. */
 export function afterNotificationTime({
   startsAt,
   timing,
@@ -46,10 +46,11 @@ export function afterNotificationTime({
   readonly startsAt: Date;
   readonly timing: AfterTiming;
 }): Date {
-  const nextMorning = atHour(startsAt, MORNING_HOUR, 1);
-  if (timing === 'nextMorning') return nextMorning;
+  if (timing === 'nextMorning') return atHour(startsAt, MORNING_HOUR, 1);
   const offset = addHours(startsAt, OFFSET_HOURS[timing]);
-  return offset > atHour(startsAt, EVENING_CUTOFF_HOUR) ? nextMorning : offset;
+  const morning = atHour(offset, MORNING_HOUR);
+  if (offset < morning) return morning;
+  return offset > atHour(offset, EVENING_CUTOFF_HOUR) ? atHour(offset, MORNING_HOUR, 1) : offset;
 }
 
 /** Real elapsed hours, whatever the clocks do in between. */
