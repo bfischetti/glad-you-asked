@@ -76,10 +76,11 @@ export function CaptureNote({
   const openedAt = useRef(0);
 
   useEffect(() => {
-    openedAt.current = Date.now();
+    openedAt.current = performance.now();
   }, []);
 
-  const isDoubleTap = () => Date.now() - openedAt.current < DOUBLE_TAP_GUARD_MS;
+  // Not Date.now(): if the phone's clock were set back, the buttons would stop working.
+  const isDoubleTap = () => performance.now() - openedAt.current < DOUBLE_TAP_GUARD_MS;
 
   useEffect(() => {
     getFriend(db, friendId).then(setFriend, () => setFriend(null));

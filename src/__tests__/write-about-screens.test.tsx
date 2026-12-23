@@ -205,9 +205,10 @@ const realNow = Date.now;
 let clock: jest.SpyInstance;
 beforeEach(() => {
   paused = 0;
-  clock = jest.spyOn(Date, 'now').mockImplementation(() => realNow() + paused);
+  clock = jest.spyOn(performance, 'now').mockImplementation(() => realNow() + paused);
 });
-afterEach(() => clock.mockRestore());
+// React Native's Jest setup already mocks it, so there is no original to restore.
+afterEach(() => clock.mockImplementation(realNow));
 
 /** A tap someone means, not the second half of a double tap. */
 const tapAfterPause = async (element: Parameters<typeof fireEvent.press>[0]) => {
