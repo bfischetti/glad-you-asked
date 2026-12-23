@@ -10,12 +10,26 @@ module.exports = defineConfig([
     ignores: ['node_modules/*', '.expo/*', 'dist/*', 'ios/*', 'android/*', 'coverage/*'],
   },
   {
-    // Domain rules stay pure: no React, React Native or Expo.
-    files: ['src/domain/**/*.ts'],
+    // Domain rules stay pure: no React, React Native or Expo, directly or through src/db.
+    files: ['src/domain/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: ['react', 'react-native', 'react-native-*', 'expo', 'expo-*', '@expo/*'] },
+        {
+          patterns: [
+            'react',
+            'react/*',
+            'react-native',
+            'react-native-*',
+            'expo',
+            'expo-*',
+            '@expo/*',
+            '@/db',
+            '@/db/*',
+            '**/db',
+            '**/db/*',
+          ],
+        },
       ],
     },
   },
