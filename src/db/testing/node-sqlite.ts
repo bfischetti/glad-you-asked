@@ -10,8 +10,9 @@ import type { BindValue, SqlDatabase } from '../tx';
  * connection, so overlapping transactions misbehave here just as on a device.
  * `raw` is the synchronous handle, used by tests to arrange rows and assert on them.
  */
-export function openTestDatabase(): { db: SqlDatabase; raw: DatabaseSync } {
-  const raw = new DatabaseSync(':memory:');
+/** `path` defaults to a fresh in-memory database; pass a file path to test reopening. */
+export function openTestDatabase(path = ':memory:'): { db: SqlDatabase; raw: DatabaseSync } {
+  const raw = new DatabaseSync(path);
   const db: SqlDatabase = {
     async execAsync(source) {
       raw.exec(source);
