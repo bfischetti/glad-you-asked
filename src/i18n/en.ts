@@ -10,6 +10,26 @@ export const en = {
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
   },
+  // Patterns only: {{date}}, {{time}} and {{relative}} come from src/i18n/format.ts.
+  date: {
+    spokeOn: 'Spoke on {{date}}',
+    done: 'done {{date}}',
+    from: 'from {{date}}',
+    inTouch: 'in touch {{relative}}',
+    noNotesYet: 'no notes yet',
+    inTouchNoNotes: 'in touch {{relative}} · no notes yet',
+    overAYearAgo: 'over a year ago',
+    relative: {
+      today: 'today',
+      yesterday: 'yesterday',
+      daysAgo_one: '{{count}} day ago',
+      daysAgo_other: '{{count}} days ago',
+      weeksAgo_one: '{{count}} week ago',
+      weeksAgo_other: '{{count}} weeks ago',
+      monthsAgo_one: '{{count}} month ago',
+      monthsAgo_other: '{{count}} months ago',
+    },
+  },
   home: {
     placeholder: 'Your notebook is ready.',
   },
