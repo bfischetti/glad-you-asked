@@ -2,8 +2,9 @@ node_modules/
 .expo/
 dist/
 web-build/
-ios/
-android/
+# Generated native projects; modules/*/ios holds source
+/ios/
+/android/
 *.jks
 *.p8
 *.p12
