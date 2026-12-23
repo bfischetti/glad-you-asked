@@ -27,6 +27,12 @@ import { TagChips } from './TagChips';
 
 type Focus = EditorState['focus'];
 
+/**
+ * How long Next, Save and Skip do nothing after a screen opens. They sit where the tap that
+ * opened it was, so a double tap would otherwise skip a Friend unseen.
+ */
+const DOUBLE_TAP_GUARD_MS = 600;
+
 interface CaptureNoteProps {
   friendId: string;
   /** Which Friend this is (from 1) when there are several; adds the counter and Skip. */
@@ -67,6 +73,13 @@ export function CaptureNote({
   /** Each Bullet's latest text change and the selection just before it (see mergesOnBackspace). */
   const lastChanges = useRef<({ at: number; selectionBefore: TextSelection } | null)[]>([]);
   const savingRef = useRef(false);
+  const openedAt = useRef(0);
+
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, []);
+
+  const isDoubleTap = () => Date.now() - openedAt.current < DOUBLE_TAP_GUARD_MS;
 
   useEffect(() => {
     getFriend(db, friendId).then(setFriend, () => setFriend(null));
@@ -157,7 +170,9 @@ export function CaptureNote({
               position
                 ? {
                     label: t('capture.skip'),
-                    onPress: onSkip,
+                    onPress: () => {
+                      if (!isDoubleTap()) onSkip();
+                    },
                     disabled: saving,
                     testID: 'capture-skip',
                   }
@@ -264,7 +279,9 @@ export function CaptureNote({
             testID="capture-save"
             size="compact"
             label={t(position && position.index < position.total ? 'capture.next' : 'capture.save')}
-            onPress={() => void save()}
+            onPress={() => {
+              if (!isDoubleTap()) void save();
+            }}
             disabled={saving}
           />
         </View>
