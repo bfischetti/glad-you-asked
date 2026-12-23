@@ -40,15 +40,20 @@ function codeOf(action: () => unknown): SnapshotErrorCode {
   throw new Error('Expected a SnapshotError');
 }
 
-const plainHeader = {
-  mode: 'plain',
+const aboutHeader = {
   createdAt: '2026-12-23T15:04:05.000Z',
   schemaVersion: 1,
   appVersion: '1.0.0',
 };
+const plainHeader = {
+  mode: 'plain',
+  ...aboutHeader,
+  // Computed with shasum, not with the code under test.
+  sha256: '83531574817a6f3b03a5974ff891ac4df5f8edf0a46cde027279e9b5d92286eb',
+};
 const encryptedHeader = {
-  ...plainHeader,
   mode: 'encrypted',
+  ...aboutHeader,
   cipher: 'xchacha20poly1305',
   nonce: 'QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZX',
 };
@@ -126,16 +131,24 @@ describe('readSnapshotHeader', () => {
     ['a header that is not JSON', file('{"mode":')],
     ['a header that is not an object', file('null')],
     ['an unknown mode', file({ ...plainHeader, mode: 'zip' })],
-    ['a bad createdAt', file({ ...plainHeader, createdAt: 'yesterday' })],
-    ['a bad schemaVersion', file({ ...plainHeader, schemaVersion: '1' })],
-    ['no appVersion', file({ ...plainHeader, appVersion: undefined })],
+    ['a bad createdAt', file({ ...encryptedHeader, createdAt: 'yesterday' })],
+    ['a bad schemaVersion', file({ ...encryptedHeader, schemaVersion: '1' })],
+    ['no appVersion', file({ ...encryptedHeader, appVersion: undefined })],
     ['an unknown cipher', file({ ...encryptedHeader, cipher: 'rot13' })],
     ['a short nonce', file({ ...encryptedHeader, nonce: 'QEFC' })],
     ['a nonce that is not base64', file({ ...encryptedHeader, nonce: '***' })],
-    ['an encrypted header relabelled as plain', file({ ...encryptedHeader, mode: 'plain' })],
   ])('reports WrongPhraseOrCorrupt for %s', (_case, bytes) => {
     expect(codeOf(() => readSnapshotHeader(bytes))).toBe('WrongPhraseOrCorrupt');
   });
+});
+
+it.each<[string, Uint8Array]>([
+  ['a bad createdAt', file({ ...plainHeader, createdAt: 'yesterday' })],
+  ['no checksum', file({ ...plainHeader, sha256: undefined })],
+  ['a malformed checksum', file({ ...plainHeader, sha256: 'abc' })],
+  ['an encrypted header relabelled as plain', file({ ...encryptedHeader, mode: 'plain' })],
+])('reports Corrupt for a Not encrypted header with %s', (_case, bytes) => {
+  expect(codeOf(() => readSnapshotHeader(bytes))).toBe('Corrupt');
 });
 
 describe('decodeSnapshot', () => {
@@ -188,10 +201,22 @@ describe('decodeSnapshot', () => {
     expect(codeOf(() => decodeSnapshot(headerOnly, KEY))).toBe('WrongPhraseOrCorrupt');
   });
 
-  it('does not notice a changed payload in a Not encrypted Snapshot: format v1 has no checksum', () => {
-    const changed = plain();
-    changed[changed.length - 1] = 0x21;
-    expect(bytesToUtf8(decodeSnapshot(changed).payload)).toBe('{"hola":"Martín"!');
+  it('rejects a Not encrypted Snapshot with any single payload byte flipped', () => {
+    const original = plain();
+    for (let i = original.length - PAYLOAD.length; i < original.length; i++) {
+      const changed = original.slice();
+      changed[i] = (changed[i] ?? 0) ^ 1;
+      expect([i, codeOf(() => decodeSnapshot(changed))]).toEqual([i, 'Corrupt']);
+    }
+  });
+
+  it('rejects a Not encrypted Snapshot that was cut short or added to', () => {
+    expect(codeOf(() => decodeSnapshot(plain().slice(0, -1)))).toBe('Corrupt');
+    expect(codeOf(() => decodeSnapshot(Uint8Array.from([...plain(), 0])))).toBe('Corrupt');
+  });
+
+  it('puts no checksum in an encrypted Snapshot, where it would reveal something about the payload', () => {
+    expect(bytesToUtf8(encrypted().slice(12, 182))).not.toContain('sha256');
   });
 
   it('treats a missing or wrong-sized key as a caller mistake, not a wrong phrase', () => {

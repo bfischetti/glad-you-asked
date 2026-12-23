@@ -1,5 +1,7 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { bytesToUtf8, concatBytes, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 
 import type { RandomBytes } from './recoveryPhrase';
 
@@ -23,7 +25,13 @@ export interface SnapshotHeader {
   readonly appVersion: string;
 }
 
-export type SnapshotErrorCode = 'NotASnapshot' | 'UnsupportedVersion' | 'WrongPhraseOrCorrupt';
+export type SnapshotErrorCode =
+  | 'NotASnapshot'
+  | 'UnsupportedVersion'
+  /** A Not encrypted Snapshot that is damaged. */
+  | 'Corrupt'
+  /** Any other damage: with encryption it can't be told apart from a wrong phrase. */
+  | 'WrongPhraseOrCorrupt';
 
 /** A file that can't be read as a Snapshot. */
 export class SnapshotError extends Error {
@@ -52,7 +60,8 @@ export function encodeSnapshot({
 }: EncodeSnapshotInput): Uint8Array {
   const about = { createdAt: createdAt.toISOString(), schemaVersion, appVersion };
   if (!encryption) {
-    return assemble(utf8ToBytes(JSON.stringify({ mode: 'plain', ...about })), payload);
+    const header = { mode: 'plain', ...about, sha256: bytesToHex(sha256(payload)) };
+    return assemble(utf8ToBytes(JSON.stringify(header)), payload);
   }
 
   const { key, randomBytes } = encryption;
@@ -80,13 +89,16 @@ export function decodeSnapshot(
   file: Uint8Array,
   key?: Uint8Array,
 ): { header: SnapshotHeader; payload: Uint8Array } {
-  const { header, headerBytes, nonce, body } = parse(file);
-  if (!nonce) return { header, payload: body };
+  const { header, headerBytes, protection, body } = parse(file);
+  if ('checksum' in protection) {
+    if (bytesToHex(sha256(body)) !== protection.checksum) throw new SnapshotError('Corrupt');
+    return { header, payload: body };
+  }
 
   if (!key) throw new Error('An encrypted Snapshot needs a key');
   assertKey(key);
   try {
-    return { header, payload: xchacha20poly1305(key, nonce, headerBytes).decrypt(body) };
+    return { header, payload: xchacha20poly1305(key, protection.nonce, headerBytes).decrypt(body) };
   } catch {
     // Authentication failed. The cipher can't tell a wrong key from a changed file.
     throw new SnapshotError('WrongPhraseOrCorrupt');
@@ -96,8 +108,8 @@ export function decodeSnapshot(
 interface ParsedSnapshot {
   readonly header: SnapshotHeader;
   readonly headerBytes: Uint8Array;
-  /** Set only when the Snapshot is encrypted. */
-  readonly nonce: Uint8Array | null;
+  /** A SHA-256 of the payload (hex) when Not encrypted, the cipher's nonce when encrypted. */
+  readonly protection: { readonly checksum: string } | { readonly nonce: Uint8Array };
   readonly body: Uint8Array;
 }
 
@@ -119,9 +131,10 @@ function parse(file: Uint8Array): ParsedSnapshot {
   return { ...parseHeader(headerBytes), headerBytes, body: file.subarray(headerEnd) };
 }
 
-function parseHeader(bytes: Uint8Array): Pick<ParsedSnapshot, 'header' | 'nonce'> {
+function parseHeader(bytes: Uint8Array): Pick<ParsedSnapshot, 'header' | 'protection'> {
   const json = parseJsonObject(bytes);
   const { mode, schemaVersion, appVersion, cipher } = json;
+  const damaged = new SnapshotError(mode === 'plain' ? 'Corrupt' : 'WrongPhraseOrCorrupt');
   const createdAt = new Date(typeof json.createdAt === 'string' ? json.createdAt : NaN);
   if (
     Number.isNaN(createdAt.getTime()) ||
@@ -129,17 +142,17 @@ function parseHeader(bytes: Uint8Array): Pick<ParsedSnapshot, 'header' | 'nonce'
     !Number.isInteger(schemaVersion) ||
     typeof appVersion !== 'string'
   ) {
-    throw new SnapshotError('WrongPhraseOrCorrupt');
+    throw damaged;
   }
 
   const about = { createdAt, schemaVersion, appVersion };
-  if (mode === 'plain' && cipher === undefined && json.nonce === undefined) {
-    return { header: { mode, ...about }, nonce: null };
+  if (mode === 'plain' && typeof json.sha256 === 'string' && /^[0-9a-f]{64}$/.test(json.sha256)) {
+    return { header: { mode, ...about }, protection: { checksum: json.sha256 } };
   }
   if (mode === 'encrypted' && cipher === CIPHER) {
-    return { header: { mode, ...about }, nonce: parseNonce(json.nonce) };
+    return { header: { mode, ...about }, protection: { nonce: parseNonce(json.nonce) } };
   }
-  throw new SnapshotError('WrongPhraseOrCorrupt');
+  throw damaged;
 }
 
 function parseJsonObject(bytes: Uint8Array): Record<string, unknown> {
