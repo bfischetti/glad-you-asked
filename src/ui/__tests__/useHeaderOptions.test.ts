@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react-native';
+import { render, renderHook, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 import * as ReactNative from 'react-native';
 
 import { colors } from '@/theme/tokens';
@@ -10,6 +11,7 @@ const { Platform } = ReactNative;
 const optionsFor = async (options?: { largeTitle: boolean }) =>
   (await renderHook(() => useHeaderOptions(options))).result.current;
 
+beforeEach(() => jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light'));
 afterEach(() => jest.restoreAllMocks());
 
 describe('useHeaderOptions', () => {
@@ -36,5 +38,21 @@ describe('useHeaderOptions', () => {
     expect(await optionsFor()).toMatchObject({ headerUserInterfaceStyle: 'light' });
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
     expect(await optionsFor()).toMatchObject({ headerUserInterfaceStyle: 'dark' });
+  });
+
+  it('grows the title with the text size on Android, up to 1.5 times', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const { headerTitle } = await optionsFor();
+    if (typeof headerTitle !== 'function') throw new Error('Expected a title component');
+    await render(headerTitle({ children: 'Settings' }) as ReactElement);
+    const title = screen.getByRole('header', { name: 'Settings' });
+    expect(title).toHaveProp('maxFontSizeMultiplier', 1.5);
+    expect(title).not.toHaveProp('allowFontScaling', false);
+    expect(title).toHaveStyle({ color: colors.light.text });
+  });
+
+  it('leaves the title to iOS, where a custom one would replace the large title', async () => {
+    expect(await optionsFor({ largeTitle: true })).not.toHaveProperty('headerTitle');
+    expect(await optionsFor()).not.toHaveProperty('headerTitle');
   });
 });
