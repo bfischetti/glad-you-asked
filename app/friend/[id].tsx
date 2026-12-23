@@ -31,6 +31,7 @@ import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
 import { RelationRow } from '@/ui/brief/RelationRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
+import { TagFilter } from '@/ui/brief/TagFilter';
 import { useBrief } from '@/ui/brief/useBrief';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
 import { showMenu, type MenuItem } from '@/ui/dialogs';
@@ -54,7 +55,6 @@ const HIGHLIGHT_MS = 2000;
 
 /**
  * The Brief (docs/design/screens/04): open Follow-ups, open Situations, Relations, recent Notes.
- * The Tag filter (#20) comes later.
  */
 export default function BriefScreen() {
   const {
@@ -235,6 +235,8 @@ function BriefBody({
   const theme = useTheme();
   const formats = deviceFormatContext();
   const [pages, setPages] = useState(1);
+  /** Shows only the Notes with this Tag; the open lists stay complete. */
+  const [tag, setTag] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const notesTop = useRef(0);
@@ -266,7 +268,12 @@ function BriefBody({
     [notes, lingering, today],
   );
 
-  const { shown, hasMore } = useMemo(() => notesUpTo(notes ?? [], pages), [notes, pages]);
+  const { shown, hasMore } = useMemo(() => notesUpTo(notes ?? [], pages, tag), [notes, pages, tag]);
+
+  const filterBy = (next: string | null) => {
+    setTag(next);
+    setPages(1);
+  };
 
   const scrollToNote = (noteId: string) => {
     const top = noteTops.current.get(noteId);
@@ -276,12 +283,15 @@ function BriefBody({
   };
 
   const showSource = (noteId: string) => {
-    let needed = pages;
-    while (!notesUpTo(notes ?? [], needed).shown.some(({ id }) => id === noteId)) {
-      if (!notesUpTo(notes ?? [], needed).hasMore) return;
-      needed += 1;
+    if (!shown.some(({ id }) => id === noteId)) {
+      // The filter hides it, or it is further down.
+      const source = pagesUntil(notes ?? [], noteId, tag) ?? pagesUntil(notes ?? [], noteId, null);
+      if (!source) return;
+      setTag(source.tag);
+      setPages(source.pages);
+      // It may have been laid out elsewhere before; wait for where it goes now.
+      noteTops.current.delete(noteId);
     }
-    setPages(needed);
     setHighlighted(noteId);
     scrollTarget.current = noteId;
     scrollToNote(noteId);
@@ -372,8 +382,18 @@ function BriefBody({
             }}
           >
             <SectionHeading icon="document-text-outline" title={t('brief.notes')} />
+            {open.filterTags.length > 0 ? (
+              <TagFilter tags={open.filterTags} active={tag} onChange={filterBy} />
+            ) : null}
             {shown.length === 0 ? (
-              <AppText color="textSecondary">{t('brief.notesEmpty', { name: friendName })}</AppText>
+              <AppText color="textSecondary">
+                {tag === null
+                  ? t('brief.notesEmpty', { name: friendName })
+                  : t('brief.filterEmpty', { tag })}
+              </AppText>
+            ) : null}
+            {shown.length === 0 && tag !== null ? (
+              <TextButton label={t('brief.showAll')} onPress={() => filterBy(null)} />
             ) : null}
             {shown.map((note) => (
               <NoteCard
@@ -404,9 +424,22 @@ function BriefBody({
 }
 
 /** The first `pages` pages of Notes together. */
-function notesUpTo(notes: BriefNote[], pages: number): { shown: ShownNote[]; hasMore: boolean } {
-  const all = Array.from({ length: pages }, (_, page) => briefNotesPage(notes, { page }));
+function notesUpTo(
+  notes: BriefNote[],
+  pages: number,
+  tag: string | null,
+): { shown: ShownNote[]; hasMore: boolean } {
+  const all = Array.from({ length: pages }, (_, page) => briefNotesPage(notes, { page, tag }));
   return { shown: all.flatMap((page) => page.notes), hasMore: all.at(-1)?.hasMore ?? false };
+}
+
+/** How many pages it takes to show this Note under `tag`; null if the filter hides it. */
+function pagesUntil(notes: BriefNote[], noteId: string, tag: string | null) {
+  for (let pages = 1; ; pages += 1) {
+    const { shown, hasMore } = notesUpTo(notes, pages, tag);
+    if (shown.some(({ id }) => id === noteId)) return { pages, tag };
+    if (!hasMore) return null;
+  }
 }
 
 interface OpenSectionProps {

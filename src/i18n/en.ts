@@ -123,6 +123,11 @@ export const en = {
     relationsEmpty: "No relations yet. Add the people in {{name}}'s life you want to remember.",
     notes: 'Notes',
     notesEmpty: 'No notes about {{name}} yet.',
+    filterAll: 'All',
+    filterAllA11y: 'All notes',
+    filterTagA11y: 'Notes tagged {{tag}}',
+    filterEmpty: 'No notes tagged #{{tag}}.',
+    showAll: 'Show all',
     showMore: 'Show more notes',
     addNote: 'Add note',
     note: {
