@@ -19,6 +19,39 @@ export async function storeReminder(db: SqlDatabase, reminder: StoredReminder): 
   );
 }
 
+/** Every stored notification, with those that already fired. */
+export async function listReminders(db: SqlDatabase): Promise<StoredReminder[]> {
+  const rows = await db.getAllAsync<{
+    id: string;
+    kind: ReminderKind;
+    osId: string;
+    firesAt: string;
+  }>(
+    `SELECT meetup_id AS id, kind, os_notification_id AS osId, fires_at AS firesAt
+     FROM scheduled_notification ORDER BY fires_at`,
+    [],
+  );
+  return rows.map(({ id, kind, osId, firesAt }) => ({
+    meetupId: id,
+    kind,
+    osId,
+    firesAt: new Date(firesAt),
+  }));
+}
+
+export async function forgetReminder(
+  db: SqlDatabase,
+  meetupId: string,
+  kind: ReminderKind,
+): Promise<void> {
+  await writeTx(db, (tx) =>
+    tx.runAsync('DELETE FROM scheduled_notification WHERE meetup_id = ? AND kind = ?', [
+      meetupId,
+      kind,
+    ]),
+  );
+}
+
 export async function forgetReminders(db: SqlDatabase, meetupId: string): Promise<void> {
   await writeTx(db, (tx) =>
     tx.runAsync('DELETE FROM scheduled_notification WHERE meetup_id = ?', [meetupId]),

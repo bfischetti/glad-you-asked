@@ -13,6 +13,7 @@ import { openTestDatabase } from '@/db/testing/node-sqlite';
 import { getReminderPermission } from '../permission';
 import {
   cancelReminders,
+  reconcileReminders,
   refreshBeforeNotificationsForFriend,
   scheduleReminders,
   startReminders,
@@ -42,9 +43,22 @@ jest.mock('expo-notifications', () => ({
       return identifier;
     },
   ),
+  getAllScheduledNotificationsAsync: jest.fn(async () =>
+    [...mockPhone.scheduled.keys()].map((identifier) => ({ identifier })),
+  ),
   cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
     mockPhone.scheduled.delete(id);
   }),
+}));
+const mockForeground = { listeners: new Set<(state: string) => void>() };
+jest.mock('react-native/Libraries/AppState/AppState', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: (_: string, listener: (state: string) => void) => {
+      mockForeground.listeners.add(listener);
+      return { remove: () => mockForeground.listeners.delete(listener) };
+    },
+  },
 }));
 jest.mock('@/i18n/device', () => ({
   deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),
@@ -271,6 +285,86 @@ describe('when Follow-ups change', () => {
     jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no'));
     expect(await write(ana, 'Rome #followup')).toEqual(expect.any(String));
     await settle();
+  });
+});
+
+describe('reconcileReminders', () => {
+  const schedule = jest.mocked(Notifications.scheduleNotificationAsync);
+
+  it('gives Meetups planned while notifications were off theirs, on return to the app', async () => {
+    const { db, ana, plan, rows } = await notebook();
+    mockPhone.permission = denied;
+    startReminders(db);
+    const later = await plan(at(28, 20), ana);
+    const soon = await plan(at(23, 16), ana);
+    await scheduleReminders(db, later);
+    await scheduleReminders(db, soon);
+    await reconcileReminders(db);
+    expect(phone()).toEqual({});
+
+    mockPhone.permission = on;
+    mockForeground.listeners.forEach((listener) => listener('background'));
+    await settle();
+    expect(phone()).toEqual({});
+    mockForeground.listeners.forEach((listener) => listener('active'));
+    await reconcileReminders(db);
+    expect(Object.keys(phone()).sort()).toEqual(
+      [`${later}:before`, `${later}:after`, `${soon}:after`].sort(),
+    );
+    expect(rows()).toHaveLength(3);
+  });
+
+  it('runs when the notebook opens, and listens once however often it does', async () => {
+    const { db, ana, plan } = await notebook();
+    await plan(at(28, 20), ana);
+    startReminders(db);
+    startReminders(db);
+    await reconcileReminders(db);
+    expect(Object.keys(phone())).toHaveLength(2);
+    expect(schedule).toHaveBeenCalledTimes(2);
+    expect(mockForeground.listeners.size).toBe(1);
+  });
+
+  it('changes nothing when all is in place', async () => {
+    const { db, ana, plan } = await notebook();
+    await scheduleReminders(db, await plan(at(28, 20), ana));
+    schedule.mockClear();
+    await setNotificationTiming(db, 'before', '1h');
+    await reconcileReminders(db);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('schedules again, at the original time, what the phone lost', async () => {
+    const { db, ana, plan, rows } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    const [before, stored] = [phone(), rows()];
+    await setNotificationTiming(db, 'before', '1h');
+    mockPhone.scheduled.clear();
+    await reconcileReminders(db);
+    expect(phone()).toEqual(before);
+    expect(rows()).toEqual(stored);
+  });
+
+  it('never repeats a before notification that fired, even if the Settings changed', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    jest.setSystemTime(at(28, 18, 30));
+    mockPhone.scheduled.delete(`${id}:before`);
+    await setNotificationTiming(db, 'before', '1h');
+    await reconcileReminders(db);
+    expect(Object.keys(phone())).toEqual([`${id}:after`]);
+  });
+
+  it('drops the records of a past Meetup once both have fired', async () => {
+    const { db, ana, plan, rows } = await notebook();
+    await scheduleReminders(db, await plan(at(28, 20), ana));
+    jest.setSystemTime(at(29, 12));
+    mockPhone.scheduled.clear();
+    await reconcileReminders(db);
+    expect(phone()).toEqual({});
+    expect(rows()).toEqual([]);
   });
 });
 
