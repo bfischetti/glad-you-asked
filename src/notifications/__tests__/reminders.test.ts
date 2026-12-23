@@ -143,7 +143,8 @@ describe('scheduleReminders', () => {
     const id = await plan(at(23, 16), ana);
     expect(await scheduleReminders(db, id)).toBe('scheduled');
     expect(Object.keys(phone())).toEqual([`${id}:after`]);
-    expect(rows()).toHaveLength(1);
+    // The skipped one is on record too, so it isn't taken for missing later.
+    expect(rows()).toHaveLength(2);
   });
 
   it('replaces both when the Meetup was edited', async () => {
@@ -280,17 +281,40 @@ describe('when Follow-ups change', () => {
     expect(Notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
   });
 
-  it('still saves the Note when the phone refuses', async () => {
-    const { ana, write } = await planned();
+  it('still saves the Note when the phone refuses, and keeps the old notification', async () => {
+    const { ana, write, before } = await planned();
+    const old = before();
     jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no'));
     expect(await write(ana, 'Rome #followup')).toEqual(expect.any(String));
     await settle();
+    expect(before()).toEqual(old);
+  });
+
+  it('counts a tick made while the Meetup is still being scheduled', async () => {
+    const { db, ana, id, write, before } = await planned();
+    await write(ana, 'Rome #followup', 'Job #followup');
+    await settle();
+    const bullet = (await listBriefNotes(db, ana))[0]!.bullets[0]!;
+    // Hold the save halfway: its text, with the old count, is on its way to the phone.
+    const send = jest.mocked(Notifications.scheduleNotificationAsync).getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    jest.mocked(Notifications.scheduleNotificationAsync).mockImplementationOnce(async (request) => {
+      await held;
+      return send(request);
+    });
+    const saving = scheduleReminders(db, id);
+    await settle();
+    await setBulletDone(db, bullet.id, new Date());
+    await settle();
+    release();
+    await saving;
+    await settle();
+    expect(before()?.body).toMatch(/, 1 follow-up$/);
   });
 });
 
 describe('reconcileReminders', () => {
-  const schedule = jest.mocked(Notifications.scheduleNotificationAsync);
-
   it('gives Meetups planned while notifications were off theirs, on return to the app', async () => {
     const { db, ana, plan, rows } = await notebook();
     mockPhone.permission = denied;
@@ -311,7 +335,7 @@ describe('reconcileReminders', () => {
     expect(Object.keys(phone()).sort()).toEqual(
       [`${later}:before`, `${later}:after`, `${soon}:after`].sort(),
     );
-    expect(rows()).toHaveLength(3);
+    expect(rows()).toHaveLength(4);
   });
 
   it('runs when the notebook opens, and listens once however often it does', async () => {
@@ -321,17 +345,63 @@ describe('reconcileReminders', () => {
     startReminders(db);
     await reconcileReminders(db);
     expect(Object.keys(phone())).toHaveLength(2);
-    expect(schedule).toHaveBeenCalledTimes(2);
     expect(mockForeground.listeners.size).toBe(1);
   });
 
   it('changes nothing when all is in place', async () => {
-    const { db, ana, plan } = await notebook();
+    const { db, ana, plan, rows } = await notebook();
     await scheduleReminders(db, await plan(at(28, 20), ana));
-    schedule.mockClear();
+    const [before, stored] = [phone(), rows()];
+    await setNotificationTiming(db, 'before', '1h');
+    await setNotificationTiming(db, 'after', '1h');
+    await reconcileReminders(db);
+    expect(phone()).toEqual(before);
+    expect(rows()).toEqual(stored);
+  });
+
+  it('brings the count up to date after a Note was saved while they were off', async () => {
+    const { db, ana, plan, write } = await notebook();
+    startReminders(db);
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    mockPhone.permission = denied;
+    await write(ana, 'Rome #followup');
+    await settle();
+    expect(phone()[`${id}:before`]?.body).toMatch(/nothing to follow up$/);
+    mockPhone.permission = on;
+    await reconcileReminders(db);
+    expect(phone()[`${id}:before`]).toEqual({
+      body: 'Seeing Ana at 20:00, 1 follow-up',
+      at: at(28, 18),
+    });
+  });
+
+  it('still prompts for a Note when they are turned on during the Meetup', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    jest.setSystemTime(at(28, 21));
+    await reconcileReminders(db);
+    expect(Object.keys(phone())).toEqual([`${id}:after`]);
+  });
+
+  it('never repeats an after notification that fired, even if the Settings changed', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    jest.setSystemTime(at(28, 23, 30));
+    mockPhone.scheduled.clear();
+    await setNotificationTiming(db, 'after', 'nextMorning');
+    await reconcileReminders(db);
+    expect(phone()).toEqual({});
+  });
+
+  it('does not bring up one skipped as too soon after a change in Settings', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(23, 16, 30), ana);
+    await scheduleReminders(db, id);
     await setNotificationTiming(db, 'before', '1h');
     await reconcileReminders(db);
-    expect(schedule).not.toHaveBeenCalled();
+    expect(Object.keys(phone())).toEqual([`${id}:after`]);
   });
 
   it('schedules again, at the original time, what the phone lost', async () => {
@@ -360,7 +430,7 @@ describe('reconcileReminders', () => {
   it('drops the records of a past Meetup once both have fired', async () => {
     const { db, ana, plan, rows } = await notebook();
     await scheduleReminders(db, await plan(at(28, 20), ana));
-    jest.setSystemTime(at(29, 12));
+    jest.setSystemTime(at(31, 12));
     mockPhone.scheduled.clear();
     await reconcileReminders(db);
     expect(phone()).toEqual({});

@@ -2,10 +2,9 @@ import * as Notifications from 'expo-notifications';
 import { AppState, type NativeEventSubscription } from 'react-native';
 
 import { onFollowUpsChanged } from '@/db/followUpChanges';
-import { getMeetup, listUpcomingMeetups, type Meetup } from '@/db/meetups';
+import { getMeetup, listMeetupsFrom, type Meetup } from '@/db/meetups';
 import {
   countOpenFollowUps,
-  forgetReminder,
   forgetReminders,
   listPendingBeforeReminders,
   listReminders,
@@ -68,9 +67,13 @@ export function startReminders(db: SqlDatabase): void {
   });
 }
 
+/** No after notification comes later than this after the start, whatever the Settings. */
+const LATEST_AFTER_MS = 48 * 60 * 60 * 1000;
+
 /**
  * Makes the phone match the notebook, once notifications are allowed: Meetups planned while
- * they were off get theirs, and any the phone lost are scheduled again at the same time.
+ * they were off get theirs, any the phone lost come back at the same time, and before
+ * notifications get the current count, which may have changed while they were off.
  */
 export function reconcileReminders(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
@@ -78,35 +81,32 @@ export function reconcileReminders(db: SqlDatabase): Promise<void> {
     const now = new Date();
     const phone = await Notifications.getAllScheduledNotificationsAsync();
     const onPhone = new Set(phone.map(({ identifier }) => identifier));
-    const upcoming = await listUpcomingMeetups(db);
-    const isUpcoming = new Set(upcoming.map(({ id }) => id));
-    /** What each Meetup has, on the phone or already fired. */
+    // Also those that started: their after notification can still be ahead.
+    const recent = await listMeetupsFrom(db, new Date(now.getTime() - LATEST_AFTER_MS));
+    const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
     const settled = new Set<string>();
     await ensureChannel();
 
     for (const { meetupId, kind, osId, firesAt } of await listReminders(db)) {
-      const fired = firesAt <= now;
-      // A fired one stays on record while its Meetup is ahead. Otherwise, after a change in
-      // Settings, it would look missing and come a second time.
-      if (onPhone.has(osId) || (fired && isUpcoming.has(meetupId))) {
-        settled.add(osIdOf(meetupId, kind));
+      const meetup = meetups.get(meetupId);
+      if (!meetup) {
+        await forgetReminders(db, meetupId);
         continue;
       }
-      await forgetReminder(db, meetupId, kind);
-      const meetup = fired ? null : await getMeetup(db, meetupId);
-      if (!meetup) continue;
-      await schedule(db, meetup, kind, firesAt);
+      // One that fired, or was skipped, stays on record: without it, a change in Settings
+      // could bring it up again.
       settled.add(osIdOf(meetupId, kind));
+      if (firesAt > now && (kind === 'before' || !onPhone.has(osId))) {
+        await schedule(db, meetup, kind, firesAt);
+      }
     }
 
     const timings = await getNotificationTimings(db);
-    for (const meetup of upcoming) {
-      const times = reminderTimes(meetup.startsAt, timings, now);
-      for (const kind of ['before', 'after'] as const) {
-        const firesAt = times[kind];
-        if (firesAt && !settled.has(osIdOf(meetup.id, kind))) {
-          await schedule(db, meetup, kind, firesAt);
-        }
+    for (const meetup of recent) {
+      const { before, after } = reminderTimes(meetup.startsAt, timings, now);
+      if (!settled.has(osIdOf(meetup.id, 'before'))) await scheduleBefore(db, meetup, before, now);
+      if (!settled.has(osIdOf(meetup.id, 'after')) && after > now) {
+        await schedule(db, meetup, 'after', after);
       }
     }
   });
@@ -126,9 +126,10 @@ export function scheduleReminders(db: SqlDatabase, meetupId: string): Promise<Re
       const meetup = await getMeetup(db, meetupId);
       if (!meetup) return 'failed';
       const timings = await getNotificationTimings(db);
-      const { before, after } = reminderTimes(meetup.startsAt, timings, new Date());
+      const now = new Date();
+      const { before, after } = reminderTimes(meetup.startsAt, timings, now);
       await ensureChannel();
-      if (before) await schedule(db, meetup, 'before', before);
+      await scheduleBefore(db, meetup, before, now);
       await schedule(db, meetup, 'after', after);
       return 'scheduled';
     } catch {
@@ -153,14 +154,32 @@ export function refreshBeforeNotificationsForFriend(
 ): Promise<void> {
   return inTurn(async () => {
     const pending = await listPendingBeforeReminders(db, friendId, new Date());
-    // Without permission there is nothing to show, and scheduling could fail after cancelling.
+    // While notifications are off, reconcileReminders catches up once they are on again.
     if (pending.length === 0 || (await getReminderPermission(db)) !== 'on') return;
-    for (const { meetupId, osId, firesAt } of pending) {
+    for (const { meetupId, firesAt } of pending) {
       const meetup = await getMeetup(db, meetupId);
-      if (!meetup) continue;
-      await Notifications.cancelScheduledNotificationAsync(osId);
-      await schedule(db, meetup, 'before', firesAt);
+      if (meetup) await schedule(db, meetup, 'before', firesAt);
     }
+  });
+}
+
+/**
+ * Without a time it is too soon for one. That goes on record as if it had just fired, so a
+ * later change in Settings doesn't bring it up.
+ */
+async function scheduleBefore(
+  db: SqlDatabase,
+  meetup: Meetup,
+  before: Date | null,
+  now: Date,
+): Promise<void> {
+  if (before) return schedule(db, meetup, 'before', before);
+  const kind = 'before';
+  await storeReminder(db, {
+    meetupId: meetup.id,
+    kind,
+    osId: osIdOf(meetup.id, kind),
+    firesAt: now,
   });
 }
 
@@ -177,6 +196,10 @@ async function cancelBoth(meetupId: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(osIdOf(meetupId, 'after'));
 }
 
+/**
+ * Replaces the one with the same id. Not cancelled first: if scheduling failed after that,
+ * there would be none at all.
+ */
 async function schedule(
   db: SqlDatabase,
   meetup: Meetup,
