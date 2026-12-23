@@ -2,6 +2,7 @@ import { bulletsToSave, isAllowedSpokeOn } from '@/domain/capture';
 import { toLocalDate, type LocalDate } from '@/domain/localDate';
 
 import { appDeps, type RepoDeps } from './deps';
+import { followUpsChanged } from './followUpChanges';
 import { writeTx, type SqlDatabase } from './tx';
 
 export interface NewStandaloneNote {
@@ -47,5 +48,6 @@ export async function saveStandaloneNote(
       }
     }
   });
+  followUpsChanged(note.friendId);
   return noteId;
 }

@@ -1,6 +1,6 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import EditMeetupScreen from '../../app/meetup/[id]/edit';
 import NewMeetupScreen from '../../app/meetup/new';
@@ -13,6 +13,7 @@ import {
   MeetupNotUpcomingError,
   updateMeetup,
 } from '@/db/meetups';
+import { cancelReminders, scheduleReminders } from '@/notifications/reminders';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -46,6 +47,17 @@ jest.mock('@/db/meetups', () => ({
   getMeetup: jest.fn(),
   updateMeetup: jest.fn(),
 }));
+jest.mock('@/db/settings', () => ({
+  getNotificationTimings: async () => ({ before: '2h', after: '3h' }),
+}));
+let mockPermission = 'on';
+jest.mock('@/notifications/useReminderPermission', () => ({
+  useReminderPermission: () => mockPermission,
+}));
+jest.mock('@/notifications/reminders', () => ({
+  scheduleReminders: jest.fn(),
+  cancelReminders: jest.fn(),
+}));
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
@@ -72,6 +84,9 @@ beforeEach(() => {
   jest.useFakeTimers({ now: at(17, 20) });
   jest.mocked(listFriends).mockResolvedValue([friend('Martín'), friend('Lucía'), friend('Ana')]);
   jest.mocked(createMeetup).mockResolvedValue('m-1');
+  jest.mocked(scheduleReminders).mockResolvedValue('scheduled');
+  jest.mocked(cancelReminders).mockResolvedValue(undefined);
+  mockPermission = 'on';
   jest.mocked(updateMeetup).mockResolvedValue(undefined);
   jest.mocked(deleteMeetup).mockResolvedValue(undefined);
   jest.mocked(listMeetupNoteFriends).mockResolvedValue([]);
@@ -170,6 +185,43 @@ describe('Plan a meetup', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     await fireEvent.press(save());
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('schedules reminders for the saved Meetup and says when they are off or failed', async () => {
+    jest.mocked(scheduleReminders).mockResolvedValueOnce('off').mockResolvedValueOnce('failed');
+    for (const message of [
+      'Meetup saved. Reminders are off.',
+      "Meetup saved, but its reminders couldn't be set.",
+    ]) {
+      const { unmount } = await render(<NewMeetupScreen />);
+      await pickFriend('Ana');
+      await fireEvent.press(save());
+      expect(scheduleReminders).toHaveBeenLastCalledWith(mockDb, 'm-1');
+      expect(mockShowSnackbar).toHaveBeenLastCalledWith(message);
+      await unmount();
+    }
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews when the reminders come, following the chosen time', async () => {
+    await render(<NewMeetupScreen />);
+    expect(
+      await screen.findByText('No reminder (too soon) · Note prompt at 22:00'),
+    ).toBeOnTheScreen();
+    await pick('time', at(20));
+    expect(screen.getByText('Reminder at 18:00 · Note prompt at 23:00')).toBeOnTheScreen();
+    await pick('time', at(21));
+    expect(screen.getByText('Reminder at 19:00 · Note prompt tomorrow at 09:00')).toBeOnTheScreen();
+  });
+
+  it('says reminders are off instead, and leads to the phone settings', async () => {
+    mockPermission = 'off';
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await render(<NewMeetupScreen />);
+    expect(await screen.findByText(/^Reminders are off for this app/)).toBeOnTheScreen();
+    expect(screen.queryByText(/Note prompt/)).toBeNull();
+    await fireEvent.press(screen.getByText('Open phone settings'));
+    expect(open).toHaveBeenCalled();
   });
 
   it('helps when there are no Friends yet', async () => {
@@ -291,8 +343,24 @@ describe('Edit meetup', () => {
     await fireEvent.press(screen.getByText('Delete meetup'));
     await dialog().press('Delete');
     expect(deleteMeetup).toHaveBeenCalledWith(mockDb, 'm-1');
+    expect(cancelReminders).toHaveBeenCalledWith('m-1');
     expect(mockShowSnackbar).toHaveBeenCalledWith('Meetup deleted');
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens one dialog on a double tap, and can ask again after Cancel', async () => {
+    jest.mocked(getMeetup).mockResolvedValue(stored);
+    await render(<EditMeetupScreen />);
+    await screen.findByText('Delete meetup');
+    const press = screen.getByTestId('meetup-delete').props.onClick;
+    await act(async () => {
+      press({ stopPropagation: () => {} });
+      press({ stopPropagation: () => {} });
+    });
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    await dialog().press('Cancel');
+    await fireEvent.press(screen.getByTestId('meetup-delete'));
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
   });
 
   it('stays open and says so when it could not be deleted', async () => {

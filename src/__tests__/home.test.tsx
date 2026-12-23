@@ -40,6 +40,7 @@ jest.mock('@/db/meetups', () => ({
   listMeetupNoteFriends: jest.fn(),
   deleteMeetup: jest.fn(),
 }));
+jest.mock('@/notifications/reminders', () => ({ cancelReminders: async () => {} }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/device', () => ({
   deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),

@@ -1,0 +1,285 @@
+/** @jest-environment node */
+import * as Notifications from 'expo-notifications';
+
+import { initDatabase } from '@/db';
+import { listBriefNotes, setBulletDone } from '@/db/brief';
+import type { RepoDeps } from '@/db/deps';
+import { addFriend } from '@/db/friends';
+import { createMeetup, deleteMeetup, updateMeetup } from '@/db/meetups';
+import { saveStandaloneNote } from '@/db/notes';
+import { setNotificationTiming } from '@/db/settings';
+import { openTestDatabase } from '@/db/testing/node-sqlite';
+
+import { getReminderPermission } from '../permission';
+import {
+  cancelReminders,
+  refreshBeforeNotificationsForFriend,
+  scheduleReminders,
+  startReminders,
+} from '../reminders';
+
+interface Scheduled {
+  body: string;
+  at: Date;
+}
+/** The phone: what it would show, by notification id. */
+const mockPhone = {
+  scheduled: new Map<string, Scheduled>(),
+  permission: { granted: true, canAskAgain: true, status: 'granted' },
+};
+
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { DEFAULT: 5 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(async () => mockPhone.permission),
+  requestPermissionsAsync: jest.fn(async () => mockPhone.permission),
+  scheduleNotificationAsync: jest.fn(
+    async (request: { identifier: string; content: { body: string }; trigger: { date: Date } }) => {
+      const { identifier, content, trigger } = request;
+      mockPhone.scheduled.set(identifier, { body: content.body, at: trigger.date });
+      return identifier;
+    },
+  ),
+  cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
+    mockPhone.scheduled.delete(id);
+  }),
+}));
+jest.mock('@/i18n/device', () => ({
+  deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),
+}));
+
+const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
+const on = { granted: true, canAskAgain: true, status: 'granted' };
+/** Android 13 and later say `denied` even before the owner was asked. */
+const neverAsked = { granted: false, canAskAgain: true, status: 'denied' };
+const denied = { granted: false, canAskAgain: false, status: 'denied' };
+
+async function notebook() {
+  const { db, raw } = openTestDatabase();
+  await initDatabase(db);
+  let n = 0;
+  const deps: RepoDeps = { now: () => new Date(), newId: () => `id-${++n}` };
+  const ana = (await addFriend(db, 'Ana', deps)).id;
+  const ben = (await addFriend(db, 'Ben', deps)).id;
+  const plan = (startsAt: Date, ...friendIds: string[]) =>
+    createMeetup(db, { startsAt, place: 'Secret bar', friendIds }, deps);
+  const write = (friendId: string, ...bullets: string[]) =>
+    saveStandaloneNote(db, { friendId, spokeOn: '2026-12-20', bullets }, deps);
+  const rows = () =>
+    raw.prepare('SELECT meetup_id, kind, fires_at FROM scheduled_notification ORDER BY kind').all();
+  return { db, deps, ana, ben, plan, write, rows };
+}
+
+const phone = () => Object.fromEntries(mockPhone.scheduled);
+/** Lets work that a repository started, but nobody awaits, finish. */
+const settle = async () => {
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({
+    now: at(23, 15),
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+  });
+  mockPhone.scheduled.clear();
+  mockPhone.permission = on;
+});
+afterEach(() => jest.useRealTimers());
+
+describe('scheduleReminders', () => {
+  it('schedules both notifications, with names, time and count, and stores them', async () => {
+    const { db, ana, ben, plan, write, rows } = await notebook();
+    await write(ana, 'Rome? #followup', 'IVF #followup #sensitive', 'Moving #situation');
+    await write(ben, 'Job #followup');
+    const id = await plan(at(28, 20), ana, ben);
+    expect(await scheduleReminders(db, id)).toBe('scheduled');
+    expect(phone()).toEqual({
+      [`${id}:before`]: { body: 'Seeing Ana and Ben at 20:00, 3 follow-ups', at: at(28, 18) },
+      [`${id}:after`]: { body: 'What do you remember about Ana and Ben?', at: at(28, 23) },
+    });
+    expect(rows()).toEqual([
+      { meetup_id: id, kind: 'after', fires_at: at(28, 23).toISOString() },
+      { meetup_id: id, kind: 'before', fires_at: at(28, 18).toISOString() },
+    ]);
+  });
+
+  it('never gives the phone what the owner wrote, nor the place', async () => {
+    const { db, ana, plan, write } = await notebook();
+    await write(ana, 'IVF results #followup #sensitive');
+    await scheduleReminders(db, await plan(at(28, 20), ana));
+    const sent = JSON.stringify(jest.mocked(Notifications.scheduleNotificationAsync).mock.calls);
+    expect(sent).not.toMatch(/IVF|results|Secret/);
+  });
+
+  it('uses the timings from Settings', async () => {
+    const { db, ana, plan } = await notebook();
+    await setNotificationTiming(db, 'before', '1h');
+    await setNotificationTiming(db, 'after', 'nextMorning');
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    expect(phone()[`${id}:before`]?.at).toEqual(at(28, 19));
+    expect(phone()[`${id}:after`]?.at).toEqual(at(29, 9));
+  });
+
+  it('skips the before notification when its time has passed', async () => {
+    const { db, ana, plan, rows } = await notebook();
+    const id = await plan(at(23, 16), ana);
+    expect(await scheduleReminders(db, id)).toBe('scheduled');
+    expect(Object.keys(phone())).toEqual([`${id}:after`]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('replaces both when the Meetup was edited', async () => {
+    const { db, deps, ana, ben, plan, rows } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    await updateMeetup(db, id, { startsAt: at(30, 21), place: null, friendIds: [ana, ben] }, deps);
+    await scheduleReminders(db, id);
+    expect(phone()).toEqual({
+      [`${id}:before`]: {
+        body: 'Seeing Ana and Ben at 21:00 · nothing to follow up',
+        at: at(30, 19),
+      },
+      [`${id}:after`]: { body: 'What do you remember about Ana and Ben?', at: at(31, 9) },
+    });
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('leaves no old before notification when the Meetup moved to soon', async () => {
+    const { db, deps, ana, plan } = await notebook();
+    const id = await plan(at(28, 20), ana);
+    await scheduleReminders(db, id);
+    await updateMeetup(db, id, { startsAt: at(23, 16), place: null, friendIds: [ana] }, deps);
+    await scheduleReminders(db, id);
+    expect(Object.keys(phone())).toEqual([`${id}:after`]);
+  });
+
+  it('says so when the phone refuses, without throwing', async () => {
+    const { db, ana, plan } = await notebook();
+    jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no'));
+    expect(await scheduleReminders(db, await plan(at(28, 20), ana))).toBe('failed');
+  });
+});
+
+describe('permission', () => {
+  it('is asked for with the first Meetup only, even where never asked reads as denied', async () => {
+    const { db, ana, plan } = await notebook();
+    mockPhone.permission = neverAsked;
+    expect(await getReminderPermission(db)).toBe('notAsked');
+    expect(await scheduleReminders(db, await plan(at(28, 20), ana))).toBe('off');
+    expect(await scheduleReminders(db, await plan(at(29, 20), ana))).toBe('off');
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(phone()).toEqual({});
+    expect(await getReminderPermission(db)).toBe('off');
+  });
+
+  it('schedules at once when the owner agrees', async () => {
+    const { db, ana, plan } = await notebook();
+    mockPhone.permission = neverAsked;
+    jest.mocked(Notifications.requestPermissionsAsync).mockImplementationOnce(async () => {
+      mockPhone.permission = on;
+      return on as never;
+    });
+    expect(await scheduleReminders(db, await plan(at(28, 20), ana))).toBe('scheduled');
+    expect(Object.keys(phone())).toHaveLength(2);
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalled();
+  });
+
+  it('is off when turned off in the phone’s settings, and then not asked for', async () => {
+    const { db, ana, plan } = await notebook();
+    mockPhone.permission = denied;
+    expect(await scheduleReminders(db, await plan(at(28, 20), ana))).toBe('off');
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('when Follow-ups change', () => {
+  async function planned() {
+    const book = await notebook();
+    startReminders(book.db);
+    const id = await book.plan(at(28, 20), book.ana, book.ben);
+    await scheduleReminders(book.db, id);
+    jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+    jest.mocked(Notifications.cancelScheduledNotificationAsync).mockClear();
+    return { ...book, id, before: () => phone()[`${id}:before`] };
+  }
+
+  it('counts again after a Note is saved, and after ticking and unticking', async () => {
+    const { db, ben, write, before, id } = await planned();
+    expect(before()?.body).toMatch(/nothing to follow up$/);
+    await write(ben, 'Job #followup', 'Flat #followup');
+    await settle();
+    expect(before()?.body).toMatch(/, 2 follow-ups$/);
+
+    const bullet = (await listBriefNotes(db, ben))[0]!.bullets[0]!;
+    await setBulletDone(db, bullet.id, new Date());
+    await settle();
+    expect(before()?.body).toMatch(/, 1 follow-up$/);
+    await setBulletDone(db, bullet.id, null);
+    await settle();
+    expect(before()?.body).toMatch(/, 2 follow-ups$/);
+
+    // Only ever the before notification.
+    const touched = [
+      ...jest.mocked(Notifications.scheduleNotificationAsync).mock.calls.map(([r]) => r.identifier),
+      ...jest.mocked(Notifications.cancelScheduledNotificationAsync).mock.calls.map(([x]) => x),
+    ];
+    expect(new Set(touched)).toEqual(new Set([`${id}:before`]));
+  });
+
+  it('keeps the original time even if the Settings changed since', async () => {
+    const { db, ana, write, before } = await planned();
+    await setNotificationTiming(db, 'before', '1h');
+    await write(ana, 'Rome #followup');
+    await settle();
+    expect(before()).toEqual({ body: 'Seeing Ana and Ben at 20:00, 1 follow-up', at: at(28, 18) });
+  });
+
+  it('covers every upcoming Meetup of that Friend and no one else’s', async () => {
+    const { db, ana, ben, plan, before } = await planned();
+    const anas = await plan(at(29, 20), ana);
+    const bens = await plan(at(29, 21), ben);
+    await scheduleReminders(db, anas);
+    await scheduleReminders(db, bens);
+    jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+    await refreshBeforeNotificationsForFriend(db, ana);
+    expect(before()).toBeDefined();
+    expect(
+      jest.mocked(Notifications.scheduleNotificationAsync).mock.calls.map(([r]) => r.identifier),
+    ).toEqual([expect.stringMatching(/:before$/), `${anas}:before`]);
+  });
+
+  it('leaves a before notification that already fired alone', async () => {
+    const { db, ana } = await planned();
+    jest.setSystemTime(at(28, 18, 30));
+    await refreshBeforeNotificationsForFriend(db, ana);
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('cancels nothing while notifications are off', async () => {
+    const { db, ana } = await planned();
+    mockPhone.permission = denied;
+    await refreshBeforeNotificationsForFriend(db, ana);
+    expect(Notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('still saves the Note when the phone refuses', async () => {
+    const { ana, write } = await planned();
+    jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no'));
+    expect(await write(ana, 'Rome #followup')).toEqual(expect.any(String));
+    await settle();
+  });
+});
+
+it('cancels both and forgets them when the Meetup is deleted', async () => {
+  const { db, ana, plan, rows } = await notebook();
+  const id = await plan(at(28, 20), ana);
+  await scheduleReminders(db, id);
+  await deleteMeetup(db, id);
+  await cancelReminders(id);
+  expect(phone()).toEqual({});
+  expect(rows()).toEqual([]);
+});

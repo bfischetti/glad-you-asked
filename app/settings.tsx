@@ -1,10 +1,11 @@
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, ScrollView } from 'react-native';
+import { Linking, Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
+import { useReminderPermission } from '@/notifications/useReminderPermission';
 import type { TimingKind } from '@/settings/TimingChoices';
 import { TimingDialog } from '@/settings/TimingDialog';
 import { useNotificationTimings } from '@/settings/useNotificationTimings';
@@ -19,6 +20,7 @@ export default function SettingsScreen() {
   const { space } = useTheme();
   const headerOptions = useHeaderOptions({ largeTitle: true });
   const { timings, choose, saveFailed, dismissSaveFailed } = useNotificationTimings();
+  const permission = useReminderPermission();
   const [dialog, setDialog] = useState<TimingKind | null>(null);
 
   const openPicker = (kind: TimingKind) => {
@@ -45,6 +47,17 @@ export default function SettingsScreen() {
           paddingBottom: space.xl + (Platform.OS === 'ios' ? 0 : insets.bottom),
         }}
       >
+        {permission === 'off' ? (
+          <Section>
+            <SettingRow
+              testID="settings-reminders-off"
+              icon="notifications-off-outline"
+              label={t('settings.remindersOff')}
+              value={t('settings.openPhoneSettings')}
+              onPress={() => void Linking.openSettings()}
+            />
+          </Section>
+        ) : null}
         <Section title={t('settings.reminders')} footers={[t('settings.remindersFooter')]}>
           <SettingRow
             testID="settings-before"

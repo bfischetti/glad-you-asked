@@ -5,10 +5,12 @@ import { useState } from 'react';
 
 import { DATABASE_NAME, initDatabase } from '@/db';
 import { notebookDirectory } from '@/db/notebookDirectory';
+import { startReminders } from '@/notifications/reminders';
 import { SnackbarHost } from '@/ui/SnackbarHost';
 
 async function openNotebook(db: SQLiteDatabase): Promise<void> {
   await initDatabase(db);
+  startReminders(db);
 }
 
 export default function RootLayout() {

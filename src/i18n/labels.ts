@@ -1,11 +1,19 @@
 import { lastInTouchBucket } from '@/domain/lastInTouch';
 import { daysBetween, toLocalDate, type LocalDate } from '@/domain/localDate';
 
+import {
+  afterNotificationTime,
+  beforeNotificationTime,
+  type AfterTiming,
+  type BeforeTiming,
+} from '@/domain/notificationTiming';
+
 import { t } from '.';
 import {
   formatDate,
   formatLocalDate,
   formatRelativeDay,
+  formatTime,
   formatWeekdayDay,
   type FormatContext,
 } from './format';
@@ -77,4 +85,30 @@ export function attendeeNames(names: readonly string[]): string {
   return names.length === 2
     ? t('common.namesTwo', { a, b })
     : t('common.namesMore', { a, b, count: names.length - 2 });
+}
+
+/** When a Meetup's notifications will come: "Reminder at 18:00 · Note prompt at 23:00". */
+export function reminderPreview(
+  {
+    startsAt,
+    timings,
+    now,
+  }: {
+    readonly startsAt: Date;
+    readonly timings: { readonly before: BeforeTiming; readonly after: AfterTiming };
+    readonly now: Date;
+  },
+  ctx: FormatContext,
+): string {
+  const before = beforeNotificationTime({ startsAt, timing: timings.before, now });
+  const afterTime = afterNotificationTime({ startsAt, timing: timings.after });
+  const nextDay = toLocalDate(afterTime) !== toLocalDate(startsAt);
+  const after = formatTime(afterTime, ctx);
+  if (before === null) {
+    return t(nextDay ? 'meetup.previewTooSoonNextDay' : 'meetup.previewTooSoon', { after });
+  }
+  return t(nextDay ? 'meetup.previewNextDay' : 'meetup.preview', {
+    before: formatTime(before, ctx),
+    after,
+  });
 }

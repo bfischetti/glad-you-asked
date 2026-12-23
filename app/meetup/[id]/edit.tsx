@@ -13,8 +13,10 @@ import {
 } from '@/db/meetups';
 import { isUpcoming } from '@/domain/meetup';
 import { t } from '@/i18n';
+import { scheduleReminders } from '@/notifications/reminders';
 import { useTheme } from '@/theme/useTheme';
 import { confirm } from '@/ui/dialogs';
+import { meetupSavedMessage } from '@/ui/meetup/meetupSavedMessage';
 import { MeetupForm } from '@/ui/meetup/MeetupForm';
 import { useDeleteMeetup } from '@/ui/meetup/useDeleteMeetup';
 import { ScreenMessage } from '@/ui/ScreenMessage';
@@ -65,7 +67,7 @@ export default function EditMeetupScreen() {
         confirmSave={confirmSave}
         onSave={async (details) => {
           await updateMeetup(db, id, details);
-          showSnackbar(t('snackbar.meetupSaved'));
+          showSnackbar(meetupSavedMessage(await scheduleReminders(db, id)));
           router.back();
         }}
         onNotUpcoming={() => setLoad('notUpcoming')}

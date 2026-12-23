@@ -34,7 +34,7 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
 | Deleting a Meetup keeps its Notes as Standalone notes (ADR-0001) | `note.meetup_id … ON DELETE SET NULL` |
 | Removing a Friend from a Meetup makes their Note standalone | trigger `note_standalone_when_attendance_removed` |
 | Deleting a Friend removes their Notes, Bullets, Tags, Relations and attendance; Meetups stay | `ON DELETE CASCADE` chains |
-| Deleting a Meetup removes its scheduled notifications | `ON DELETE CASCADE` (cancel the OS notifications first) |
+| Deleting a Meetup removes its scheduled notifications | `ON DELETE CASCADE` (then cancel the OS ones: `cancelReminders`) |
 | At most one Note per Friend per Meetup | partial unique index `note_one_per_friend_per_meetup` |
 
 **Editing a Meetup's attendees:** delete only the Friends actually removed and insert only
