@@ -102,6 +102,17 @@ export async function renameFriend(db: SqlDatabase, id: string, name: string): P
   });
 }
 
+/** Hides a Friend from home and search. Their Notes, Relations and Meetups stay as they are. */
+export async function archiveFriend(
+  db: SqlDatabase,
+  id: string,
+  deps: RepoDeps = appDeps,
+): Promise<void> {
+  await writeTx(db, (tx) =>
+    tx.runAsync('UPDATE friend SET archived_at = ? WHERE id = ?', [deps.now().toISOString(), id]),
+  );
+}
+
 export async function unarchiveFriend(db: SqlDatabase, id: string): Promise<void> {
   await writeTx(db, (tx) => tx.runAsync('UPDATE friend SET archived_at = NULL WHERE id = ?', [id]));
 }

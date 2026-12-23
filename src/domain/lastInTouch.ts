@@ -58,11 +58,16 @@ export interface HomeFriend {
  * the bottom, ties by name. Archived friends are left out.
  */
 export function orderFriendsForHome<T extends HomeFriend>(friends: readonly T[]): T[] {
-  return friends
-    .filter((friend) => !friend.archived)
-    .sort(
-      (a, b) => compareLastInTouch(a.lastInTouch, b.lastInTouch) || compareNames(a.name, b.name),
-    );
+  return friends.filter((friend) => !friend.archived).sort(compareFriends);
+}
+
+/** Archived friends for their own list, in the same order as home. */
+export function orderArchivedFriends<T extends HomeFriend>(friends: readonly T[]): T[] {
+  return friends.filter((friend) => friend.archived).sort(compareFriends);
+}
+
+function compareFriends(a: HomeFriend, b: HomeFriend): number {
+  return compareLastInTouch(a.lastInTouch, b.lastInTouch) || compareNames(a.name, b.name);
 }
 
 function compareLastInTouch(a: LocalDate | null, b: LocalDate | null): number {

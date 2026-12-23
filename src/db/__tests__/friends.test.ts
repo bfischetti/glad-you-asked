@@ -1,8 +1,18 @@
 /** @jest-environment node */
 import { initDatabase } from '..';
 import type { RepoDeps } from '../deps';
-import { addFriend, getFriend, listFriends, renameFriend } from '../friends';
+import { listBriefNotes } from '../brief';
+import {
+  addFriend,
+  archiveFriend,
+  getFriend,
+  listFriends,
+  renameFriend,
+  unarchiveFriend,
+} from '../friends';
 import { createMeetup, listUpcomingMeetups } from '../meetups';
+import { saveStandaloneNote } from '../notes';
+import { addRelation, listRelations } from '../relations';
 import { openTestDatabase } from '../testing/node-sqlite';
 
 let n = 0;
@@ -45,5 +55,44 @@ describe('renameFriend', () => {
     await expect(renameFriend(db, martin, ' \n ')).rejects.toThrow(/name/);
     await expect(renameFriend(db, 'gone', 'Ana')).rejects.toThrow(/gone/);
     expect((await getFriend(db, martin, deps))?.name).toBe('Martin');
+  });
+});
+
+describe('archiveFriend', () => {
+  it('marks them Archived and keeps their Notes, Relations and Meetups; and back', async () => {
+    const { db, martin } = await notebook();
+    await saveStandaloneNote(
+      db,
+      { friendId: martin, spokeOn: '2026-12-20', bullets: ['Rome? #followup'] },
+      deps,
+    );
+    await addRelation(db, martin, { name: 'Sofía', relation: '', note: '' }, deps);
+    await createMeetup(
+      db,
+      { startsAt: new Date(2026, 11, 28, 20), place: null, friendIds: [martin] },
+      deps,
+    );
+    const everything = async () => ({
+      friend: await getFriend(db, martin, deps),
+      notes: await listBriefNotes(db, martin),
+      relations: await listRelations(db, martin),
+      meetups: await listUpcomingMeetups(db, deps),
+    });
+    const before = await everything();
+    expect(before.notes).toHaveLength(1);
+
+    await archiveFriend(db, martin, deps);
+    expect(await everything()).toEqual({ ...before, friend: { ...before.friend, archived: true } });
+
+    await unarchiveFriend(db, martin);
+    expect(await everything()).toEqual(before);
+  });
+
+  it('leaves other Friends alone', async () => {
+    const { db, martin } = await notebook();
+    await addFriend(db, 'Ana', deps);
+    await archiveFriend(db, martin, deps);
+    const archived = (await listFriends(db, deps)).filter((friend) => friend.archived);
+    expect(archived.map(({ name }) => name)).toEqual(['Martin']);
   });
 });

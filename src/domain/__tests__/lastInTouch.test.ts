@@ -1,4 +1,9 @@
-import { lastInTouch, lastInTouchBucket, orderFriendsForHome } from '../lastInTouch';
+import {
+  lastInTouch,
+  lastInTouchBucket,
+  orderArchivedFriends,
+  orderFriendsForHome,
+} from '../lastInTouch';
 
 const now = new Date(2026, 11, 23, 15, 0);
 
@@ -108,6 +113,16 @@ describe('orderFriendsForHome', () => {
   it('leaves out Archived friends', () => {
     const friends = [friend('Ana', '2026-12-20', true), friend('Ben', null)];
     expect(names(orderFriendsForHome(friends))).toEqual(['Ben']);
+  });
+
+  it('keeps only Archived friends, in the same order, for their own list', () => {
+    const friends = [
+      friend('Zoe', null, true),
+      friend('Ana', null, true),
+      friend('Ben', '2026-12-20'),
+      friend('Carla', '2025-12-20', true),
+    ];
+    expect(names(orderArchivedFriends(friends))).toEqual(['Carla', 'Ana', 'Zoe']);
   });
 
   it('breaks ties by name, ignoring accents and case', () => {
