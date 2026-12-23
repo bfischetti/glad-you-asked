@@ -40,13 +40,13 @@ export function confirm({
   );
 }
 
-interface MenuItem {
+export interface MenuItem {
   label: string;
   destructive?: boolean;
   onPress: () => void;
 }
 
-/** At most two actions on `title`: an action sheet on iOS, a dialog on Android. */
+/** Actions on `title`: an action sheet on iOS; on Android a dialog, which holds at most two. */
 export function showMenu(title: string, items: readonly MenuItem[]): void {
   if (Platform.OS === 'ios') {
     ActionSheetIOS.showActionSheetWithOptions(

@@ -1,12 +1,20 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { ActionSheetIOS, Alert, Text } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, Text } from 'react-native';
 
 import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
-import { archiveFriend, getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
+import {
+  archiveFriend,
+  countBeforeDelete,
+  deleteFriend,
+  getFriend,
+  unarchiveFriend,
+  type FriendListItem,
+} from '@/db/friends';
 import { deleteNote } from '@/db/notes';
 import { listRelations } from '@/db/relations';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
+import { friendDeleted } from '@/notifications/reminders';
 import { haptic } from '@/ui/haptics';
 import { SnackbarHost, useSnackbar } from '@/ui/SnackbarHost';
 
@@ -50,7 +58,10 @@ jest.mock('@/db/friends', () => ({
   getFriend: jest.fn(),
   archiveFriend: jest.fn(),
   unarchiveFriend: jest.fn(),
+  countBeforeDelete: jest.fn(),
+  deleteFriend: jest.fn(),
 }));
+jest.mock('@/notifications/reminders', () => ({ friendDeleted: jest.fn() }));
 jest.mock('@/db/relations', () => ({ listRelations: jest.fn(async () => []) }));
 jest.mock('@/db/notes', () => ({ deleteNote: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
@@ -371,7 +382,7 @@ describe("the Friend's menu", () => {
 
   it('archives at once and goes Home, with Undo', async () => {
     await openBrief([]);
-    expect(await choose('Archive')).toEqual(['Rename', 'Archive', 'Cancel']);
+    expect(await choose('Archive')).toEqual(['Rename', 'Archive', 'Delete', 'Cancel']);
     expect(archiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
     expect(screen.getByText('Martín archived')).toBeOnTheScreen();
@@ -390,7 +401,7 @@ describe("the Friend's menu", () => {
   it('offers Unarchive instead for an Archived friend; its Undo archives again', async () => {
     await openBrief([], { ...martin, archived: true });
     jest.mocked(getFriend).mockResolvedValue(martin);
-    expect(await choose('Unarchive')).toEqual(['Rename', 'Unarchive', 'Cancel']);
+    expect(await choose('Unarchive')).toEqual(['Rename', 'Unarchive', 'Delete', 'Cancel']);
     expect(screen.queryByText('Martín is archived.')).toBeNull();
     jest.mocked(getFriend).mockResolvedValue({ ...martin, archived: true });
     await fireEvent.press(screen.getByText('Undo'));
@@ -409,6 +420,74 @@ describe("the Friend's menu", () => {
       pathname: '/friend/[id]/rename',
       params: { id: 'f-1' },
     });
+  });
+
+  describe('Delete', () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    const meetups = { deletedMeetupIds: ['m-1'], keptMeetupIds: ['m-2'] };
+    beforeEach(() => {
+      alert.mockReset();
+      jest.mocked(countBeforeDelete).mockResolvedValue({ notes: 14, upcomingMeetups: 2 });
+      jest.mocked(deleteFriend).mockResolvedValue(meetups);
+      jest.mocked(friendDeleted).mockResolvedValue();
+    });
+    const answer = (label: string) =>
+      act(async () => alert.mock.lastCall![2]!.find(({ text }) => text === label)!.onPress!());
+
+    it.each([
+      [
+        14,
+        2,
+        'Delete Martín and 14 notes?',
+        /^Their relations .+ undone\.\n.+ 2 upcoming meetups\.$/,
+      ],
+      [1, 1, 'Delete Martín and 1 note?', /^Their relations .+ undone\.\n.+ 1 upcoming meetup\.$/],
+      [0, 0, 'Delete Martín?', /^This can't be undone\.$/],
+    ])('asks first, with %i Notes and %i Meetups', async (notes, upcomingMeetups, title, body) => {
+      jest.mocked(countBeforeDelete).mockResolvedValue({ notes, upcomingMeetups });
+      await openBrief([]);
+      await choose('Delete');
+      expect(alert.mock.lastCall![0]).toBe(title);
+      expect(alert.mock.lastCall![1]).toMatch(body);
+      await answer('Cancel');
+      expect(deleteFriend).not.toHaveBeenCalled();
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it('deletes them, updates the notifications and goes Home', async () => {
+      await openBrief([]);
+      await choose('Delete');
+      await answer('Delete');
+      expect(deleteFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+      expect(friendDeleted).toHaveBeenCalledWith(mockDb, meetups);
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+      expect(screen.getByText('Martín deleted')).toBeOnTheScreen();
+      expect(screen.queryByText('Undo')).toBeNull();
+    });
+
+    it('stays, and says so, when deleting fails', async () => {
+      jest.mocked(deleteFriend).mockRejectedValueOnce(new Error('disk'));
+      await openBrief([]);
+      await choose('Delete');
+      await answer('Delete');
+      expect(screen.getByText("Couldn't update. Try again.")).toBeOnTheScreen();
+      expect(friendDeleted).not.toHaveBeenCalled();
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    });
+  });
+
+  it('opens below the button on Android, where a dialog has no room for it', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    await openBrief([]);
+    await fireEvent.press(screen.getByLabelText('More options'));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+    await fireEvent.press(screen.getByTestId('menu-backdrop'));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('More options'));
+    await fireEvent.press(screen.getByText('Archive'));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(archiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+    os.restore();
   });
 
   it('is not there for a Friend who is gone', async () => {
