@@ -1,0 +1,92 @@
+# Settings: every timing option can be picked, leaving a picker without choosing keeps the
+# value, and both timings survive a restart together.
+# Run: maestro test -e METRO_PORT=<port> e2e/settings-timings-options.yaml (see README).
+# Does nothing on iOS: it drives Android's radio dialog, while iOS pushes a list.
+appId: com.bfischetti.gladyouasked
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+      - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+      - extendedWaitUntil:
+          visible: Your notebook is ready.
+          timeout: 60000
+      - tapOn:
+          id: home-settings
+      - extendedWaitUntil:
+          visible: Before a meetup, 2 hours
+          timeout: 10000
+
+      # Leaving without choosing: Cancel, then the system back button.
+      - tapOn:
+          id: settings-before
+      - assertVisible: 2 hours before
+      - tapOn: Cancel
+      - assertNotVisible: 2 hours before
+      - assertVisible: Before a meetup, 2 hours
+      - tapOn:
+          id: settings-after
+      - assertVisible: 3 hours after
+      - back
+      - assertNotVisible: 3 hours after
+      - assertVisible: After a meetup, 3 hours
+
+      # Every Before option.
+      - tapOn:
+          id: settings-before
+      - tapOn:
+          id: timing-1h
+      - assertVisible: Before a meetup, 1 hour
+      - tapOn:
+          id: settings-before
+      - tapOn:
+          id: timing-2h
+      - assertVisible: Before a meetup, 2 hours
+      - tapOn:
+          id: settings-before
+      - tapOn:
+          id: timing-3h
+      - assertVisible: Before a meetup, 3 hours
+      - tapOn:
+          id: settings-before
+      - tapOn:
+          id: timing-morning
+      - assertVisible: Before a meetup, Morning of
+
+      # Every After option.
+      - tapOn:
+          id: settings-after
+      - assertVisible: Already planned meetups keep their reminders.
+      - tapOn:
+          id: timing-1h
+      - assertVisible: After a meetup, 1 hour
+      - tapOn:
+          id: settings-after
+      - tapOn:
+          id: timing-2h
+      - assertVisible: After a meetup, 2 hours
+      - tapOn:
+          id: settings-after
+      - tapOn:
+          id: timing-3h
+      - assertVisible: After a meetup, 3 hours
+      - tapOn:
+          id: settings-after
+      - tapOn:
+          id: timing-nextMorning
+      - assertVisible: After a meetup, Next morning
+
+      - stopApp
+      - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+      - extendedWaitUntil:
+          visible: Your notebook is ready.
+          timeout: 60000
+      - tapOn:
+          id: home-settings
+      - extendedWaitUntil:
+          visible: Before a meetup, Morning of
+          timeout: 10000
+      - assertVisible: After a meetup, Next morning
+      - takeScreenshot: settings-options-after-restart
