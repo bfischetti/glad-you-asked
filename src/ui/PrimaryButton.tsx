@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { barMaxFontSizeMultiplier } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
@@ -60,7 +61,11 @@ export function PrimaryButton({
         {icon ? (
           <Ionicons name={icon} size={theme.size.icon} color={theme.colors[content]} />
         ) : null}
-        <AppText variant="bodyStrong" color={content}>
+        <AppText
+          variant="bodyStrong"
+          color={content}
+          maxFontSizeMultiplier={size === 'compact' ? barMaxFontSizeMultiplier : undefined}
+        >
           {label}
         </AppText>
         {trailingIcon ? (

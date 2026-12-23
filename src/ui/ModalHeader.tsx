@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { t } from '@/i18n';
+import { barMaxFontSizeMultiplier } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
@@ -29,7 +30,9 @@ export function ModalHeader({ title, titleA11y, onClose, action }: ModalHeaderPr
         style={[styles.side, { minWidth: theme.size.minTapTarget }]}
       >
         {Platform.OS === 'ios' ? (
-          <AppText color="accentText">{t('common.cancel')}</AppText>
+          <AppText color="accentText" maxFontSizeMultiplier={barMaxFontSizeMultiplier}>
+            {t('common.cancel')}
+          </AppText>
         ) : (
           <Ionicons name="close" size={theme.size.icon} color={theme.colors.text} />
         )}
@@ -37,6 +40,7 @@ export function ModalHeader({ title, titleA11y, onClose, action }: ModalHeaderPr
       {title ? (
         <AppText
           variant="bodyStrong"
+          maxFontSizeMultiplier={barMaxFontSizeMultiplier}
           accessibilityRole="header"
           accessibilityLabel={titleA11y}
           style={styles.title}
@@ -60,7 +64,9 @@ export function ModalHeader({ title, titleA11y, onClose, action }: ModalHeaderPr
             { minWidth: theme.size.minTapTarget, opacity: action.disabled ? 0.4 : 1 },
           ]}
         >
-          <AppText color="accentText">{action.label}</AppText>
+          <AppText color="accentText" maxFontSizeMultiplier={barMaxFontSizeMultiplier}>
+            {action.label}
+          </AppText>
         </Pressable>
       ) : (
         <View style={[styles.side, { minWidth: theme.size.minTapTarget }]} />
