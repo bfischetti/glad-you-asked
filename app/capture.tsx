@@ -1,0 +1,205 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  Alert,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { getFriend, type FriendListItem } from '@/db/friends';
+import { saveStandaloneNote } from '@/db/notes';
+import { backspaceAtStart, splitBullet, type EditorState } from '@/domain/capture';
+import { toLocalDate } from '@/domain/localDate';
+import { t } from '@/i18n';
+import { useTheme } from '@/theme/useTheme';
+import { AppText } from '@/ui/AppText';
+import { ErrorBanner } from '@/ui/ErrorBanner';
+import { ModalHeader } from '@/ui/ModalHeader';
+import { PrimaryButton } from '@/ui/PrimaryButton';
+import { SpokeOnChip } from '@/ui/SpokeOnChip';
+
+type Focus = EditorState['focus'];
+
+/** Capture: write the Bullets of one Standalone note (docs/design/screens/03). */
+export default function CaptureScreen() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const theme = useTheme();
+  const { friendId } = useLocalSearchParams<{ friendId: string }>();
+
+  const [friend, setFriend] = useState<FriendListItem | null>(null);
+  const [spokeOn, setSpokeOn] = useState(() => toLocalDate(new Date()));
+  const [bullets, setBullets] = useState<readonly string[]>(['']);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+  /** Where the cursor goes once the Bullets change after Return or Backspace-at-start. */
+  const pendingFocus = useRef<Focus | null>({ index: 0, cursor: 0 });
+  const selections = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (friendId) getFriend(db, friendId).then(setFriend, () => setFriend(null));
+  }, [db, friendId]);
+
+  // Focus moves only after Return or Backspace-at-start (and on open), never while typing.
+  useEffect(() => {
+    const focus = pendingFocus.current;
+    if (!focus) return;
+    pendingFocus.current = null;
+    const input = inputs.current[focus.index];
+    input?.focus();
+    input?.setSelection?.(focus.cursor, focus.cursor);
+    selections.current[focus.index] = focus.cursor;
+  }, [bullets]);
+
+  const apply = (edit: (state: EditorState) => EditorState, index: number) => {
+    const next = edit({ bullets, focus: { index, cursor: selections.current[index] ?? 0 } });
+    if (next.bullets !== bullets) {
+      pendingFocus.current = next.focus;
+      setBullets(next.bullets);
+    }
+  };
+
+  const hasText = bullets.some((b) => b.trim() !== '');
+
+  const close = useCallback(() => {
+    if (!hasText) {
+      router.back();
+      return;
+    }
+    Alert.alert(t('capture.discard.title'), undefined, [
+      { text: t('capture.discard.keep'), style: 'cancel' },
+      { text: t('capture.discard.confirm'), style: 'destructive', onPress: () => router.back() },
+    ]);
+  }, [hasText, router]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  }, [close]);
+
+  const save = async () => {
+    if (!friendId || saving) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await saveStandaloneNote(db, { friendId, spokeOn, bullets });
+      router.back();
+    } catch {
+      setFailed(true);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: theme.colors.background }]}
+      edges={['top', 'bottom', 'left', 'right']}
+    >
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={{ paddingHorizontal: theme.size.screenPadding }}>
+          <ModalHeader onClose={close} />
+          {failed ? <ErrorBanner message={t('capture.error.save')} onRetry={save} /> : null}
+        </View>
+
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingHorizontal: theme.size.screenPadding,
+            paddingBottom: theme.space.xl,
+            gap: theme.space.md,
+          }}
+        >
+          <AppText variant="title" accessibilityRole="header">
+            {friend ? t('capture.prompt', { name: friend.name }) : ''}
+          </AppText>
+          <SpokeOnChip value={spokeOn} onChange={setSpokeOn} />
+
+          <View style={{ gap: theme.space.xs }}>
+            {bullets.map((text, index) => (
+              <View key={index} style={[styles.bullet, { gap: theme.space.sm }]}>
+                <AppText color="textSecondary" importantForAccessibility="no">
+                  •
+                </AppText>
+                <TextInput
+                  ref={(input) => {
+                    inputs.current[index] = input;
+                  }}
+                  testID={`bullet-${index}`}
+                  accessibilityLabel={t('capture.bulletA11y', { index: index + 1 })}
+                  multiline
+                  submitBehavior="submit"
+                  returnKeyType="next"
+                  value={text}
+                  placeholder={
+                    index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
+                  }
+                  placeholderTextColor={theme.colors.textPlaceholder}
+                  onChangeText={(value) =>
+                    setBullets((prev) => prev.map((b, i) => (i === index ? value : b)))
+                  }
+                  onSelectionChange={(e) => {
+                    selections.current[index] = e.nativeEvent.selection.start;
+                  }}
+                  onSubmitEditing={() => apply(splitBullet, index)}
+                  onKeyPress={(e) => {
+                    if (
+                      e.nativeEvent.key === 'Backspace' &&
+                      (selections.current[index] ?? 0) === 0
+                    ) {
+                      apply(backspaceAtStart, index);
+                    }
+                  }}
+                  style={[
+                    theme.type.body,
+                    styles.input,
+                    { color: theme.colors.text, minHeight: theme.size.minTapTarget },
+                  ]}
+                />
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+
+        <View
+          style={[
+            styles.accessory,
+            {
+              backgroundColor: theme.colors.surfaceMuted,
+              paddingHorizontal: theme.size.screenPadding,
+              paddingVertical: theme.space.sm,
+            },
+          ]}
+        >
+          <PrimaryButton
+            testID="capture-save"
+            size="compact"
+            label={t('capture.save')}
+            onPress={save}
+            disabled={saving || !friendId}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  bullet: { flexDirection: 'row', alignItems: 'flex-start' },
+  input: { flex: 1, paddingVertical: 12, textAlignVertical: 'top' },
+  accessory: { flexDirection: 'row', justifyContent: 'flex-end' },
+});
