@@ -48,6 +48,8 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 ## Friend lifecycle
 
 - Friend search is accent- and case-insensitive ("martin" finds "Martín"); *Add "…"* appears below existing matches to discourage duplicates.
+- Search results: word-start matches first, then other matches; within each, by Last in touch (most recent first), ties by name.
+- The add row is always last. If the query exactly equals (accent/case-insensitive) an existing Friend's name, it reads **Add another "Martín"** (two friends can share a name). If the exact match is an Archived friend, show **"Martín" is archived · Unarchive** (unarchives and picks them) above the add row.
 - Rename from the Brief. **No merge in v1.**
 - **Archive** (v1): hides a Friend from home and from "Write about…" search; reachable via "show archived" on home; all data kept; reversible.
 - **Delete**: permanent; removes the Friend's Notes, Bullets and Relations and their Meetup attendance. A Meetup left with no attendees is deleted with its scheduled notifications. Confirmation names the Friend and note count ("Delete Martín and 14 notes?"). Older backups still hold the data.
