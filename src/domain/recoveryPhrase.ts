@@ -22,11 +22,22 @@ export type RecoveryPhraseProblem =
   | { readonly kind: 'unknownWord'; readonly word: string; readonly position: number }
   | { readonly kind: 'badChecksum' };
 
-/** Its message names the kind of problem only, so logging it never reveals the words. */
+/**
+ * When logging, log `message` only, never the whole error: `problem` can hold a mistyped
+ * word, often one letter away from the real one. It is a getter as a safety net, so
+ * printing, spreading or serialising the error leaves it out.
+ */
 export class RecoveryPhraseError extends Error {
-  constructor(readonly problem: RecoveryPhraseProblem) {
+  readonly #problem: RecoveryPhraseProblem;
+
+  constructor(problem: RecoveryPhraseProblem) {
     super(`Invalid Recovery phrase: ${problem.kind}`);
     this.name = 'RecoveryPhraseError';
+    this.#problem = problem;
+  }
+
+  get problem(): RecoveryPhraseProblem {
+    return this.#problem;
   }
 }
 
