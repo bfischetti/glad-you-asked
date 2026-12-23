@@ -2,6 +2,7 @@
 import { initDatabase } from '..';
 import { getNotificationTimings, setNotificationTiming } from '../settings';
 import { openTestDatabase } from '../testing/node-sqlite';
+import { writeTx } from '../tx';
 
 async function notebook() {
   const { db, raw } = openTestDatabase();
@@ -35,6 +36,25 @@ describe('notification timings', () => {
     const { db } = await notebook();
     await setNotificationTiming(db, 'before', '3h');
     await initDatabase(db);
+    expect((await getNotificationTimings(db)).before).toBe('3h');
+  });
+
+  it('are kept when an unrelated transaction open at the same time rolls back', async () => {
+    const { db } = await notebook();
+    let fail!: (error: Error) => void;
+    let opened!: () => void;
+    const isOpen = new Promise<void>((resolve) => (opened = resolve));
+    const unrelated = writeTx(db, () => {
+      opened();
+      return new Promise<void>((_, reject) => (fail = reject));
+    });
+    await isOpen;
+
+    const saved = setNotificationTiming(db, 'before', '3h');
+    fail(new Error('unrelated failure'));
+
+    await expect(unrelated).rejects.toThrow('unrelated failure');
+    await saved;
     expect((await getNotificationTimings(db)).before).toBe('3h');
   });
 

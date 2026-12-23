@@ -6,12 +6,17 @@ import {
   MORNING_HOUR,
 } from '@/domain/notificationTiming';
 import { t } from '@/i18n';
-import { formatHour } from '@/i18n/formatHour';
+import { deviceFormatContext } from '@/i18n/device';
+import { formatTime } from '@/i18n/format';
 import { ChoiceRow } from '@/ui/GroupedList';
 
 export type TimingKind = keyof NotificationTimings;
 
 export type ChooseTiming = <K extends TimingKind>(kind: K, timing: NotificationTimings[K]) => void;
+
+/** A wall-clock hour as text. Built and formatted in UTC, so no time zone can shift it. */
+const timeAt = (hour: number) =>
+  formatTime(new Date(Date.UTC(2026, 0, 1, hour)), { ...deviceFormatContext(), timeZone: 'UTC' });
 
 /** The options of one timing setting, with the stored one checked. */
 export function TimingChoices({
@@ -23,7 +28,7 @@ export function TimingChoices({
   timings: NotificationTimings | null;
   onChoose: ChooseTiming;
 }) {
-  const time = formatHour(MORNING_HOUR);
+  const time = timeAt(MORNING_HOUR);
   if (kind === 'before') {
     return BEFORE_TIMINGS.map((timing) => (
       <ChoiceRow
@@ -48,12 +53,12 @@ export function TimingChoices({
 
 /** What to know before choosing: when the time moves, and that planned Meetups don't change. */
 export function timingFooters(kind: TimingKind): string[] {
-  const morning = formatHour(MORNING_HOUR);
+  const morning = timeAt(MORNING_HOUR);
   return [
     kind === 'before'
       ? t('settings.before.helper', { time: morning })
       : t('settings.after.helper', {
-          quietStart: formatHour(EVENING_CUTOFF_HOUR),
+          quietStart: timeAt(EVENING_CUTOFF_HOUR),
           quietEnd: morning,
         }),
     t('settings.pickerFooter'),

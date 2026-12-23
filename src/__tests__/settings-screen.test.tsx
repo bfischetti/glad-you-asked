@@ -3,13 +3,13 @@ import { AccessibilityInfo, Platform } from 'react-native';
 
 import SettingsScreen from '../../app/settings';
 import TimingScreen from '../../app/settings/[timing]';
-import type { SettingsDatabase } from '@/db/settings';
+import type { BindValue, SqlDatabase } from '@/db/tx';
 import { t } from '@/i18n';
 import { motion } from '@/theme/tokens';
 
 const mockPush = jest.fn();
 let mockParams: { timing?: string } = {};
-let mockDb: SettingsDatabase;
+let mockDb: SqlDatabase;
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
@@ -31,17 +31,23 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 /** A `setting` table in memory. */
-function fakeDatabase(): SettingsDatabase & { rows: Map<string, string> } {
+function fakeDatabase(): SqlDatabase & { rows: Map<string, string> } {
   const rows = new Map<string, string>();
   return {
     rows,
-    async getFirstAsync<T>(_sql: string, key: string) {
-      const value = rows.get(key);
+    async execAsync() {},
+    async getFirstAsync<T>(_sql: string, [key]: BindValue[] = []) {
+      const value = rows.get(String(key));
       return value === undefined ? null : ({ value } as T);
     },
-    async runAsync(_sql: string, key: string, value: string) {
-      rows.set(key, value);
+    async getAllAsync() {
+      return [];
     },
+    async runAsync(_sql, [key, value]) {
+      rows.set(String(key), String(value));
+      return { changes: 1, lastInsertRowId: rows.size };
+    },
+    withTransactionAsync: (task) => task(),
   };
 }
 
