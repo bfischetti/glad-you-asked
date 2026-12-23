@@ -33,11 +33,12 @@ Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-scre
 - Placeholder: "Search or add a friend". Autofocused on open; keyboard up immediately.
 - Matching: accent- and case-insensitive, substring on any word start first, then anywhere ("mar" → Martín, Martina, Omar). Archived friends are excluded.
 - Empty query: show recent Friends (by Last in touch, top 8) under a small "Recent" label, so the common case is one tap.
-- Results ordered: word-start matches by Last in touch, then other matches.
+- Results ordered: word-start matches first, then other matches; within each, by Last in touch (most recent first), ties by name.
 
 ### Add row
-- `Add “{query}”` appears **below** all matches (to discourage duplicates), only when the trimmed query is non-empty and doesn't exactly equal (accent/case-insensitive) an existing non-archived Friend's name.
-- If the query exactly matches an **Archived** friend, the add row reads `“Martín” is archived. Unarchive` and unarchives + picks them instead of adding a duplicate.
+- `Add “{query}”` is always the last row, **below** all matches (to discourage duplicates), whenever the trimmed query is non-empty.
+- If the query exactly equals (accent/case-insensitive) an existing Friend's name, the row reads `Add another “{query}”`: two Friends can share a name.
+- If the query exactly equals an **Archived** friend's name, a row `“Martín” is archived · Unarchive` appears between the matches and the add row. Tapping it unarchives and picks them. Archived friends that match only in part stay hidden.
 - Tapping Add creates the Friend immediately (name trimmed, internal whitespace collapsed), picks them, clears the query, keeps focus.
 
 ### Picking
@@ -55,7 +56,7 @@ Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-scre
 ### Primary action
 - "Write →" in the accessory bar (and in the dock when the keyboard is hidden). Disabled until ≥1 Friend is picked.
 - With one Friend: label "Write". With several: "Write (3)".
-- Shortcut: pressing the keyboard's return key with exactly one row visible (and nothing picked) picks it and continues. With nothing typed and nothing picked, return does nothing.
+- Shortcut (nothing picked yet): the keyboard's return key picks and continues when the only match is a Friend with exactly the typed name, or adds the Friend when the add row is the only row. With nothing typed and nothing picked, return does nothing.
 - → Capture for the first picked Friend.
 
 ### Cancel
@@ -71,7 +72,8 @@ This screen is skipped; Capture opens with that Friend and Spoke on = today (edi
 | --- | --- |
 | No Friends at all, empty query | Helper text centred: "Type a name to add your first friend." |
 | Query, no matches | Only the Add row. |
-| Query matches exactly one existing Friend | That row, no Add row. |
+| Query exactly equals one Friend's name | That Friend's row, then `Add another “{query}”`. |
+| Query exactly equals an Archived friend's name | Any matches, then `“{name}” is archived · Unarchive`, then `Add another “{query}”`. |
 | Long name in a row | Wrap to 2 lines, then truncate. In a picked chip: truncate at 16 characters with `…`; full name in a11y label. |
 | Accented query ("lucia") | Finds "Lucía". Highlight is not required in v1. |
 | Many picked (5+) | Picked strip scrolls horizontally. |

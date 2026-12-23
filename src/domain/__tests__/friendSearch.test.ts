@@ -1,6 +1,9 @@
 import { searchFriends, type SearchableFriend } from '../friendSearch';
 
-const friend = (name: string, archived = false): SearchableFriend => ({ name, archived });
+const friend = (
+  name: string,
+  { archived = false, lastInTouch = null }: Partial<SearchableFriend> = {},
+): SearchableFriend => ({ name, archived, lastInTouch });
 
 const names = (friends: readonly SearchableFriend[], query: string) =>
   searchFriends(friends, query).flatMap((result) =>
@@ -26,9 +29,30 @@ describe('searchFriends', () => {
     expect(names([friend('Ana  Ruiz')], ' ana \t ruiz ')).toEqual(['Ana  Ruiz']);
   });
 
-  it('orders names starting with the query, then words starting with it, then the rest', () => {
+  it('puts word-start matches before the rest', () => {
     const friends = ['Mariana', 'Juana', 'Rosa Ana', 'Ana Ruiz'].map((name) => friend(name));
     expect(names(friends, 'ana')).toEqual(['Ana Ruiz', 'Rosa Ana', 'Juana', 'Mariana']);
+  });
+
+  it('orders each group by Last in touch, most recent first and never last, ties by name', () => {
+    const friends = [
+      friend('Omar', { lastInTouch: '2026-12-22' }),
+      friend('Tamar'),
+      friend('Mara'),
+      friend('Marco', { lastInTouch: '2026-11-01' }),
+      friend('Martín', { lastInTouch: '2026-12-01' }),
+      friend('Ana Marín', { lastInTouch: '2026-12-20' }),
+      friend('Márcia', { lastInTouch: '2026-11-01' }),
+    ];
+    expect(names(friends, 'mar')).toEqual([
+      'Ana Marín',
+      'Martín',
+      'Márcia',
+      'Marco',
+      'Mara',
+      'Omar',
+      'Tamar',
+    ]);
   });
 
   it('counts a word after a hyphen or apostrophe', () => {
@@ -53,8 +77,8 @@ describe('searchFriends', () => {
 
   it('returns the Friend it was given and leaves the input order alone', () => {
     const friends = [
-      { id: '2', name: 'Martina', archived: false },
-      { id: '1', name: 'Martín', archived: false },
+      { id: '2', name: 'Martina', archived: false, lastInTouch: null },
+      { id: '1', name: 'Martín', archived: false, lastInTouch: null },
     ];
     expect(searchFriends(friends, 'mart')[0]).toEqual({ type: 'friend', friend: friends[1] });
     expect(friends.map(({ id }) => id)).toEqual(['2', '1']);
@@ -64,29 +88,51 @@ describe('searchFriends', () => {
     expect(searchFriends([martin, lucia, friend('Omar')], 'mar')).toEqual([
       { type: 'friend', friend: martin },
       { type: 'friend', friend: friend('Omar') },
-      { type: 'add', name: 'mar' },
+      { type: 'add', name: 'mar', another: false },
     ]);
   });
 
-  it('offers to add even when a Friend has exactly that name', () => {
-    expect(searchFriends([martin], 'martin')).toEqual([
+  it.each(['Martín', ' MARTIN '])('offers to add another when %j is a Friend already', (query) => {
+    expect(searchFriends([martin], query)).toEqual([
       { type: 'friend', friend: martin },
-      { type: 'add', name: 'martin' },
+      { type: 'add', name: query.trim(), another: true },
     ]);
   });
 
   it('offers to add with the casing and accents as typed, without extra whitespace', () => {
-    expect(searchFriends([], '  José  María ')).toEqual([{ type: 'add', name: 'José María' }]);
+    expect(searchFriends([], '  José  María ')).toEqual([
+      { type: 'add', name: 'José María', another: false },
+    ]);
   });
 
   it.each(['', '   ', '\t\n'])('returns nothing for the empty query %j', (query) => {
     expect(searchFriends([martin], query)).toEqual([]);
   });
 
-  it('never matches Archived friends', () => {
-    expect(searchFriends([friend('Martín', true), friend('Martina')], 'mart')).toEqual([
+  it('leaves out Archived friends that match only in part', () => {
+    const archived = friend('Martín', { archived: true });
+    expect(searchFriends([archived, friend('Martina')], 'mart')).toEqual([
       { type: 'friend', friend: friend('Martina') },
-      { type: 'add', name: 'mart' },
+      { type: 'add', name: 'mart', another: false },
+    ]);
+  });
+
+  it('offers an Archived friend with exactly that name, between the matches and Add', () => {
+    const archived = friend('Martín', { archived: true });
+    const martina = friend('Martina');
+    expect(searchFriends([archived, martina], 'martin')).toEqual([
+      { type: 'friend', friend: martina },
+      { type: 'archived', friend: archived },
+      { type: 'add', name: 'martin', another: true },
+    ]);
+  });
+
+  it('offers both when an active and an Archived friend share the name', () => {
+    const archived = friend('Martin', { archived: true });
+    expect(searchFriends([archived, martin], 'martin')).toEqual([
+      { type: 'friend', friend: martin },
+      { type: 'archived', friend: archived },
+      { type: 'add', name: 'martin', another: true },
     ]);
   });
 });

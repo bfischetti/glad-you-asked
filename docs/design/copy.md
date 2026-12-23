@@ -74,7 +74,8 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `write.searchPlaceholder` | Search or add a friend |
 | `write.recent` | Recent |
 | `write.add` | Add “{{name}}” |
-| `write.archivedMatch` | “{{name}}” is archived. Unarchive |
+| `write.addAnother` | Add another “{{name}}” |
+| `write.archivedMatch` | “{{name}}” is archived · Unarchive |
 | `write.noFriends` | Type a name to add your first friend. |
 | `write.go` | Write |
 | `write.goCount` | Write ({{count}}) |
