@@ -11,13 +11,15 @@ export const en = {
     close: 'Close',
     save: 'Save',
     discard: 'Discard',
+    undo: 'Undo',
     tryAgain: 'Try again',
+    goHome: 'Go home',
+    home: 'Home',
     today: 'Today',
     yesterday: 'Yesterday',
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
     comingSoon: 'Coming soon',
-    home: 'Home',
   },
   // Patterns only: {{date}}, {{time}} and {{relative}} come from src/i18n/format.ts.
   date: {
@@ -92,6 +94,38 @@ export const en = {
       save: "Couldn't save this note. Your text is still here.",
     },
   },
+  brief: {
+    followups: 'Follow-ups',
+    followupsEmpty: 'Nothing to follow up.',
+    situations: 'Situations',
+    situationsEmpty: 'Nothing ongoing.',
+    notes: 'Notes',
+    notesEmpty: 'No notes about {{name}} yet.',
+    showMore: 'Show more notes',
+    addNote: 'Add note',
+    note: {
+      spokeOnPlace: 'Spoke on {{date}} · {{place}}',
+    },
+    menu: {
+      unarchive: 'Unarchive',
+    },
+    sensitiveA11y: 'Sensitive: {{text}}',
+    fadedA11y: '{{text}}, from {{date}}',
+    archivedBanner: '{{name}} is archived.',
+    notFound: "This friend isn't in your notebook any more.",
+    error: {
+      load: "Couldn't load {{name}}'s brief.",
+    },
+  },
+  snackbar: {
+    noteSaved: 'Note saved',
+    notesSaved_one: '{{count}} note saved',
+    notesSaved_other: '{{count}} notes saved',
+    followupDone: 'Follow-up done',
+    situationOver: 'Situation marked over',
+    updateFailed: "Couldn't update. Try again.",
+    settingFailed: "Couldn't save the setting. Try again.",
+  },
   notif: {
     before: 'Seeing {{names}} at {{time}}, {{followups}}',
     beforeNone: 'Seeing {{names}} at {{time}} · nothing to follow up',
@@ -139,12 +173,6 @@ export const en = {
     version: 'Version',
     versionValue: '{{version}} ({{build}})',
     aboutFooter: 'Your notes stay on this phone.',
-  },
-  snackbar: {
-    noteSaved: 'Note saved',
-    notesSaved_one: '{{count}} note saved',
-    notesSaved_other: '{{count}} notes saved',
-    settingFailed: "Couldn't save the setting. Try again.",
   },
 } as const;
 

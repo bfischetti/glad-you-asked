@@ -2,7 +2,7 @@ import { lastInTouchBucket } from '@/domain/lastInTouch';
 import { daysBetween, type LocalDate } from '@/domain/localDate';
 
 import { t } from '.';
-import { formatLocalDate, formatRelativeDay, type FormatContext } from './format';
+import { formatDate, formatLocalDate, formatRelativeDay, type FormatContext } from './format';
 
 /** The Spoke on chip: "Today", "Yesterday", then "12 Dec" (with the year if not this one). */
 export function spokeOnLabel(spokeOn: LocalDate, today: LocalDate, ctx: FormatContext): string {
@@ -29,4 +29,29 @@ export function friendDetail(
 export function notesSavedMessage(saved: number, friends: number): string | null {
   if (saved === 0) return null;
   return friends === 1 ? t('snackbar.noteSaved') : t('snackbar.notesSaved', { count: saved });
+}
+
+/** The top of a Note: "Spoke on 12 Dec", with the place for a Meetup that has one. */
+export function noteHeading(
+  note: { readonly spokeOn: LocalDate; readonly place?: string | null },
+  ctx: FormatContext,
+): string {
+  const date = formatLocalDate(note.spokeOn, ctx);
+  return note.place
+    ? t('brief.note.spokeOnPlace', { date, place: note.place })
+    : t('date.spokeOn', { date });
+}
+
+/** "done 3 Jan", from a Bullet's stored done_at. */
+export function doneLabel(doneAt: string, ctx: FormatContext): string {
+  return t('date.done', { date: formatDate(new Date(doneAt), ctx) });
+}
+
+/** An open item's second line: "12 Dec", or "from 4 Jul" once it's faded. */
+export function openItemDetail(
+  item: { readonly spokeOn: LocalDate; readonly faded: boolean },
+  ctx: FormatContext,
+): string {
+  const date = formatLocalDate(item.spokeOn, ctx);
+  return item.faded ? t('date.from', { date }) : date;
 }

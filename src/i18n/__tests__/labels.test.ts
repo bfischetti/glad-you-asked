@@ -1,5 +1,12 @@
 import type { FormatContext } from '../format';
-import { friendDetail, spokeOnLabel, notesSavedMessage } from '../labels';
+import {
+  doneLabel,
+  friendDetail,
+  noteHeading,
+  notesSavedMessage,
+  openItemDetail,
+  spokeOnLabel,
+} from '../labels';
 
 const ctx: FormatContext = {
   locale: 'en-GB',
@@ -50,5 +57,26 @@ describe('notesSavedMessage', () => {
   it('is nothing when every Friend was skipped or left empty', () => {
     expect(notesSavedMessage(0, 1)).toBeNull();
     expect(notesSavedMessage(0, 3)).toBeNull();
+  });
+});
+
+describe('Brief labels', () => {
+  it("heads a Note with Spoke on, and the Meetup's place if it has one", () => {
+    expect(noteHeading({ spokeOn: '2026-12-12' }, ctx)).toBe('Spoke on 12 Dec');
+    expect(noteHeading({ spokeOn: '2025-12-02', place: 'Bar Lucía' }, ctx)).toBe(
+      'Spoke on 2 Dec 2025 · Bar Lucía',
+    );
+  });
+
+  it('says when an item was done, on the local day', () => {
+    expect(doneLabel('2026-01-03T10:00:00.000Z', ctx)).toBe('done 3 Jan');
+    expect(doneLabel('2026-01-03T23:30:00.000Z', { ...ctx, timeZone: 'Asia/Tokyo' })).toBe(
+      'done 4 Jan',
+    );
+  });
+
+  it('dates an open item, with "from" once it is faded', () => {
+    expect(openItemDetail({ spokeOn: '2026-12-12', faded: false }, ctx)).toBe('12 Dec');
+    expect(openItemDetail({ spokeOn: '2026-07-04', faded: true }, ctx)).toBe('from 4 Jul');
   });
 });

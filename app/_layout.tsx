@@ -18,6 +18,7 @@ export default function RootLayout() {
       <SnackbarHost>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
+          <Stack.Screen name="friend/[id]" />
           <Stack.Screen name="write" options={{ presentation: 'modal' }} />
           <Stack.Screen name="capture" options={{ presentation: 'modal', gestureEnabled: false }} />
         </Stack>
