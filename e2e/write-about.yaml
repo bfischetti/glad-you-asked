@@ -22,7 +22,7 @@ appId: com.bfischetti.gladyouasked
 - extendedWaitUntil:
     visible: What do you remember about Ana?
     timeout: 10000
-- assertVisible: Spoke on Today
+- assertVisible: '.*Spoke on Today.*'
 - inputText: Loves jazz
 - pressKey: Enter
 - assertVisible:
@@ -39,6 +39,6 @@ appId: com.bfischetti.gladyouasked
     id: write-about
 - inputText: Ana
 - assertVisible: Ana
-- assertVisible: in touch today
+- assertVisible: '.*in touch today.*'
 - assertVisible: Add another “Ana”
 - takeScreenshot: write-about-found

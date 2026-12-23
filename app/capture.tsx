@@ -42,7 +42,8 @@ export default function CaptureScreen() {
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   /** Where the cursor goes once the Bullets change after Return or Backspace-at-start. */
   const pendingFocus = useRef<Focus | null>({ index: 0, cursor: 0 });
-  const selections = useRef<number[]>([]);
+  const selections = useRef<{ start: number; end: number }[]>([]);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (friendId) getFriend(db, friendId).then(setFriend, () => setFriend(null));
@@ -56,11 +57,15 @@ export default function CaptureScreen() {
     const input = inputs.current[focus.index];
     input?.focus();
     input?.setSelection?.(focus.cursor, focus.cursor);
-    selections.current[focus.index] = focus.cursor;
+    selections.current[focus.index] = { start: focus.cursor, end: focus.cursor };
   }, [bullets]);
 
   const apply = (edit: (state: EditorState) => EditorState, index: number) => {
-    const next = edit({ bullets, focus: { index, cursor: selections.current[index] ?? 0 } });
+    const selection = selections.current[index] ?? { start: 0, end: 0 };
+    const next = edit({
+      bullets,
+      focus: { index, cursor: selection.start, selectionEnd: selection.end },
+    });
     if (next.bullets !== bullets) {
       pendingFocus.current = next.focus;
       setBullets(next.bullets);
@@ -89,7 +94,9 @@ export default function CaptureScreen() {
   }, [close]);
 
   const save = async () => {
-    if (!friendId || saving) return;
+    // A ref, not state: a second tap can arrive before the re-render.
+    if (!friendId || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setFailed(false);
     try {
@@ -98,6 +105,7 @@ export default function CaptureScreen() {
     } catch {
       setFailed(true);
       setSaving(false);
+      savingRef.current = false;
     }
   };
 
@@ -112,7 +120,9 @@ export default function CaptureScreen() {
       >
         <View style={{ paddingHorizontal: theme.size.screenPadding }}>
           <ModalHeader onClose={close} />
-          {failed ? <ErrorBanner message={t('capture.error.save')} onRetry={save} /> : null}
+          {failed ? (
+            <ErrorBanner message={t('capture.error.save')} onRetry={() => void save()} />
+          ) : null}
         </View>
 
         <ScrollView
@@ -152,13 +162,15 @@ export default function CaptureScreen() {
                     setBullets((prev) => prev.map((b, i) => (i === index ? value : b)))
                   }
                   onSelectionChange={(e) => {
-                    selections.current[index] = e.nativeEvent.selection.start;
+                    selections.current[index] = e.nativeEvent.selection;
                   }}
                   onSubmitEditing={() => apply(splitBullet, index)}
                   onKeyPress={(e) => {
+                    const selection = selections.current[index];
                     if (
                       e.nativeEvent.key === 'Backspace' &&
-                      (selections.current[index] ?? 0) === 0
+                      (selection?.start ?? 0) === 0 &&
+                      (selection?.end ?? 0) === 0
                     ) {
                       apply(backspaceAtStart, index);
                     }
@@ -188,7 +200,7 @@ export default function CaptureScreen() {
             testID="capture-save"
             size="compact"
             label={t('capture.save')}
-            onPress={save}
+            onPress={() => void save()}
             disabled={saving || !friendId}
           />
         </View>

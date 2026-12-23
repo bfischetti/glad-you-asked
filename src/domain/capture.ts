@@ -26,20 +26,32 @@ export function bulletsToSave(texts: readonly string[]): BulletToSave[] {
     });
 }
 
-/** The Capture editor: one string per Bullet, and where the cursor is. */
+/**
+ * The Capture editor: one string per Bullet, and where the cursor is. With text
+ * selected, `cursor` is the selection's start and `selectionEnd` its end.
+ */
 export interface EditorState {
   readonly bullets: readonly string[];
-  readonly focus: { readonly index: number; readonly cursor: number };
+  readonly focus: {
+    readonly index: number;
+    readonly cursor: number;
+    readonly selectionEnd?: number;
+  };
 }
 
-/** Return: split the focused Bullet at the cursor; the rest starts a new Bullet below. */
+const endOf = (focus: EditorState['focus']) => Math.max(focus.cursor, focus.selectionEnd ?? 0);
+
+/**
+ * Return: split the focused Bullet at the cursor (replacing any selected text); the
+ * rest starts a new Bullet below.
+ */
 export function splitBullet({ bullets, focus }: EditorState): EditorState {
   const text = bullets[focus.index] ?? '';
   return {
     bullets: [
       ...bullets.slice(0, focus.index),
       text.slice(0, focus.cursor),
-      text.slice(focus.cursor),
+      text.slice(endOf(focus)),
       ...bullets.slice(focus.index + 1),
     ],
     focus: { index: focus.index + 1, cursor: 0 },
@@ -49,11 +61,11 @@ export function splitBullet({ bullets, focus }: EditorState): EditorState {
 /**
  * Backspace with the cursor at the start of a Bullet: join it onto the previous one
  * (an empty Bullet simply disappears) and put the cursor at the join. Nothing happens
- * on the first Bullet.
+ * on the first Bullet, or when text is selected (the key deletes the selection).
  */
 export function backspaceAtStart(state: EditorState): EditorState {
   const { bullets, focus } = state;
-  if (focus.index === 0) return state;
+  if (focus.index === 0 || focus.cursor !== 0 || endOf(focus) !== 0) return state;
   const previous = bullets[focus.index - 1] ?? '';
   return {
     bullets: [

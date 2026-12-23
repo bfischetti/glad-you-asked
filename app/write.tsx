@@ -1,8 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addFriend, listFriends, unarchiveFriend, type FriendListItem } from '@/db/friends';
@@ -29,10 +37,17 @@ export default function WriteAboutScreen() {
   const [friends, setFriends] = useState<FriendListItem[] | null>(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [readFailed, setReadFailed] = useState(false);
+  const [pending, setPending] = useState(false);
+  /** A ref, not state: a second tap or Return can arrive before the re-render. */
+  const pendingRef = useRef(false);
   const today = toLocalDate(new Date());
 
   useEffect(() => {
-    listFriends(db).then(setFriends, () => setFriends([]));
+    listFriends(db).then(setFriends, () => {
+      setFriends([]);
+      setReadFailed(true);
+    });
   }, [db]);
 
   const trimmed = query.trim();
@@ -49,39 +64,44 @@ export default function WriteAboutScreen() {
   const openCapture = (friendId: string) =>
     router.replace({ pathname: '/capture', params: { friendId } });
 
-  const add = async (name: string) => {
+  /** Runs one write at a time; taps and Returns while it's pending do nothing. */
+  const once = async (name: string, write: () => Promise<string>) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
     setError(null);
     try {
-      const friend = await addFriend(db, name);
-      openCapture(friend.id);
+      openCapture(await write());
     } catch {
       setError(t('write.error.add', { name }));
+      pendingRef.current = false;
+      setPending(false);
     }
   };
 
-  const unarchiveAndOpen = async (friend: FriendListItem) => {
-    setError(null);
-    try {
+  const add = (name: string) => once(name, async () => (await addFriend(db, name)).id);
+
+  const unarchiveAndOpen = (friend: FriendListItem) =>
+    once(friend.name, async () => {
       await unarchiveFriend(db, friend.id);
-      openCapture(friend.id);
-    } catch {
-      setError(t('write.error.add', { name: friend.name }));
-    }
-  };
+      return friend.id;
+    });
 
   const onRow = (row: Row) => {
+    if (pendingRef.current) return;
     if (row.type === 'add') void add(row.name);
     else if (row.type === 'archived') void unarchiveAndOpen(row.friend);
     else openCapture(row.friend.id);
   };
 
   const onReturn = () => {
+    if (pendingRef.current) return;
     const action = returnKeyAction(rows);
     if (action?.type === 'add') void add(action.name);
     else if (action?.type === 'pick') openCapture(action.friend.id);
   };
 
-  const noFriendsYet = friends !== null && friends.length === 0 && trimmed === '';
+  const noFriendsYet = !readFailed && friends !== null && friends.length === 0 && trimmed === '';
 
   return (
     <SafeAreaView
@@ -122,44 +142,52 @@ export default function WriteAboutScreen() {
         {error ? <ErrorBanner message={error} /> : null}
       </View>
 
-      {noFriendsYet ? (
-        <View style={[styles.empty, { padding: theme.space.xl }]}>
-          <AppText variant="callout" color="textSecondary" style={styles.centred}>
-            {t('write.noFriends')}
-          </AppText>
-        </View>
-      ) : (
-        <FlatList
-          data={rows}
-          keyboardShouldPersistTaps="handled"
-          keyExtractor={(row) => (row.type === 'add' ? 'add' : `${row.type}:${row.friend.id}`)}
-          ListHeaderComponent={
-            trimmed === '' && rows.length > 0 ? (
-              <AppText
-                variant="overline"
-                color="textSecondary"
+      {readFailed ? <ErrorBanner message={t('home.error.title')} /> : null}
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        {noFriendsYet ? (
+          <View style={[styles.empty, { padding: theme.space.xl }]}>
+            <AppText variant="callout" color="textSecondary" style={styles.centred}>
+              {t('write.noFriends')}
+            </AppText>
+          </View>
+        ) : (
+          <FlatList
+            data={rows}
+            keyboardShouldPersistTaps="handled"
+            keyExtractor={(row) => (row.type === 'add' ? 'add' : `${row.type}:${row.friend.id}`)}
+            ListHeaderComponent={
+              trimmed === '' && rows.length > 0 ? (
+                <AppText
+                  variant="overline"
+                  color="textSecondary"
+                  style={{
+                    paddingHorizontal: theme.size.screenPadding,
+                    paddingTop: theme.space.lg,
+                    paddingBottom: theme.space.xs,
+                  }}
+                >
+                  {t('write.recent')}
+                </AppText>
+              ) : undefined
+            }
+            ItemSeparatorComponent={() => (
+              <View
                 style={{
-                  paddingHorizontal: theme.size.screenPadding,
-                  paddingTop: theme.space.lg,
-                  paddingBottom: theme.space.xs,
+                  height: StyleSheet.hairlineWidth,
+                  backgroundColor: theme.colors.border,
+                  marginLeft: theme.size.screenPadding,
                 }}
-              >
-                {t('write.recent')}
-              </AppText>
-            ) : undefined
-          }
-          ItemSeparatorComponent={() => (
-            <View
-              style={{
-                height: StyleSheet.hairlineWidth,
-                backgroundColor: theme.colors.border,
-                marginLeft: theme.size.screenPadding,
-              }}
-            />
-          )}
-          renderItem={({ item }) => <ResultRow row={item} today={today} onPress={onRow} />}
-        />
-      )}
+              />
+            )}
+            renderItem={({ item }) => (
+              <ResultRow row={item} today={today} onPress={onRow} disabled={pending} />
+            )}
+          />
+        )}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -168,10 +196,12 @@ function ResultRow({
   row,
   today,
   onPress,
+  disabled,
 }: {
   row: Row;
   today: string;
   onPress: (row: Row) => void;
+  disabled: boolean;
 }) {
   const theme = useTheme();
   const rowStyle = ({ pressed }: { pressed: boolean }) => [
@@ -190,6 +220,8 @@ function ResultRow({
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         testID="write-add"
         onPress={() => onPress(row)}
         style={rowStyle}

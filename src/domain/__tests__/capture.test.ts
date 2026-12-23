@@ -65,7 +65,28 @@ describe('splitBullet (Return)', () => {
   });
 });
 
+describe('splitBullet with a selection', () => {
+  it('replaces the selected text, like typing Return over it', () => {
+    const state: EditorState = {
+      bullets: ['Loves jazz and boats'],
+      focus: { index: 0, cursor: 5, selectionEnd: 14 }, // " jazz and"
+    };
+    expect(splitBullet(state)).toEqual({
+      bullets: ['Loves', ' boats'],
+      focus: { index: 1, cursor: 0 },
+    });
+  });
+});
+
 describe('backspaceAtStart', () => {
+  it('does nothing when text is selected from the start, so the key deletes the selection', () => {
+    const state: EditorState = {
+      bullets: ['first', 'second', 'third'],
+      focus: { index: 1, cursor: 0, selectionEnd: 6 },
+    };
+    expect(backspaceAtStart(state)).toBe(state);
+  });
+
   it('removes an empty Bullet and moves to the end of the previous one', () => {
     const state: EditorState = { bullets: ['Loves jazz', ''], focus: { index: 1, cursor: 0 } };
     expect(backspaceAtStart(state)).toEqual({

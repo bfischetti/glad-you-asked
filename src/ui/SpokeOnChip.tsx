@@ -10,6 +10,7 @@ import { spokeOnLabel } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
+import { ModalHeader } from './ModalHeader';
 
 interface SpokeOnChipProps {
   value: LocalDate;
@@ -73,7 +74,7 @@ export function SpokeOnChip({ value, onChange }: SpokeOnChipProps) {
           },
         ]}
       >
-        <AppText variant="label">{t('capture.spokeOnChip', { date: label })}</AppText>
+        <AppText variant="label">{t('date.spokeOnChip', { date: label })}</AppText>
         <Ionicons
           name="chevron-down"
           size={theme.size.iconSmall}
@@ -94,6 +95,7 @@ export function SpokeOnChip({ value, onChange }: SpokeOnChipProps) {
               { backgroundColor: theme.colors.surface, padding: theme.space.lg },
             ]}
           >
+            <ModalHeader onClose={() => setIosOpen(false)} />
             <DateTimePicker
               value={middayOf(value)}
               mode="date"

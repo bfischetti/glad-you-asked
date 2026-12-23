@@ -25,6 +25,7 @@ export const en = {
     spokeOn: 'Spoke on {{date}}',
     done: 'done {{date}}',
     from: 'from {{date}}',
+    spokeOnChip: 'Spoke on {{date}}',
     inTouch: 'in touch {{relative}}',
     noNotesYet: 'no notes yet',
     inTouchNoNotes: 'in touch {{relative}} · no notes yet',
@@ -44,6 +45,9 @@ export const en = {
     settings: 'Settings',
     placeholder: 'Your notebook is ready.',
     writeAbout: 'Write about…',
+    error: {
+      title: "Couldn't open your notebook.",
+    },
   },
   write: {
     title: 'Write about…',
@@ -54,12 +58,11 @@ export const en = {
     archivedMatch: '“{{name}}” is archived · Unarchive',
     noFriends: 'Type a name to add your first friend.',
     error: {
-      add: 'Couldn’t add {{name}}. Try again.',
+      add: "Couldn't add {{name}}. Try again.",
     },
   },
   capture: {
     prompt: 'What do you remember about {{name}}?',
-    spokeOnChip: 'Spoke on {{date}}',
     spokeOnA11y: 'Spoke on {{date}}. Change date',
     save: 'Save',
     placeholder: 'What did you talk about?',
@@ -70,7 +73,7 @@ export const en = {
       keep: 'Keep writing',
     },
     error: {
-      save: 'Couldn’t save this note. Your text is still here.',
+      save: "Couldn't save this note. Your text is still here.",
     },
   },
   notif: {

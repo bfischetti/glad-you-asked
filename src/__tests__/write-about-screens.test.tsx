@@ -13,7 +13,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
-jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => ({}) }));
+const mockDb = {};
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true,
   default: () => null,
@@ -72,6 +73,30 @@ describe('Write about…', () => {
       }),
     );
     expect(addFriend).toHaveBeenCalledWith(expect.anything(), 'Ana');
+  });
+
+  it('adds the Friend only once when Add is tapped twice', async () => {
+    jest.mocked(listFriends).mockResolvedValue([]);
+    let finish: (f: typeof martin) => void = () => {};
+    jest.mocked(addFriend).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await render(<WriteAboutScreen />);
+    await screen.findByText('Type a name to add your first friend.');
+
+    await fireEvent.changeText(screen.getByTestId('write-search'), 'Ana');
+    await fireEvent.press(screen.getByText('Add “Ana”'));
+    await fireEvent.press(screen.getByText('Add “Ana”'));
+    await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
+    finish({ ...martin, id: 'f-ana', name: 'Ana' });
+
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledTimes(1));
+    expect(addFriend).toHaveBeenCalledTimes(1);
+  });
+
+  it('says Friends could not be read instead of inviting a first Friend', async () => {
+    jest.mocked(listFriends).mockRejectedValue(new Error('disk'));
+    await render(<WriteAboutScreen />);
+    expect(await screen.findByText("Couldn't open your notebook.")).toBeOnTheScreen();
+    expect(screen.queryByText('Type a name to add your first friend.')).toBeNull();
   });
 
   it('opens Capture for an existing Friend', async () => {
@@ -141,15 +166,58 @@ describe('Capture', () => {
     await fireEvent.press(screen.getByTestId('capture-save'));
 
     expect(
-      await screen.findByText('Couldn’t save this note. Your text is still here.'),
+      await screen.findByText("Couldn't save this note. Your text is still here."),
     ).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(screen.getByTestId('bullet-0').props.value).toBe('Loves jazz');
   });
 
+  it("deletes a selected Bullet's text on Backspace without touching the others", async () => {
+    await render(<CaptureScreen />);
+    const type = async (index: number, text: string) => {
+      await fireEvent.changeText(screen.getByTestId(`bullet-${index}`), text);
+      await fireEvent(screen.getByTestId(`bullet-${index}`), 'selectionChange', {
+        nativeEvent: { selection: { start: text.length, end: text.length } },
+      });
+    };
+    await type(0, 'first');
+    await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
+    await type(1, 'second');
+    await fireEvent(screen.getByTestId('bullet-1'), 'submitEditing');
+    await type(2, 'third');
+
+    // Select all of "second", then Backspace: the key press, then the text change.
+    await fireEvent(screen.getByTestId('bullet-1'), 'selectionChange', {
+      nativeEvent: { selection: { start: 0, end: 6 } },
+    });
+    await fireEvent(screen.getByTestId('bullet-1'), 'keyPress', {
+      nativeEvent: { key: 'Backspace' },
+    });
+    await fireEvent.changeText(screen.getByTestId('bullet-1'), '');
+
+    expect([0, 1, 2].map((i) => screen.getByTestId(`bullet-${i}`).props.value)).toEqual([
+      'first',
+      '',
+      'third',
+    ]);
+  });
+
+  it('saves only once when Save is tapped twice', async () => {
+    let finish: (id: string) => void = () => {};
+    jest.mocked(saveStandaloneNote).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves jazz');
+    await fireEvent.press(screen.getByTestId('capture-save'));
+    await fireEvent.press(screen.getByTestId('capture-save'));
+    finish('n-1');
+
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(saveStandaloneNote).toHaveBeenCalledTimes(1);
+  });
+
   it('closes without asking when nothing was typed', async () => {
     await render(<CaptureScreen />);
-    await fireEvent.press(screen.getByTestId('modal-close'));
+    await fireEvent.press(await screen.findByTestId('modal-close'));
     expect(mockRouter.back).toHaveBeenCalled();
     expect(saveStandaloneNote).not.toHaveBeenCalled();
   });
