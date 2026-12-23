@@ -14,7 +14,7 @@ export interface NotificationContent {
 /** The translator is passed in, so this module stays free of React and Expo. */
 type Translator = typeof t;
 
-// These inputs hold names, a time and a count only. Never add Bullet or Note text: the
+// These inputs hold names, a time, a day flag and a count only. Never add Bullet or Note text: the
 // result is shown on the lock screen.
 export interface AfterNotificationInput {
   readonly meetupId: string;
@@ -25,19 +25,21 @@ export interface AfterNotificationInput {
 export interface BeforeNotificationInput extends AfterNotificationInput {
   /** The start of the Meetup, already formatted for the device locale and clock. */
   readonly time: string;
+  /** True when the notification fires on the day before the Meetup, e.g. 22:30 for 00:30. */
+  readonly startsTomorrow: boolean;
   /** Open Follow-ups across all attendees, Sensitive ones included. */
   readonly openFollowUps: number;
 }
 
 export function beforeNotification(
-  { meetupId, names, time, openFollowUps }: BeforeNotificationInput,
+  { meetupId, names, time, startsTomorrow, openFollowUps }: BeforeNotificationInput,
   translate: Translator,
 ): NotificationContent {
   const params = { names: joinNames(names, translate), time };
   const body =
     openFollowUps === 0
-      ? translate('notif.beforeNone', params)
-      : translate('notif.before', {
+      ? translate(startsTomorrow ? 'notif.beforeTomorrowNone' : 'notif.beforeNone', params)
+      : translate(startsTomorrow ? 'notif.beforeTomorrow' : 'notif.before', {
           ...params,
           followups: translate(
             openFollowUps === 1 ? 'notif.followups_one' : 'notif.followups_other',

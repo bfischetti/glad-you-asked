@@ -7,7 +7,7 @@ export const en = {
     name: 'Glad You Asked',
   },
   common: {
-    namesTwo: '{{a}}, {{b}}',
+    namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
   },
   home: {
@@ -16,6 +16,8 @@ export const en = {
   notif: {
     before: 'Seeing {{names}} at {{time}}, {{followups}}',
     beforeNone: 'Seeing {{names}} at {{time}} · nothing to follow up',
+    beforeTomorrow: 'Seeing {{names}} tomorrow at {{time}}, {{followups}}',
+    beforeTomorrowNone: 'Seeing {{names}} tomorrow at {{time}} · nothing to follow up',
     followups_one: '{{count}} follow-up',
     followups_other: '{{count}} follow-ups',
     after: 'What do you remember about {{names}}?',
