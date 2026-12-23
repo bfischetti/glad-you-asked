@@ -14,7 +14,8 @@ import { ModalHeader } from './ModalHeader';
 
 interface SpokeOnChipProps {
   value: LocalDate;
-  onChange: (date: LocalDate) => void;
+  /** Without it the date is only shown: it belongs to a Meetup. */
+  onChange?: (date: LocalDate) => void;
   /** On the bar above the keyboard, whose fill is the chip's usual one. */
   onBar?: boolean;
 }
@@ -38,7 +39,7 @@ export function SpokeOnChip({ value, onChange, onBar }: SpokeOnChipProps) {
   const pick = (date: Date | undefined) => {
     if (date) {
       const picked = toLocalDate(date);
-      onChange(picked > today ? today : picked);
+      onChange?.(picked > today ? today : picked);
     }
   };
 
@@ -56,6 +57,14 @@ export function SpokeOnChip({ value, onChange, onBar }: SpokeOnChipProps) {
       setIosOpen(true);
     }
   };
+
+  if (!onChange) {
+    return (
+      <AppText testID="spoke-on" variant="label" color="textSecondary">
+        {t('date.spokeOnChip', { date: label })}
+      </AppText>
+    );
+  }
 
   return (
     <>

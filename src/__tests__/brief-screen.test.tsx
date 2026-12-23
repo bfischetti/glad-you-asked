@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { ActionSheetIOS, Alert, Text } from 'react-native';
 
 import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
+import { deleteNote } from '@/db/notes';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
 import { haptic } from '@/ui/haptics';
 import { SnackbarHost, useSnackbar } from '@/ui/SnackbarHost';
@@ -42,6 +43,7 @@ jest.mock('@/i18n/device', () => ({
 }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/friends', () => ({ getFriend: jest.fn(), unarchiveFriend: jest.fn() }));
+jest.mock('@/db/notes', () => ({ deleteNote: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
 
 const martin: FriendListItem = {
@@ -344,5 +346,54 @@ describe('Brief', () => {
     await fireEvent.press(screen.getByText('Unarchive'));
     expect(unarchiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
     expect(screen.queryByText('Martín is archived.')).toBeNull();
+  });
+});
+
+describe("a Note's menu", () => {
+  const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
+  const alert = jest.spyOn(Alert, 'alert');
+  beforeEach(() => {
+    menu.mockReset();
+    alert.mockReset();
+    mockParams = { id: 'f-1' };
+    jest.mocked(getFriend).mockResolvedValue(martin);
+    jest
+      .mocked(listBriefNotes)
+      .mockResolvedValue([note('n-1', '2026-12-12', plain('b-1', 'Loves jazz'))]);
+  });
+
+  const choose = async (label: string) => {
+    await render(
+      <SnackbarHost>
+        <BriefScreen />
+      </SnackbarHost>,
+    );
+    await fireEvent.press(await screen.findByLabelText(/^More options, Spoke on 12 Dec/));
+    const [{ options }, onPick] = menu.mock.calls[0]!;
+    await act(async () => onPick(options.indexOf(label)));
+  };
+
+  it('opens it in Capture', async () => {
+    await choose('Edit note');
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/capture',
+      params: { noteId: 'n-1' },
+    });
+  });
+
+  it('deletes it only after asking, and it leaves the Brief', async () => {
+    await choose('Delete note');
+    const [title, message, buttons] = alert.mock.calls[0]!;
+    expect([title, message]).toEqual([
+      'Delete this note?',
+      'Its follow-ups and situations go too.',
+    ]);
+    expect(deleteNote).not.toHaveBeenCalled();
+    jest.mocked(deleteNote).mockResolvedValue();
+    jest.mocked(listBriefNotes).mockResolvedValue([]);
+    await act(async () => buttons!.find(({ text }) => text === 'Delete')!.onPress!());
+    expect(deleteNote).toHaveBeenCalledWith(mockDb, 'n-1');
+    expect(await screen.findByText('Note deleted')).toBeOnTheScreen();
+    expect(screen.queryByText('Loves jazz')).toBeNull();
   });
 });

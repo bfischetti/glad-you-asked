@@ -1,9 +1,15 @@
-import { bulletsToSave, isAllowedSpokeOn } from '@/domain/capture';
+import {
+  bulletsToSave,
+  isAllowedSpokeOn,
+  updatedBullets,
+  type EditedBullet,
+} from '@/domain/capture';
 import { toLocalDate, type LocalDate } from '@/domain/localDate';
+import type { BulletState } from '@/domain/tags';
 
 import { appDeps, type RepoDeps } from './deps';
 import { followUpsChanged } from './followUpChanges';
-import { writeTx, type SqlDatabase } from './tx';
+import { writeTx, type SqlDatabase, type Tx } from './tx';
 
 export interface NewStandaloneNote {
   readonly friendId: string;
@@ -22,9 +28,7 @@ export async function saveStandaloneNote(
   deps: RepoDeps = appDeps,
 ): Promise<string | null> {
   const now = deps.now();
-  if (!isAllowedSpokeOn(note.spokeOn, toLocalDate(now))) {
-    throw new Error(`Spoke on can't be in the future or invalid: ${note.spokeOn}`);
-  }
+  assertSpokeOn(note.spokeOn, now);
   const bullets = bulletsToSave(note.bullets);
   if (bullets.length === 0) return null;
 
@@ -43,11 +47,122 @@ export async function saveStandaloneNote(
          VALUES (?, ?, ?, ?, ?, ?, NULL)`,
         [bulletId, noteId, bullet.position, bullet.text, bullet.kind, bullet.state],
       );
-      for (const tag of bullet.tags) {
-        await tx.runAsync('INSERT INTO bullet_tag (bullet_id, tag) VALUES (?, ?)', [bulletId, tag]);
-      }
+      await insertTags(tx, bulletId, bullet.tags);
     }
   });
   followUpsChanged(note.friendId);
   return noteId;
+}
+
+function assertSpokeOn(spokeOn: LocalDate, now: Date): void {
+  if (!isAllowedSpokeOn(spokeOn, toLocalDate(now))) {
+    throw new Error(`Spoke on can't be in the future or invalid: ${spokeOn}`);
+  }
+}
+
+async function insertTags(tx: Tx, bulletId: string, tags: readonly string[]): Promise<void> {
+  for (const tag of tags) {
+    await tx.runAsync('INSERT INTO bullet_tag (bullet_id, tag) VALUES (?, ?)', [bulletId, tag]);
+  }
+}
+
+/** A Note as the editor opens it. */
+export interface NoteToEdit {
+  readonly id: string;
+  readonly friendId: string;
+  readonly spokeOn: LocalDate;
+  /** False when it belongs to a Meetup, which then owns the Spoke on date. */
+  readonly standalone: boolean;
+  readonly bullets: readonly { readonly id: string; readonly text: string }[];
+}
+
+interface NoteRow {
+  friend_id: string;
+  meetup_id: string | null;
+  spoke_on: string;
+}
+
+const selectNote = 'SELECT friend_id, meetup_id, spoke_on FROM note WHERE id = ?';
+
+export async function getNote(db: SqlDatabase, noteId: string): Promise<NoteToEdit | null> {
+  const row = await db.getFirstAsync<NoteRow>(selectNote, [noteId]);
+  if (!row) return null;
+  return {
+    id: noteId,
+    friendId: row.friend_id,
+    spokeOn: row.spoke_on,
+    standalone: row.meetup_id === null,
+    bullets: await db.getAllAsync<{ id: string; text: string }>(
+      'SELECT id, text FROM bullet WHERE note_id = ? ORDER BY position',
+      [noteId],
+    ),
+  };
+}
+
+export interface NoteChanges {
+  /** Ignored for a Note that belongs to a Meetup. */
+  readonly spokeOn: LocalDate;
+  /** At least one with text: a Note is only ever deleted with `deleteNote`. */
+  readonly bullets: readonly EditedBullet[];
+}
+
+/** Saves an edited Note: Bullets left out are removed, those without an id are new. */
+export async function updateNote(
+  db: SqlDatabase,
+  noteId: string,
+  changes: NoteChanges,
+  deps: RepoDeps = appDeps,
+): Promise<void> {
+  const now = deps.now();
+  const friendId = await writeTx(db, async (tx) => {
+    const note = await tx.getFirstAsync<NoteRow>(selectNote, [noteId]);
+    if (!note) throw new Error(`Note no longer exists: ${noteId}`);
+    const spokeOn = note.meetup_id === null ? changes.spokeOn : note.spoke_on;
+    // An unchanged date is fine even if travelling west made it "tomorrow".
+    if (spokeOn !== note.spoke_on) assertSpokeOn(spokeOn, now);
+
+    const stored = await tx.getAllAsync<BulletState & { id: string }>(
+      'SELECT id, kind, state, done_at AS doneAt FROM bullet WHERE note_id = ?',
+      [noteId],
+    );
+    const { bullets, removedIds } = updatedBullets(stored, changes.bullets);
+    if (bullets.length === 0) throw new Error('An edited Note has no Bullets');
+
+    await tx.runAsync('UPDATE note SET spoke_on = ?, updated_at = ? WHERE id = ?', [
+      spokeOn,
+      now.toISOString(),
+      noteId,
+    ]);
+    for (const id of removedIds) await tx.runAsync('DELETE FROM bullet WHERE id = ?', [id]);
+    for (const bullet of bullets) {
+      const { position, text, kind, state, doneAt } = bullet;
+      const id = bullet.id ?? deps.newId();
+      if (bullet.id === null) {
+        await tx.runAsync(
+          `INSERT INTO bullet (id, note_id, position, text, kind, state, done_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [id, noteId, position, text, kind, state, doneAt],
+        );
+      } else {
+        await tx.runAsync(
+          'UPDATE bullet SET position = ?, text = ?, kind = ?, state = ?, done_at = ? WHERE id = ?',
+          [position, text, kind, state, doneAt, id],
+        );
+        await tx.runAsync('DELETE FROM bullet_tag WHERE bullet_id = ?', [id]);
+      }
+      await insertTags(tx, id, bullet.tags);
+    }
+    return note.friend_id;
+  });
+  followUpsChanged(friendId);
+}
+
+/** Deletes a Note with its Bullets, for good. Does nothing if it is already gone. */
+export async function deleteNote(db: SqlDatabase, noteId: string): Promise<void> {
+  const friendId = await writeTx(db, async (tx) => {
+    const note = await tx.getFirstAsync<NoteRow>(selectNote, [noteId]);
+    await tx.runAsync('DELETE FROM note WHERE id = ?', [noteId]);
+    return note?.friend_id ?? null;
+  });
+  if (friendId !== null) followUpsChanged(friendId);
 }

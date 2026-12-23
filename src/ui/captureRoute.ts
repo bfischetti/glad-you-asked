@@ -6,7 +6,15 @@ export type CaptureParams = {
   spokeOn: LocalDate;
 };
 
-/** Opens Capture for these Friends, in this order. The only place its params are made. */
+export type EditNoteParams = { noteId: string };
+
+/** Opens Capture to edit a saved Note. */
+export function editNoteRoute(noteId: string) {
+  const params: EditNoteParams = { noteId };
+  return { pathname: '/capture' as const, params };
+}
+
+/** Opens Capture for these Friends, in this order. Its params are only made in this file. */
 export function captureRoute(friendIds: readonly string[], spokeOn: LocalDate) {
   const params: CaptureParams = { friendIds: friendIds.join(','), spokeOn };
   return { pathname: '/capture' as const, params };

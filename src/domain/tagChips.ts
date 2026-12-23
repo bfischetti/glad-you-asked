@@ -36,6 +36,7 @@ export function insertTag(state: EditorState, tag: string): EditorState {
   // A space that is already there is the one after the Tag; the cursor moves past it.
   const next = before + inserted + (/^\s/.test(after) ? '' : ' ') + after;
   return {
+    ...state,
     bullets: bullets.map((bullet, i) => (i === focus.index ? next : bullet)),
     focus: { index: focus.index, cursor: before.length + inserted.length + 1 },
   };
