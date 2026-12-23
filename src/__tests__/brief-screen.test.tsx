@@ -1,14 +1,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
 import { haptic } from '@/ui/haptics';
+import { SnackbarHost, useSnackbar } from '@/ui/SnackbarHost';
 
 const mockRouter = { push: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
-let mockRefocus: () => void = () => {};
+const mockFocusEffects = new Set<() => void>();
+const refocus = () => mockFocusEffects.forEach((effect) => effect());
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -16,9 +19,15 @@ jest.mock('expo-router', () => {
     Stack: { Screen: () => null },
     useRouter: () => mockRouter,
     useLocalSearchParams: () => mockParams,
-    useFocusEffect: (effect: () => void) => {
-      mockRefocus = effect;
-      useEffect(() => effect(), [effect]);
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      useEffect(() => {
+        mockFocusEffects.add(effect);
+        const blur = effect();
+        return () => {
+          mockFocusEffects.delete(effect);
+          blur?.();
+        };
+      }, [effect]);
     },
   };
 });
@@ -67,7 +76,7 @@ const note = (id: string, spokeOn: string, ...bullets: BriefBullet[]): BriefNote
 async function openBrief(notes: BriefNote[], friend: FriendListItem = martin) {
   jest.mocked(getFriend).mockResolvedValue(friend);
   jest.mocked(listBriefNotes).mockResolvedValue(notes);
-  await render(<BriefScreen />);
+  await render(<BriefScreen />, { wrapper: SnackbarHost });
   await screen.findByTestId('brief-followups');
 }
 
@@ -197,6 +206,47 @@ describe('Brief', () => {
       expect(openItem('b-1')).not.toBeChecked();
     });
 
+    it('replaces "Note saved", so Undo is never underneath it', async () => {
+      function Saved() {
+        const showSnackbar = useSnackbar();
+        return <Text onPress={() => showSnackbar('Note saved')}>save</Text>;
+      }
+      jest.mocked(getFriend).mockResolvedValue(martin);
+      jest.mocked(listBriefNotes).mockResolvedValue(notes);
+      await render(
+        <>
+          <BriefScreen />
+          <Saved />
+        </>,
+        { wrapper: SnackbarHost },
+      );
+      await screen.findByTestId('brief-followups');
+      await fireEvent.press(screen.getByText('save'));
+      expect(screen.getByText('Note saved')).toBeOnTheScreen();
+
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getAllByTestId('snackbar')).toHaveLength(1);
+      expect(screen.queryByText('Note saved')).toBeNull();
+      expect(screen.getByText('Undo')).toBeOnTheScreen();
+
+      // Unticking takes back only "Follow-up done", not a message that came after it.
+      await fireEvent.press(screen.getByText('save'));
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getByText('Note saved')).toBeOnTheScreen();
+    });
+
+    it('takes Undo away when the Brief closes', async () => {
+      jest.mocked(getFriend).mockResolvedValue(martin);
+      jest.mocked(listBriefNotes).mockResolvedValue(notes);
+      const { rerender } = await render(<BriefScreen />, { wrapper: SnackbarHost });
+      await screen.findByTestId('brief-followups');
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getByText('Undo')).toBeOnTheScreen();
+      await rerender(<Text>Home</Text>);
+      expect(screen.getByText('Home')).toBeOnTheScreen();
+      expect(screen.queryByTestId('snackbar')).toBeNull();
+    });
+
     it('calls a ticked Situation over', async () => {
       await openBrief([note('n-1', '2026-12-12', open('b-1', 'Move #situation', 'situation'))]);
       await fireEvent.press(openItem('b-1')!);
@@ -251,14 +301,14 @@ describe('Brief', () => {
     jest
       .mocked(listBriefNotes)
       .mockResolvedValue([note('n-1', '2026-12-23', plain('b-1', 'Got the job'))]);
-    await act(async () => mockRefocus());
+    await act(async () => refocus());
     expect(screen.getByText('Got the job')).toBeOnTheScreen();
   });
 
   it('shows the name at once while the Brief loads', async () => {
     jest.mocked(getFriend).mockReturnValue(new Promise(() => {}));
     jest.mocked(listBriefNotes).mockReturnValue(new Promise(() => {}));
-    await render(<BriefScreen />);
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
     expect(screen.getByText('Martín')).toBeOnTheScreen();
     expect(screen.queryByTestId('brief-followups')).toBeNull();
   });
@@ -266,7 +316,7 @@ describe('Brief', () => {
   it('says when the Friend is gone and leads Home', async () => {
     jest.mocked(getFriend).mockResolvedValue(null);
     jest.mocked(listBriefNotes).mockResolvedValue([]);
-    await render(<BriefScreen />);
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
     expect(
       await screen.findByText("This friend isn't in your notebook any more."),
     ).toBeOnTheScreen();
@@ -278,7 +328,7 @@ describe('Brief', () => {
   it('offers to try again when the Brief could not be read', async () => {
     jest.mocked(getFriend).mockResolvedValue(martin);
     jest.mocked(listBriefNotes).mockRejectedValueOnce(new Error('disk'));
-    await render(<BriefScreen />);
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
     expect(await screen.findByText("Couldn't load Martín's brief.")).toBeOnTheScreen();
     jest.mocked(listBriefNotes).mockResolvedValue([]);
     await fireEvent.press(screen.getByText('Try again'));

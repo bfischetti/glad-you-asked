@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -34,19 +35,12 @@ import { ErrorBanner } from '@/ui/ErrorBanner';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
-import { Snackbar } from '@/ui/Snackbar';
+import { useSnackbar } from '@/ui/SnackbarHost';
 import { haptic } from '@/ui/haptics';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
 /** How long a source Note stays highlighted after a long-press on its open item. */
 const HIGHLIGHT_MS = 2000;
-
-interface Message {
-  /** New for every message, so showing the same text again restarts its timer. */
-  id: number;
-  text: string;
-  undo?: () => void;
-}
 
 /**
  * The Brief (docs/design/screens/04): open Follow-ups, open Situations, recent Notes.
@@ -59,32 +53,34 @@ export default function BriefScreen() {
   const theme = useTheme();
   const headerOptions = useHeaderOptions();
   const { data, problem, lingering, refresh, setDone, unarchive } = useBrief(id);
-  const [message, setMessage] = useState<Message | null>(null);
+  const showSnackbar = useSnackbar();
+  /** Hides the latest "Follow-up done · Undo". */
+  const hideUndo = useRef(() => {});
 
   const today = toLocalDate(new Date());
   const name = data?.friend.name ?? passedName ?? '';
 
-  const say = (text: string, undo?: () => void) =>
-    setMessage((last) => ({ id: (last?.id ?? 0) + 1, text, undo }));
+  // Undo belongs to this screen; elsewhere it would be unclear what it undoes.
+  useFocusEffect(useCallback(() => () => hideUndo.current(), []));
 
   const onSetDone = async (bulletId: string, done: boolean) => {
     const bullet = data?.notes.flatMap(({ bullets }) => bullets).find((b) => b.id === bulletId);
     if (!bullet) return;
     haptic('selection');
     if (done) {
-      say(
+      hideUndo.current = showSnackbar(
         t(bullet.kind === 'situation' ? 'snackbar.situationOver' : 'snackbar.followupDone'),
-        () => void onSetDone(bulletId, false),
+        { label: t('common.undo'), onPress: () => void onSetDone(bulletId, false) },
       );
     } else {
       // "Follow-up done · Undo" no longer applies.
-      setMessage(null);
+      hideUndo.current();
     }
-    if (!(await setDone(bulletId, done))) say(t('snackbar.updateFailed'));
+    if (!(await setDone(bulletId, done))) showSnackbar(t('snackbar.updateFailed'));
   };
 
   const onUnarchive = async () => {
-    if (!(await unarchive())) say(t('snackbar.updateFailed'));
+    if (!(await unarchive())) showSnackbar(t('snackbar.updateFailed'));
   };
 
   const header = (
@@ -146,15 +142,6 @@ export default function BriefScreen() {
           />
         </View>
       </SafeAreaView>
-      {message ? (
-        <Snackbar
-          key={message.id}
-          aboveDock
-          message={message.text}
-          onHide={() => setMessage((now) => (now?.id === message.id ? null : now))}
-          action={message.undo && { label: t('common.undo'), onPress: message.undo }}
-        />
-      ) : null}
     </View>
   );
 }
