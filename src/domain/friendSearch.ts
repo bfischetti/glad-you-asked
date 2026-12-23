@@ -52,9 +52,11 @@ function matchesWordStart(name: string, query: string): boolean {
 }
 
 /** Folds away the differences search ignores: accents, case and extra whitespace. */
-function fold(text: string): string {
+export function foldName(text: string): string {
   return collapseWhitespace(text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
 }
+
+const fold = foldName;
 
 function collapseWhitespace(text: string): string {
   return text.trim().replace(/\s+/g, ' ');

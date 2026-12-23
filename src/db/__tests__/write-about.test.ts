@@ -32,7 +32,13 @@ describe('addFriend', () => {
     const { db } = await notebook();
     const deps = fakeDeps();
     const ana = await addFriend(db, '  Ana   María ', deps);
-    expect(ana).toEqual({ id: 'id-1', name: 'Ana María', archived: false, lastInTouch: null });
+    expect(ana).toEqual({
+      id: 'id-1',
+      name: 'Ana María',
+      archived: false,
+      lastInTouch: null,
+      hasNotes: false,
+    });
     expect(await getFriend(db, 'id-1')).toEqual(ana);
   });
 
@@ -92,8 +98,8 @@ describe('listFriends', () => {
     }
 
     const byName = Object.fromEntries((await listFriends(db, deps)).map((f) => [f.name, f]));
-    expect(byName.Ana?.lastInTouch).toBe('2026-12-01');
-    expect(byName.Leo?.lastInTouch).toBe('2026-12-20');
+    expect(byName.Ana).toMatchObject({ lastInTouch: '2026-12-01', hasNotes: true });
+    expect(byName.Leo).toMatchObject({ lastInTouch: '2026-12-20', hasNotes: false });
   });
 });
 

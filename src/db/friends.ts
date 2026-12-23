@@ -10,12 +10,15 @@ export interface FriendListItem {
   readonly name: string;
   readonly archived: boolean;
   readonly lastInTouch: LocalDate | null;
+  /** Whether the Friend has any Note (Standalone or from a Meetup). */
+  readonly hasNotes: boolean;
 }
 
 interface FriendRow {
   id: string;
   name: string;
   archived: number;
+  has_notes: number;
   latest_standalone: string | null;
   latest_past_meetup: string | null;
 }
@@ -25,6 +28,7 @@ SELECT
   f.id,
   f.name,
   f.archived_at IS NOT NULL AS archived,
+  EXISTS (SELECT 1 FROM note n WHERE n.friend_id = f.id) AS has_notes,
   (SELECT max(n.spoke_on) FROM note n
     WHERE n.friend_id = f.id AND n.meetup_id IS NULL) AS latest_standalone,
   (SELECT max(m.starts_at) FROM meetup_friend mf JOIN meetup m ON m.id = mf.meetup_id
@@ -36,6 +40,7 @@ function toItem(row: FriendRow, now: Date): FriendListItem {
     id: row.id,
     name: row.name,
     archived: row.archived === 1,
+    hasNotes: row.has_notes === 1,
     lastInTouch: lastInTouch({
       attendedMeetupStarts: row.latest_past_meetup ? [new Date(row.latest_past_meetup)] : [],
       standaloneNoteSpokeOn: row.latest_standalone ? [row.latest_standalone] : [],
@@ -88,7 +93,7 @@ export async function addFriend(
       deps.now().toISOString(),
     ]),
   );
-  return { id, name: tidy, archived: false, lastInTouch: null };
+  return { id, name: tidy, archived: false, lastInTouch: null, hasNotes: false };
 }
 
 export async function unarchiveFriend(db: SqlDatabase, id: string): Promise<void> {
