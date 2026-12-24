@@ -95,7 +95,7 @@ Cancel, Android back, or swiping the modal down, on either step. Always asks, be
 
 ## View recovery phrase (#37)
 
-- Row on Backup, shown while backups are on and a phrase is stored, **also in Not encrypted mode**: older encrypted backups still need it.
+- Row on Backup, shown while backups are on and a phrase is stored: in Encrypted mode, and in Not encrypted mode after leaving Encrypted, because older encrypted backups still need it. Hidden when no phrase is stored, and while backups are off (DECISIONS.md).
 - Tapping always asks for biometrics or the phone's passcode first, even if App lock has just been unlocked. Cancelled or failed: stay on Backup, no message (the system has already said so).
 - **Phone without a passcode:** dialog "Set a passcode first" / "To see your recovery phrase, this phone needs a passcode, so that nobody else can see it." [Open phone settings] [Cancel].
 - The screen is step 1's title, sentence, card and paper advice, pushed, without a dock. Title "Your recovery phrase".
