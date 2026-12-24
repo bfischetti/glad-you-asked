@@ -1,5 +1,13 @@
-import { useCallback, useContext, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import {
+  useCallback,
+  useContext,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentRef,
+  type Ref,
+} from 'react';
+import { Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme/useTheme';
 
@@ -20,6 +28,10 @@ export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }
   const theme = useTheme();
   const form = useContext(FormScrollContext);
   const [focused, setFocused] = useState(false);
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  useImperativeHandle(ref, () => field.current!);
+  /** iOS ignores `selectTextOnFocus` when the focus comes from `autoFocus`. */
+  const selectAll = useRef(Platform.OS === 'ios' && !!input.autoFocus && !!input.selectTextOnFocus);
   const padding = theme.space.md;
 
   const layout = useRef({ top: 0, height: 0, inputTop: 0, contentHeight: 0, cursor: 0 });
@@ -53,7 +65,7 @@ export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }
       <TextInput
         returnKeyType="next"
         {...input}
-        ref={ref}
+        ref={field}
         accessibilityLabel={label}
         multiline
         submitBehavior="submit"
@@ -61,6 +73,8 @@ export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }
         onFocus={() => {
           setFocused(true);
           form?.onFocus(measure);
+          if (selectAll.current) field.current?.setSelection(0, length.current);
+          selectAll.current = false;
         }}
         onBlur={() => {
           setFocused(false);

@@ -62,9 +62,7 @@ appId: com.bfischetti.gladyouasked
 - extendedWaitUntil:
     visible: Rename friend
     timeout: 10000
-- tapOn:
-    id: rename-name
-- eraseText
+# It opens with the old name selected, so typing replaces it.
 - inputText: Marta
 - takeScreenshot: rename-friend
 - tapOn:
