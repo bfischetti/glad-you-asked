@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { Platform, ScrollView, TextInput } from 'react-native';
 
 import CaptureScreen from '../../app/capture';
+import { noteSaved } from '@/backup/noteSaved';
 import WriteAboutScreen from '../../app/write';
 import { addFriend, getFriend, listFriends, unarchiveFriend } from '@/db/friends';
 import { saveStandaloneNote } from '@/db/notes';
@@ -38,6 +39,7 @@ jest.mock('@/db/friends', () => ({
 }));
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
+jest.mock('@/backup/noteSaved', () => ({ noteSaved: jest.fn() }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/notes', () => ({ saveStandaloneNote: jest.fn() }));
 jest.mock('@/db/tags', () => ({ listTagUses: jest.fn() }));
@@ -333,6 +335,7 @@ describe('Capture', () => {
     });
     expect(mockShowSnackbar).toHaveBeenCalledWith('Note saved');
     expect(jest.mocked(haptic).mock.calls).toEqual([['success']]);
+    expect(noteSaved).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing when there was no Note to save', async () => {
@@ -343,6 +346,7 @@ describe('Capture', () => {
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(haptic).not.toHaveBeenCalled();
+    expect(noteSaved).not.toHaveBeenCalled();
   });
 
   it('keeps the text and shows an error when saving fails', async () => {
@@ -358,6 +362,7 @@ describe('Capture', () => {
     expect(screen.getByTestId('bullet-0').props.value).toBe('Loves jazz');
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(jest.mocked(haptic).mock.calls).toEqual([['error']]);
+    expect(noteSaved).not.toHaveBeenCalled();
   });
 
   it("deletes a selected Bullet's text on Backspace without touching the others", async () => {

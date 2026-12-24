@@ -173,4 +173,19 @@ describe('backupWhen', () => {
       backupWhen(madeAt, new Date(2026, 11, 23, 15), { locale: 'en-GB', uses24hourClock: true }),
     ).toBe(text),
   );
+
+  it('starts lower case inside a sentence', () => {
+    const inline = (day: number) =>
+      backupWhen(
+        new Date(2026, 11, day, 14, 32),
+        new Date(2026, 11, 23, 15),
+        { locale: 'en-GB', uses24hourClock: true },
+        { inline: true },
+      );
+    expect([23, 22, 12].map(inline)).toEqual([
+      'today at 14:32',
+      'yesterday at 14:32',
+      '12 Dec at 14:32',
+    ]);
+  });
 });

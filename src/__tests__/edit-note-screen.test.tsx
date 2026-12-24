@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Alert } from 'react-native';
 
 import CaptureScreen from '../../app/capture';
+import { noteSaved } from '@/backup/noteSaved';
 import { getFriend } from '@/db/friends';
 import { deleteNote, getNote, updateNote, type NoteToEdit } from '@/db/notes';
 import { listTagUses } from '@/db/tags';
@@ -36,6 +37,7 @@ jest.mock('@/db/notes', () => ({
 jest.mock('@/db/tags', () => ({ listTagUses: jest.fn() }));
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
+jest.mock('@/backup/noteSaved', () => ({ noteSaved: jest.fn() }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 
 const stored: NoteToEdit = {
@@ -110,6 +112,7 @@ it('saves which Bullet each text is, with new ones added by Return', async () =>
     ],
   });
   expect(mockShowSnackbar).toHaveBeenCalledWith('Note saved');
+  expect(noteSaved).toHaveBeenCalledWith(mockDb);
 });
 
 it('keeps the text when saving fails', async () => {
@@ -122,6 +125,7 @@ it('keeps the text when saving fails', async () => {
   ).toBeOnTheScreen();
   expect(screen.getByTestId('bullet-0').props.value).toBe('Loves blues');
   expect(mockRouter.back).not.toHaveBeenCalled();
+  expect(noteSaved).not.toHaveBeenCalled();
 });
 
 it('lets a Standalone note change its date, but not a Meetup note', async () => {

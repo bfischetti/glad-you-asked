@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef } from 'react';
 
+import { noteSaved } from '@/backup/noteSaved';
 import { notesSavedMessage } from '@/i18n/labels';
 
 import type { CapturedNote } from './CaptureSequence';
@@ -15,6 +17,7 @@ export function useCaptureRun(
   friends: number,
   write: (note: CapturedNote) => Promise<string | null>,
 ) {
+  const db = useSQLiteContext();
   const router = useRouter();
   const showSnackbar = useSnackbar();
   /** How many Notes were really saved: an empty one isn't. */
@@ -35,8 +38,10 @@ export function useCaptureRun(
   const close = useCallback(() => {
     const message = notesSavedMessage(saved.current, friends);
     if (message) showSnackbar(message);
+    // Not after each one: the backup would miss the Notes that follow for an hour.
+    if (saved.current > 0) noteSaved(db);
     router.back();
-  }, [friends, router, showSnackbar]);
+  }, [db, friends, router, showSnackbar]);
 
   return { save, close };
 }

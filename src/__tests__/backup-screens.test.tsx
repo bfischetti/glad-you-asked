@@ -5,7 +5,7 @@ import BackupScreen from '../../app/settings/backup';
 import BackupModeScreen from '../../app/settings/backup/mode';
 import { onBackupsChanged, turnOnPlainBackups } from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
-import { getBackupMode, getLastSnapshotAt } from '@/db/settings';
+import { getBackupMode, getLastSnapshotAt, getSnapshotFailedAt } from '@/db/settings';
 import { haptic } from '@/ui/haptics';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
@@ -29,7 +29,11 @@ jest.mock('@/i18n/device', () => ({
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
-jest.mock('@/db/settings', () => ({ getBackupMode: jest.fn(), getLastSnapshotAt: jest.fn() }));
+jest.mock('@/db/settings', () => ({
+  getBackupMode: jest.fn(),
+  getLastSnapshotAt: jest.fn(),
+  getSnapshotFailedAt: jest.fn(),
+}));
 jest.mock('@/backup/backups', () => ({
   turnOnPlainBackups: jest.fn(),
   onBackupsChanged: jest.fn(),
@@ -60,6 +64,7 @@ beforeEach(() => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(onBackupsChanged).mockReturnValue(() => {});
   jest.mocked(turnOnPlainBackups).mockResolvedValue();
+  jest.mocked(getSnapshotFailedAt).mockResolvedValue(null);
   stored(null, 0);
 });
 
@@ -86,8 +91,32 @@ describe('Settings → Backup', () => {
     }
     expect(screen.getByText(/^The last 10 are kept, on this phone only\./)).toBeOnTheScreen();
     expect(screen.queryByText(/^Your notes are only/)).toBeNull();
+    expect(screen.getByText(/^A backup is made after you write a note/)).toBeOnTheScreen();
+    expect(screen.queryByText(/failed/)).toBeNull();
     await fireEvent.press(await toggle());
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('says when the last one failed, and still shows the last good one', async () => {
+    stored('plain', 3);
+    const failedAt = new Date(madeAt);
+    failedAt.setHours(16, 5);
+    jest.mocked(getSnapshotFailedAt).mockResolvedValue(failedAt);
+    await render(<BackupScreen />);
+    expect(
+      await screen.findByText(
+        "Last backup failed, today at 16:05. It'll try again after your next note.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Try again')).toBeNull();
+    expect(screen.getByLabelText('Last backup, Today at 14:32')).toBeOnTheScreen();
+  });
+
+  it('says nothing of an old failure while backups are off', async () => {
+    jest.mocked(getSnapshotFailedAt).mockResolvedValue(madeAt);
+    await render(<BackupScreen />);
+    expect(await toggle()).not.toBeChecked();
+    expect(screen.queryByText(/failed/)).toBeNull();
   });
 
   it('shows no switch until it knows whether backups are on', async () => {

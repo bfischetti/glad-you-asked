@@ -2,13 +2,23 @@
 import { initDatabase } from '@/db';
 import { addFriend, listFriends } from '@/db/friends';
 import { restoreNotebook, SCHEMA_VERSION } from '@/db/notebook';
-import { getBackupMode, getLastSnapshotAt } from '@/db/settings';
+import {
+  getBackupMode,
+  getLastSnapshotAt,
+  getSnapshotFailedAt,
+  setBackupMode,
+} from '@/db/settings';
 import { openTestDatabase } from '@/db/testing/node-sqlite';
 import { decodePayload } from '@/domain/notebookPayload';
 import { decodeSnapshot } from '@/domain/snapshot';
 import { snapshotFileName, snapshotTimeFromName } from '@/domain/snapshotSchedule';
 
-import { onBackupsChanged, takeSnapshot, turnOnPlainBackups } from '../backups';
+import {
+  onBackupsChanged,
+  takeAutomaticSnapshot,
+  takeSnapshot,
+  turnOnPlainBackups,
+} from '../backups';
 import type { BackupTarget } from '../target';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.2.3' }));
@@ -150,5 +160,73 @@ describe('turnOnPlainBackups', () => {
     jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
     await expect(turnOnPlainBackups(db, target)).rejects.toThrow('full');
     expect(await getBackupMode(db)).toBeNull();
+  });
+});
+
+describe('takeAutomaticSnapshot', () => {
+  /** Backups turned on at `start`, with the Snapshot that takes. */
+  async function backedUp() {
+    const db = await emptyNotebook();
+    const memory = memoryTarget();
+    await turnOnPlainBackups(db, memory.target);
+    const saveNoteAt = async (minute: number) => {
+      jest.setSystemTime(minutes(minute));
+      await takeAutomaticSnapshot(db, memory.target);
+    };
+    return { db, ...memory, saveNoteAt };
+  }
+
+  it('takes one when the last is an hour old, and none before', async () => {
+    const { names, saveNoteAt } = await backedUp();
+    await saveNoteAt(1);
+    await saveNoteAt(59);
+    expect(names()).toEqual([nameAt(0)]);
+    await saveNoteAt(60);
+    expect(names()).toEqual([nameAt(0), nameAt(60)]);
+    await saveNoteAt(119);
+    expect(names()).toHaveLength(2);
+  });
+
+  it('never takes one while backups are off', async () => {
+    const db = await emptyNotebook();
+    const { target } = memoryTarget();
+    await takeAutomaticSnapshot(db, target);
+    expect(target.upload).not.toHaveBeenCalled();
+    expect(await getSnapshotFailedAt(db)).toBeNull();
+  });
+
+  it('never writes a Not encrypted one in Encrypted mode', async () => {
+    const { db, names, saveNoteAt } = await backedUp();
+    await setBackupMode(db, 'encrypted');
+    await saveNoteAt(60);
+    expect(names()).toHaveLength(1);
+  });
+
+  it('takes one for several Notes saved together', async () => {
+    const { db, target, names } = await backedUp();
+    jest.setSystemTime(minutes(60));
+    await Promise.all([1, 2, 3].map(() => takeAutomaticSnapshot(db, target)));
+    expect(names()).toHaveLength(2);
+  });
+
+  it('remembers when it failed without rejecting, tries at the next Note, and then forgets', async () => {
+    const { db, target, names, saveNoteAt } = await backedUp();
+    const heard = jest.fn();
+    const stop = onBackupsChanged(heard);
+    jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
+    await saveNoteAt(60);
+    expect(await getSnapshotFailedAt(db)).toEqual(minutes(60));
+    expect(await getLastSnapshotAt(db)).toEqual(start);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await saveNoteAt(61);
+    expect(names()).toEqual([nameAt(0), nameAt(61)]);
+    expect(await getSnapshotFailedAt(db)).toBeNull();
+    stop();
+  });
+
+  it('keeps the newest 10', async () => {
+    const { names, saveNoteAt } = await backedUp();
+    for (let hour = 1; hour <= 11; hour++) await saveNoteAt(hour * 60);
+    expect(names()).toEqual(Array.from({ length: 10 }, (_, i) => nameAt((i + 2) * 60)));
   });
 });

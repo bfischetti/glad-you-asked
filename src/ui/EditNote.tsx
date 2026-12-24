@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { noteSaved } from '@/backup/noteSaved';
 import { getNote, updateNote, type NoteToEdit } from '@/db/notes';
 import type { LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
@@ -60,6 +61,7 @@ export function EditNote({ noteId }: { noteId: string }) {
             haptic('error');
             throw error;
           }
+          noteSaved(db);
           haptic('success');
           showSnackbar(t('snackbar.noteSaved'));
           close();

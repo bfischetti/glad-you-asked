@@ -90,8 +90,12 @@ describe('Settings', () => {
     expect(mockPush).toHaveBeenCalledWith('/settings/backup');
     await unmount();
     db.rows.set('backup_mode', 'plain');
-    await render(<SettingsScreen />);
+    const { unmount: close } = await render(<SettingsScreen />);
     expect(await screen.findByLabelText('Backup, Not encrypted')).toBeOnTheScreen();
+    await close();
+    db.rows.set('backup_failed_at', '2026-12-23T10:00:00.000Z');
+    await render(<SettingsScreen />);
+    expect(await screen.findByLabelText('Backup, Last backup failed')).toBeOnTheScreen();
   });
 
   it('says reminders are off, opens the phone settings, and notices them back on', async () => {
