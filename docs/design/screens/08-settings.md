@@ -51,13 +51,13 @@ Tapping a row opens a picker:
 - Changing a setting applies to Meetups saved or edited afterwards. Footer note in the picker: "Already planned meetups keep their reminders." (Rescheduling everything is not in v1 per DECISIONS: reminders are rescheduled only when a Meetup is edited.)
 - If notification permission is denied: a row above the group: "🔕 Reminders are off for this app." [Open phone settings] (deep-link via `Linking.openSettings()`).
 
-## Backup / App lock placeholders (M1)
+## Backup and App lock
 
-Disabled rows reading "Coming soon" so the structure is visible. M2 replaces them; a separate spec will cover the Backup flow (mode choice, Recovery phrase, Export, Restore) and App lock.
+In M1, disabled rows reading "Coming soon" so the structure is visible. M2 replaces them: Backup opens its own screen ([11](./11-backup.md)), and App lock is a switch with a footer ([14](./14-app-lock.md)).
 
 ## About
 - Version: app version + build number.
-- Footer copy: "Your notes stay on this phone."
+- Footer copy: "Your notes stay on this phone." True in M2 as well; M3's cloud backups must change it.
 
 ## States
 

@@ -71,6 +71,18 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - **M2** writes snapshots to the app's own storage and delivers export/restore from file. **M3** adds iCloud Drive (iOS) and Google Drive appdata (Android) as `BackupTarget`s.
 - A human-readable (Markdown/JSON) export is **out of v1** (later idea).
 
+Confirmed for the M2 screens (PR #97; details in `docs/design/screens/11`–`14`):
+
+- **Where Snapshots go on iOS:** a folder excluded from the phone's iCloud backup, like the notebook's, not the app's document directory. Not encrypted Snapshots must not leave the phone by themselves.
+- **Backups are on only once the first Snapshot is written.** If it fails, they stay off (or in the old mode), with a retry. A new Recovery phrase also counts only from then: if the owner leaves first, it is dropped with its key, and after a reset the old one stays.
+- Until M3, the Backup screen says that Snapshots are on this phone only and go with it.
+- **View recovery phrase** shows while backups are on and a phrase is stored, in either mode. **Reset recovery phrase** shows only in Encrypted mode.
+- **The first-launch screen** counts as answered on "Start fresh" or a finished restore. Cancelling a restore comes back to it.
+- **Restore's confirmation** also says so when it will change the backup mode or the stored phrase.
+- **A first Snapshot is taken right after a restore**, in the restored mode. If only that fails, the notebook stays restored and backups are off.
+- **Reinstalling on iOS:** on the first launch with a new, empty notebook, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
+- **App lock when the phone no longer has a passcode:** the app stays locked and asks for one to be set in the phone's settings. It never unlocks by itself.
+
 ## App lock (M2)
 
 - Biometrics with fallback to the **device passcode** (via `expo-local-authentication`), not an app-specific PIN.

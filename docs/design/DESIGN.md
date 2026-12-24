@@ -198,6 +198,8 @@ Use **Ionicons** from `@expo/vector-icons` (ships with Expo, no extra dependency
 | Delete | `trash-outline` in `danger` | Menu action |
 | Notifications off hint | `notifications-off-outline` | |
 | Error | `alert-circle-outline` in `danger` | |
+| App lock | `lock-closed-outline` | Lock screen only, never for Sensitive or encrypted backups |
+| Choose a file | `folder-open-outline` | Restore from backup |
 
 ## 8. Motion and haptics
 
@@ -285,7 +287,7 @@ Pill, 36 high, `label` text. Unselected: `surfaceMuted` fill, `text`. Selected /
 ### Sheets and dialogs
 
 - **Sheets** for short forms (Relation edit, Spoke on date, Meetup friend picker). iOS: native page sheet with grabber. Android: modal bottom sheet. Top corners `radius.lg`.
-- **Dialogs** only for destructive confirmation. Use native `Alert` (iOS) / Material dialog (Android). The destructive button is labelled with the verb ("Delete"), styled destructive on iOS, `danger` text on Android, and is never the default.
+- **Dialogs** only for destructive confirmation, plus two M2 cases: accepting backups without encryption, and explaining that the phone needs a passcode. Use native `Alert` (iOS) / Material dialog (Android). The destructive button is labelled with the verb ("Delete"), styled destructive on iOS, `danger` text on Android, and is never the default.
 
 ### Snackbar
 
@@ -350,7 +352,17 @@ Home (index)
 ├── Meetup create (modal) / Meetup edit /meetup/[id] (modal)
 ├── Archived friends /archived
 └── Settings /settings
-      └── Notification timings (inline pickers)
+      ├── Notification timings (inline pickers)
+      └── Backup /settings/backup
+            ├── Backup mode ──► Recovery phrase: show ► check (modal)
+            ├── View recovery phrase
+            └── Restore from backup (modal) ──► Home
+
+First launch, empty notebook:
+  Welcome ──► Start fresh ──► Home
+          └─► Restore from backup (modal) ──► Home
+
+With App lock on, the lock screen covers all of the above until unlocked.
 
 From notifications:
   Before, one Friend ──► Brief
@@ -372,6 +384,10 @@ From notifications:
 | 08 | Settings | [screens/08-settings.md](./screens/08-settings.md) |
 | 09 | Archive, delete, archived friends, rename | [screens/09-archive-delete.md](./screens/09-archive-delete.md) |
 | 10 | Notifications | [screens/10-notifications.md](./screens/10-notifications.md) |
+| 11 | Settings → Backup, mode, export (M2) | [screens/11-backup.md](./screens/11-backup.md) |
+| 12 | Recovery phrase: show, check, view, reset (M2) | [screens/12-recovery-phrase.md](./screens/12-recovery-phrase.md) |
+| 13 | First launch, Restore from backup (M2) | [screens/13-restore.md](./screens/13-restore.md) |
+| 14 | App lock (M2) | [screens/14-app-lock.md](./screens/14-app-lock.md) |
 | — | All copy | [copy.md](./copy.md) |
 
 ### Reading the wireframes
