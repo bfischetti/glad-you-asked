@@ -67,6 +67,7 @@ Components use **roles**, never raw hex. All text roles meet WCAG AA (4.5:1) aga
 | `textPlaceholder` | `#70675E` | `#988E83` | Input placeholders |
 | `accent` | `#A84B24` | `#E8916A` | Primary button fill, focused outline |
 | `onAccent` | `#FFFFFF` | `#1A1714` | Text/icon on `accent` |
+| `switchThumb` | `#FFFFFF` | `#F2ECE4` | Thumb of a switch that is on (Android; iOS always has a white one) |
 | `accentText` | `#A04620` | `#EE9C77` | Links, text buttons, selected chip text |
 | `accentSoft` | `#F6E4D9` | `#47302A` | Selected chips, picked Friends, today's Meetup |
 | `accentPressed` | `#8E3D1B` | `#D27C55` | Pressed primary button |
@@ -94,6 +95,8 @@ Components use **roles**, never raw hex. All text roles meet WCAG AA (4.5:1) aga
 | borderStrong / surface (non-text, ≥3) | 3.6 | 3.5 |
 
 All 34 role pairs used in the specs were checked (≥4.5 for text, ≥3 for non-text). If you change a token, re-check its pairs.
+
+**One exception:** in dark, `switchThumb` is 2.1 against its `accent` track. It is 15.2 against the background and larger than the track, so its shape is clear, and on or off is shown by its position and the track (7.4 against the background). Don't use `onAccent` for it: in dark that is the background's colour, and the thumb disappears.
 
 ### Rules
 
@@ -321,7 +324,7 @@ Same layout and copy on both; platform-native chrome where it differs.
 | Pressed feedback | `surfacePressed` highlight | Ripple in `surfacePressed` |
 | Date / time pickers | Native inline / compact `DateTimePicker` | Native Material date then time dialogs |
 | Swipe actions on rows | None in v1 (discoverability; menus suffice) | None |
-| Switches | Native `Switch`, `accent` track on | Native `Switch`, `accent` track on |
+| Switches | Native `Switch`, `accent` track on | Native `Switch`, `accent` track and `switchThumb` on |
 | Haptics | Taptic as in §8 | Same intents; skip if device has none |
 | Notification permission | Asked on first Meetup save | Same (Android 13+ runtime permission) |
 
