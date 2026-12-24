@@ -39,7 +39,7 @@ interface ICloudBackups {
   /** The whole file or nothing. Resolves when it is on this phone; iCloud uploads it later. */
   write(name: string, file: Uint8Array): Promise<void>;
   /** Also the files another phone made. Rejects if iCloud doesn't answer in time. */
-  list(): Promise<{ name: string; isUploaded: boolean; uploadError?: 'full' | 'failed' }[]>;
+  list(): Promise<{ name: string; isUploaded: boolean; uploadError?: 'full' | 'offline' | 'failed' }[]>;
   /** Downloads the file first if it is only in iCloud. */
   read(name: string): Promise<Uint8Array>;
   delete(name: string): Promise<void>;

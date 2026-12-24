@@ -37,6 +37,8 @@ import {
 import { offeredCloud, type Cloud } from '../cloud';
 import { copyToCloud } from '../cloudCopy';
 import { CloudError } from '../cloudError';
+import { fakeICloud } from '../icloud/fakeICloud';
+import { icloudBackupTarget } from '../icloud/icloudBackupTarget';
 import { connectCloud, saveToPhoneOnly, signOutIfUnused, startCopying } from '../place';
 import type { BackupTarget } from '../target';
 
@@ -98,6 +100,7 @@ beforeEach(async () => {
   jest.mocked(offeredCloud).mockReturnValue({
     place: 'google',
     target: drive.target,
+    sendsLater: false,
     isUsable: async () => true,
     connect,
     disconnect,
@@ -383,5 +386,108 @@ describe('while the app is open', () => {
     startCopying(db, phone.target);
     expect(mockListen).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+describe('iCloud, which sends a file later by itself', () => {
+  let fake: ReturnType<typeof fakeICloud>;
+  const flush = () => jest.advanceTimersByTimeAsync(0);
+  const names = () => [...fake.files.keys()];
+  const waiting = async () => (await getWaitingCopy(db)) !== null;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    fake = fakeICloud();
+    connect.mockResolvedValue({ result: 'connected', email: null });
+    jest.mocked(offeredCloud).mockReturnValue({
+      place: 'icloud',
+      target: icloudBackupTarget(fake.icloud),
+      sendsLater: true,
+      isUsable: async () => fake.available,
+      connect,
+      disconnect,
+    });
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  /** Chosen, with a copy that iOS hasn't sent within a minute. */
+  async function unsent(mode: 'plain' | 'encrypted' = 'plain') {
+    if (mode === 'plain') await turnOnPlainBackups(db, phone.target);
+    else await startWithNewPhrase(db, phone.target, phrase);
+    await savingToCloud();
+    await jest.advanceTimersByTimeAsync(62_000);
+    expect(await getArrivedCopy(db)).toBeNull();
+    expect(names()).toHaveLength(1);
+  }
+
+  it('keeps a copy that is still being sent, and notices when it has arrived', async () => {
+    await unsent();
+    await settled();
+    expect(fake.writes).toBe(1);
+    expect(await waiting()).toBe(true);
+    fake.send();
+    await settled();
+    expect(fake.writes).toBe(1);
+    expect(await getArrivedCopy(db)).toMatchObject({ mode: 'plain' });
+    expect(await waiting()).toBe(false);
+  });
+
+  it('replaces one that was never sent when there is a newer one', async () => {
+    await unsent();
+    const [old] = names();
+    await jest.advanceTimersByTimeAsync(5000);
+    await takeSnapshotToExport(db, phone.target);
+    await flush();
+    expect(names()).toHaveLength(1);
+    expect(names()).not.toContain(old);
+  });
+
+  it.each([
+    ['Encrypted', () => startWithNewPhrase(db, phone.target, phrase), 'encrypted'],
+    ['this phone only', () => saveToPhoneOnly(db, phone.target), undefined],
+  ] as const)('takes an unsent Not encrypted one back for %s', async (_, change, left) => {
+    await unsent();
+    await jest.advanceTimersByTimeAsync(5000);
+    await change();
+    await flush();
+    expect(names().map((name) => readCloudFileName(name)!.mode)).toEqual(left ? [left] : []);
+  });
+
+  it('goes on after a delete without an answer, and takes the file back later', async () => {
+    await unsent();
+    const stuck = jest.spyOn(fake.icloud, 'delete').mockReturnValue(new Promise(() => {}));
+    await jest.advanceTimersByTimeAsync(5000);
+    await startWithNewPhrase(db, phone.target, phrase);
+    await jest.advanceTimersByTimeAsync(60_000);
+    // Nothing goes before the Not encrypted one is gone.
+    expect(names().map((name) => readCloudFileName(name)!.mode)).toEqual(['plain']);
+    stuck.mockRestore();
+    void copyToCloud(db, phone.target);
+    await flush();
+    expect(names().map((name) => readCloudFileName(name)!.mode)).toEqual(['encrypted']);
+  });
+
+  it('goes by what is in iCloud when the app opens: it may be emptied, or another account', async () => {
+    await unsent();
+    fake.send();
+    await settled();
+    expect(await getArrivedCopy(db)).not.toBeNull();
+    fake.files.clear();
+    startCopying(db, phone.target);
+    await flush();
+    expect(await getArrivedCopy(db)).toBeNull();
+  });
+
+  it('does not count one that is only in the folder on this phone', async () => {
+    await unsent();
+    await setUnsettledFile(db, null);
+    await connectCloud(db);
+    expect(await getArrivedCopy(db)).toBeNull();
+    fake.send();
+    await connectCloud(db);
+    expect(await getArrivedCopy(db)).not.toBeNull();
   });
 });

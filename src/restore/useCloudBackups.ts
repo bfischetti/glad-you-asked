@@ -1,5 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { offeredCloud, type Cloud, type CloudPlace } from '@/backup/cloud';
 import { thisPhoneId } from '@/backup/cloudCopy';
@@ -15,8 +16,8 @@ export interface CloudBackup extends RestorableBackup {
   readonly ownName: string | null;
 }
 
-/** `connect`: signing in comes first, and only a tap may start that. */
-type Found = 'connect' | 'looking' | 'failed' | readonly CloudBackup[];
+/** `connect`: signing in comes first, and only a tap may start that. `off`: iCloud Drive is. */
+type Found = 'connect' | 'off' | 'looking' | 'failed' | readonly CloudBackup[];
 
 /** The Snapshots in the owner's cloud, of all their phones, newest first. Null without a cloud. */
 export function useCloudBackups(): {
@@ -31,6 +32,14 @@ export function useCloudBackups(): {
     if (cloud) void list(db, cloud).then(setFound);
   }, [cloud, db]);
   useEffect(read, [read]);
+  // iCloud Drive can be turned on meanwhile, and a new iPhone hears about its files little by little.
+  useEffect(() => {
+    if (cloud?.place !== 'icloud') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') read();
+    });
+    return () => sub.remove();
+  }, [cloud, read]);
   if (!cloud) return null;
   return {
     place: cloud.place,
@@ -44,8 +53,11 @@ export function useCloudBackups(): {
 
 /** Never rejects. */
 async function list(db: SqlDatabase, cloud: Cloud): Promise<Found> {
+  const noAccess = cloud.place === 'icloud' ? 'off' : 'connect';
   try {
-    if ((await getCloudAccount(db)) === null) return 'connect';
+    const hasAccess =
+      cloud.place === 'icloud' ? await cloud.isUsable() : (await getCloudAccount(db)) !== null;
+    if (!hasAccess) return noAccess;
     const phone = await thisPhoneId(db);
     return (await cloud.target.listBackups())
       .map(({ name, createdAt }) => {
@@ -59,6 +71,6 @@ async function list(db: SqlDatabase, cloud: Cloud): Promise<Found> {
       })
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   } catch (error) {
-    return error instanceof CloudError && error.problem === 'accessLost' ? 'connect' : 'failed';
+    return error instanceof CloudError && error.problem === 'accessLost' ? noAccess : 'failed';
   }
 }

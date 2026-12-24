@@ -51,6 +51,7 @@
       "@react-native-community/datetimepicker",
       "./plugins/withAndroidAccent",
       "./plugins/withFontScaleInPlace",
+      "./plugins/withICloudBackups",
       [
         "expo-notifications",
         {

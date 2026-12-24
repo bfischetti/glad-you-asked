@@ -8,13 +8,14 @@ const PROBLEMS: readonly CloudProblem[] = ['accessLost', 'full', 'offline', 'fai
 const SLOW_MS = 8000;
 
 /**
- * For design and QA, until the owner has a Google client ID: a Google Drive that is a folder on the
- * phone. Only in development, with `EXPO_PUBLIC_PRETEND_CLOUD` set when Metro starts. The README
- * lists its values.
+ * For design and QA, until the owner has the accounts: an iCloud Drive or Google Drive that is a
+ * folder on the phone. Only in development, with `EXPO_PUBLIC_PRETEND_CLOUD` set when Metro starts.
+ * The README lists its values.
  */
 export function pretendCloud(): Cloud | null {
   const scenario = process.env.EXPO_PUBLIC_PRETEND_CLOUD;
-  if (!__DEV__ || !scenario || Platform.OS !== 'android') return null;
+  if (!__DEV__ || !scenario) return null;
+  const isIphone = Platform.OS === 'ios';
 
   const folder = folderBackupTarget('PretendCloud');
   const problem = PROBLEMS.find((known) => known === scenario);
@@ -24,7 +25,8 @@ export function pretendCloud(): Cloud | null {
     return work();
   };
   return {
-    place: 'google',
+    place: isIphone ? 'icloud' : 'google',
+    sendsLater: false,
     target: {
       async upload(name, file, signal) {
         await answer(async () => {});
@@ -45,8 +47,10 @@ export function pretendCloud(): Cloud | null {
         if (stored.some((file) => file.name === name)) await folder.delete(name);
       },
     },
-    isUsable: async () => scenario !== 'noServices',
+    // iCloud Drive that is off is the iPhone's way of having lost access.
+    isUsable: async () => scenario !== (isIphone ? 'accessLost' : 'noServices'),
     async connect() {
+      if (isIphone) return { result: 'connected', email: null };
       if (scenario === 'cancelled' || scenario === 'notAllowed') return { result: scenario };
       if (scenario === 'offline' || scenario === 'failed') {
         throw new CloudError(scenario, 'pretended');

@@ -23,7 +23,7 @@ import {
 } from '@/domain/snapshotSchedule';
 
 import { backupsChanged } from './changes';
-import { offeredCloud } from './cloud';
+import { offeredCloud, type Cloud } from './cloud';
 import { CloudError } from './cloudError';
 import type { BackupTarget } from './target';
 
@@ -50,7 +50,7 @@ export async function copyNewSnapshot(
  * rejects: the notebook is safe on this phone, and what went wrong is kept for Settings → Backup.
  */
 export async function copyToCloud(db: SqlDatabase, phone: BackupTarget): Promise<void> {
-  const cloud = offeredCloud()?.target;
+  const cloud = offeredCloud();
   if (!cloud) return;
   const current = sending;
   if (current && !(await isAllowed(db, current.copy).catch(() => false))) current.abort.abort();
@@ -80,10 +80,10 @@ export async function lookForArrived(db: SqlDatabase): Promise<void> {
   queue = queue
     .then(async () => {
       const [phoneId, unsettled] = [await thisPhoneId(db), await getUnsettledFile(db)];
-      const own = (await cloud.listBackups()).flatMap(({ name, createdAt }) => {
+      const own = (await cloud.listBackups()).flatMap(({ name, createdAt, arrived = true }) => {
         const file = readCloudFileName(name);
         // One that may still be taken back doesn't count.
-        if (file?.phone !== phoneId || name === unsettled) return [];
+        if (file?.phone !== phoneId || !arrived || name === unsettled) return [];
         return [{ at: createdAt, mode: file.mode }];
       });
       own.sort((a, b) => b.at.getTime() - a.at.getTime());
@@ -94,35 +94,36 @@ export async function lookForArrived(db: SqlDatabase): Promise<void> {
   await queue;
 }
 
-async function copyWaiting(
-  db: SqlDatabase,
-  phone: BackupTarget,
-  cloud: BackupTarget,
-): Promise<void> {
-  await takeBackUnsettled(db, cloud);
+async function copyWaiting(db: SqlDatabase, phone: BackupTarget, cloud: Cloud): Promise<void> {
+  const { target, sendsLater } = cloud;
+  const phoneId = await thisPhoneId(db);
   const copy = await getWaitingCopy(db);
-  if (!copy) return;
-  if (!(await isAllowed(db, copy))) return forgetWaitingCopy(db, copy.name);
+  const cloudName = copy && cloudFileName(copy.name, phoneId, copy.mode);
+  const allowed = copy !== null && (await isAllowed(db, copy));
+  /** It is there already, and the system is still sending it. */
+  const onItsWay = sendsLater && allowed && (await getUnsettledFile(db)) === cloudName;
+  if (!onItsWay) await takeBackUnsettled(db, target);
+  if (!copy || !cloudName) return;
+  if (!allowed) return forgetWaitingCopy(db, copy.name);
 
   const file = await phone.download(copy.name);
-  const phoneId = await thisPhoneId(db);
-  const cloudName = cloudFileName(copy.name, phoneId, copy.mode);
   const abort = new AbortController();
   sending = { copy, abort };
-  backupsChanged();
+  // Only looking how it goes, every minute, isn't worth showing.
+  if (!onItsWay) backupsChanged();
   try {
     await setUnsettledFile(db, cloudName);
     // The owner may have changed their mind meanwhile.
-    if (await isAllowed(db, copy)) await cloud.upload(cloudName, file, abort.signal);
+    if (await isAllowed(db, copy)) await target.upload(cloudName, file, abort.signal);
   } finally {
     sending = null;
   }
-  if (!(await isAllowed(db, copy))) return takeBackUnsettled(db, cloud);
+  if (!(await isAllowed(db, copy))) return takeBackUnsettled(db, target);
 
   const { name, mode } = copy;
   await setArrivedCopy(db, { name, mode, at: snapshotTimeFromName(name) ?? new Date() });
   // It has arrived. Any left over are deleted after the next one.
-  await deleteOld(cloud, cloudName, phoneId).catch(() => {});
+  await deleteOld(target, cloudName, phoneId).catch(() => {});
 }
 
 /** Only while backups are on and go there. Not encrypted ones only while that is the mode. */

@@ -26,6 +26,15 @@ it('is only there in development, when asked for', () => {
   expect(pretendCloud()).toBeNull();
 });
 
+it('is the one of the phone', async () => {
+  expect(pretendCloud()!.place).toBe('google');
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  expect(pretendCloud()!.place).toBe('icloud');
+  expect(await pretendCloud()!.isUsable()).toBe(true);
+  process.env.EXPO_PUBLIC_PRETEND_CLOUD = 'accessLost';
+  expect(await pretendCloud()!.isUsable()).toBe(false);
+});
+
 it.each(['accessLost', 'full', 'offline', 'failed'] as const)('can be %s', async (problem) => {
   process.env.EXPO_PUBLIC_PRETEND_CLOUD = problem;
   await expect(pretendCloud()!.target.upload('x', new Uint8Array())).rejects.toMatchObject({

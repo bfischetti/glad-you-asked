@@ -24,12 +24,14 @@ export async function readCloudState(db: SqlDatabase, mode: BackupMode | null) {
     getWaitingCopy(db),
     getCloudProblem(db),
   ]);
+  // Known at once, not only when a copy fails.
+  const isOff = cloud.place === 'icloud' && saved === 'cloud' && !(await cloud.isUsable());
   const progress = {
     copying: isCopying(),
-    trouble,
+    trouble: isOff ? 'accessLost' : trouble,
     arrivedAt: arrived?.at ?? null,
     waitingSince: waiting?.since ?? null,
-  };
+  } as const;
   const inUse = saved === 'cloud' && mode !== null;
   return {
     place: cloud.place,

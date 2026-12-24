@@ -17,10 +17,12 @@ export async function connectOrExplain(
       problem: result === 'notAllowed' ? t('backup.google.noPermission') : null,
     };
   } catch (error) {
-    const offline = error instanceof CloudError && error.problem === 'offline';
+    const why = error instanceof CloudError ? error.problem : 'failed';
+    // Only on an iPhone: Google's sign-in is what gives access.
+    if (why === 'accessLost') return { connected: false, problem: t('backup.place.icloudOff') };
     return {
       connected: false,
-      problem: t(offline ? 'backup.google.offline' : 'backup.google.failed'),
+      problem: t(why === 'offline' ? 'backup.google.offline' : 'backup.google.failed'),
     };
   }
 }
