@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { AppState, type NativeEventSubscription } from 'react-native';
+import { AppState, type NativeEventSubscription, Platform } from 'react-native';
 
 import { onFollowUpsChanged } from '@/db/followUpChanges';
 import type { MeetupsAfterDelete } from '@/db/friends';
@@ -302,7 +302,13 @@ async function schedule(
   const osId = await Notifications.scheduleNotificationAsync({
     identifier: osIdOf(meetup.id, kind),
     // No title: the phone shows the app's name.
-    content: { body, data: { ...data }, sound: true, threadIdentifier: meetup.id },
+    content: {
+      body,
+      data: { ...data },
+      sound: true,
+      // Not on Android: expo-notifications adds a summary there, and tapping it does nothing.
+      ...(Platform.OS === 'ios' && { threadIdentifier: meetup.id }),
+    },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: firesAt,

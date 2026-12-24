@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import { initDatabase } from '@/db';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
@@ -139,6 +140,25 @@ describe('scheduleReminders', () => {
     const sent = JSON.stringify(jest.mocked(Notifications.scheduleNotificationAsync).mock.calls);
     expect(sent).not.toMatch(/IVF|results|Secret/);
   });
+
+  it.each(['ios', 'android'] as const)(
+    'groups the two of a Meetup on iPhone only: %s',
+    async (os) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      const { db, ana, plan } = await notebook();
+      const id = await plan(at(24, 19), ana);
+      await scheduleReminders(db, id);
+      platform.restore();
+      const contents = jest
+        .mocked(Notifications.scheduleNotificationAsync)
+        .mock.calls.map(([{ content }]) => content);
+      expect(contents).toHaveLength(2);
+      for (const content of contents) {
+        if (os === 'ios') expect(content.threadIdentifier).toBe(id);
+        else expect(content).not.toHaveProperty('threadIdentifier');
+      }
+    },
+  );
 
   it('uses the timings from Settings', async () => {
     const { db, ana, plan } = await notebook();
