@@ -7,7 +7,8 @@ Routes: `app/recovery-phrase/new.tsx` and `confirm.tsx` as one modal stack; `app
 ## Rules for every screen that shows or takes the words
 
 - Never logged, never in an error report, never in a route param. Pass the phrase in memory.
-- Hidden in the app switcher whether or not App lock is on, with the cover from [14](./14-app-lock.md). On Android, screenshots are blocked too (the same window flag); iOS can't block them.
+- Hidden in the app switcher whether or not App lock is on, with the cover from [14](./14-app-lock.md). iOS also blurs the app behind the cover, in case the cover comes late.
+- Screenshots are blocked on both platforms while the words are shown or typed, and work again after leaving (`expo-screen-capture`).
 - Words can't be selected and there is no Copy button: a clipboard may sync to other devices.
 - While these screens or Restore are open, a tapped notification waits, as it does for forms. Add their routes to the list in `NotificationTaps.tsx`, or a Brief could open on top of the words.
 - **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. On the first launch with a new, empty notebook, clear any phrase or key left by the deleted install, before anything can use it (#36). Android already does this on uninstall, and the words on paper still open the old backups.
@@ -88,7 +89,7 @@ Opened from Continue on the Mode screen ([11](./11-backup.md)) when no phrase is
 
 ## Leaving before the end
 
-Cancel, Android back, or swiping the modal down, on either step, including after a failed first backup. Always asks, because words already on paper would stop being valid:
+Cancel or Android back, on either step, including after a failed first backup. (On iOS, swiping the modal down does nothing, as on Capture.) Leaving always asks, because words already on paper would stop being valid:
 
 > **Stop setting this up?**
 > The words you've seen won't work. You'll get new ones next time.
@@ -98,15 +99,17 @@ Cancel, Android back, or swiping the modal down, on either step, including after
 
 ## View recovery phrase (#37)
 
-- Row on Backup, shown while backups are on and a phrase is stored: in Encrypted mode, and in Not encrypted mode after leaving Encrypted, because older encrypted backups still need it. Hidden when no phrase is stored, and while backups are off (DECISIONS.md).
+- Row on Backup, shown while backups are on and a phrase is stored: in Encrypted mode, and in Not encrypted mode after leaving Encrypted, because older encrypted backups still need it. Hidden when no phrase is stored or it can't be read, and while backups are off (DECISIONS.md).
 - Tapping always asks for biometrics or the phone's passcode first, even if App lock has just been unlocked. Cancelled or failed: stay on Backup, no message (the system has already said so).
 - **Phone without a passcode:** dialog "Set a passcode first" / "To see your recovery phrase, this phone needs a passcode, so that nobody else can see it." [Open phone settings] [Cancel].
-- The screen is step 1's title, sentence, card and paper advice, pushed, without a dock. Title "Your recovery phrase".
+- The screen is step 1's sentence, card and paper advice, pushed, without a dock. The title, "Your recovery phrase", is in the header only, not repeated above the text.
 - It closes when the app goes to the background. Coming back shows Backup.
 
 ## Reset recovery phrase (#37)
 
 Row under View, **only in Encrypted mode**: the reset ends with an encrypted backup, which makes no sense while the mode is Not encrypted.
+
+**Reset without View:** in Encrypted mode, Reset also shows when the stored phrase is missing or can't be read. There is nothing to view then, so the View row is hidden. Encrypted backups fail until there is a phrase, and a new one is the way out. The dialog and steps are the same.
 
 Native destructive confirm, haptic `warning`:
 
