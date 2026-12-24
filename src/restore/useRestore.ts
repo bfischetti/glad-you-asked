@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { isPhraseInUse, restoreSnapshot } from '@/backup/backups';
 import { offeredCloud, type CloudPlace } from '@/backup/cloud';
@@ -128,6 +128,9 @@ export function useRestore() {
     // The notebook is restored from here on, so nothing below may report a failure.
     await finishFirstLaunch(db).catch(() => {});
     router.dismissTo('/');
+    // A new Home, not the one that was the first launch screen: there the large title stays small,
+    // as its header came on while this covered it.
+    if (isFirstLaunch && Platform.OS === 'ios') router.replace('/');
     haptic('success');
     showSnackbar(
       t(
