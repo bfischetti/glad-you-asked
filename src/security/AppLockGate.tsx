@@ -21,6 +21,7 @@ import { useReduceMotion } from '@/ui/useReduceMotion';
 
 import { phoneStateChanged, unlock, useAppLock, useIsCovered } from './appLock';
 import { authenticate, openPasscodeSettings } from './authenticate';
+import { hideAlerts } from './hideAlerts';
 import { hideInAppSwitcher } from './hideInAppSwitcher';
 
 /**
@@ -66,6 +67,11 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, []);
+
+  // From the moment the cover is up, so that an alert isn't there for a moment on return.
+  useEffect(() => {
+    if (shown) return hideAlerts();
+  }, [shown]);
 
   const ask = async () => {
     if (asking.current) return;

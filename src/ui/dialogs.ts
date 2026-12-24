@@ -17,8 +17,8 @@ interface ConfirmOptions {
 }
 
 /**
- * Asks in the native dialog. False when cancelled or dismissed. App lock can't cover a dialog that
- * is already open on iOS, so while locked none opens, and one that was open can only be cancelled.
+ * Asks in the native dialog. False when cancelled or dismissed. While locked none opens, and one
+ * that was open can only be cancelled, in case App lock couldn't hide it.
  */
 export async function confirm(options: ConfirmOptions): Promise<boolean> {
   await whenUncovered();

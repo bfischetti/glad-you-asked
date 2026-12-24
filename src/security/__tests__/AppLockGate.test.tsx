@@ -17,6 +17,13 @@ import { AppLockGate } from '../AppLockGate';
 import { authenticate, openPasscodeSettings } from '../authenticate';
 
 jest.mock('../authenticate', () => ({ authenticate: jest.fn(), openPasscodeSettings: jest.fn() }));
+const mockAlerts = jest.fn();
+jest.mock('../hideAlerts', () => ({
+  hideAlerts: () => {
+    mockAlerts('hide');
+    return () => mockAlerts('show');
+  },
+}));
 jest.mock('../hideInAppSwitcher', () => ({ hideInAppSwitcher: jest.fn(() => () => {}) }));
 let mockStored = 'on';
 jest.mock('@/db/settings', () => ({ getAppLock: async () => mockStored === 'on' }));
@@ -255,6 +262,22 @@ describe.each(['ios', 'android'] as const)('App lock on %s', (os) => {
     await act(async () => release());
     await later(1000);
     expect(note()).toBeOnTheScreen();
+  });
+
+  it('hides open alerts from leaving the app until it is unlocked', async () => {
+    await open();
+    mockAlerts.mockClear();
+    phoneSays('refused');
+    await phoneState('inactive');
+    expect(mockAlerts.mock.calls).toEqual([['hide']]);
+    await phoneState('background');
+    await later(60_001);
+    await phoneState('active');
+    await later(1000);
+    expect(mockAlerts.mock.calls).toEqual([['hide']]);
+    await act(async () => unlock());
+    await later(1000);
+    expect(mockAlerts.mock.calls).toEqual([['hide'], ['show']]);
   });
 
   it('opens no dialog while locked, and an open one can only be cancelled', async () => {

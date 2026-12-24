@@ -185,7 +185,7 @@ export function CaptureNote({
       {
         text: t('capture.discard.confirm'),
         style: 'destructive',
-        // On iOS, App lock can't cover a dialog that is already open.
+        // In case App lock couldn't hide the dialog.
         onPress: () => !isLocked() && onCancel(),
       },
     ]);
