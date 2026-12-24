@@ -287,7 +287,7 @@ Pill, 36 high, `label` text. Unselected: `surfaceMuted` fill, `text`. Selected /
 ### Sheets and dialogs
 
 - **Sheets** for short forms (Relation edit, Spoke on date, Meetup friend picker). iOS: native page sheet with grabber. Android: modal bottom sheet. Top corners `radius.lg`.
-- **Dialogs** only for destructive confirmation, plus two M2 cases: accepting backups without encryption, and explaining that the phone needs a passcode. Use native `Alert` (iOS) / Material dialog (Android). The destructive button is labelled with the verb ("Delete"), styled destructive on iOS, `danger` text on Android, and is never the default.
+- **Dialogs** only for destructive confirmation, plus two M2 cases: accepting backups without encryption, and explaining that the phone needs a passcode. Use native `Alert` (iOS) / Material dialog (Android). The destructive button is labelled with the verb ("Delete"), styled destructive on iOS, and is never the default. On Android it has our accent colour, like every dialog button: the theme sets one colour for all of them, and a custom dialog isn't worth it (#105). The title and the verb carry the warning. Menus and buttons in our own screens still use `danger` for Delete.
 
 ### Snackbar
 
@@ -316,7 +316,7 @@ Same layout and copy on both; platform-native chrome where it differs.
 | Modal close | "Cancel" text button top-left | `close` icon top-left |
 | Modal confirm in header | Only where no dock exists (Relation edit: "Save" top-right) | Same, as text button |
 | Overflow menu | `ellipsis-horizontal-circle-outline` → native context menu / action sheet | `ellipsis-vertical` → Material menu |
-| Destructive confirm | `Alert` with destructive style | Material dialog, `danger` text button |
+| Destructive confirm | `Alert` with destructive style | Material dialog, accent text button |
 | Pressed feedback | `surfacePressed` highlight | Ripple in `surfacePressed` |
 | Date / time pickers | Native inline / compact `DateTimePicker` | Native Material date then time dialogs |
 | Swipe actions on rows | None in v1 (discoverability; menus suffice) | None |
