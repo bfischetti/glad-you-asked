@@ -6,7 +6,7 @@ import { getMeetup, listMeetupsFrom, type Meetup } from '@/db/meetups';
 import {
   countOpenFollowUps,
   forgetReminders,
-  listPendingBeforeReminders,
+  listPendingReminders,
   listReminders,
   storeReminder,
   type ReminderKind,
@@ -72,22 +72,20 @@ const LATEST_AFTER_MS = 48 * 60 * 60 * 1000;
 
 /**
  * Makes the phone match the notebook, once notifications are allowed: Meetups planned while
- * they were off get theirs, any the phone lost come back at the same time, and before
- * notifications get the current count, which may have changed while they were off.
+ * they were off get theirs, and those still to come are scheduled again at the same time.
+ * That brings back any the phone lost, and updates names and counts that changed meanwhile.
  */
 export function reconcileReminders(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
     if ((await getReminderPermission(db)) !== 'on') return;
     const now = new Date();
-    const phone = await Notifications.getAllScheduledNotificationsAsync();
-    const onPhone = new Set(phone.map(({ identifier }) => identifier));
     // Also those that started: their after notification can still be ahead.
     const recent = await listMeetupsFrom(db, new Date(now.getTime() - LATEST_AFTER_MS));
     const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
     const settled = new Set<string>();
     await ensureChannel();
 
-    for (const { meetupId, kind, osId, firesAt } of await listReminders(db)) {
+    for (const { meetupId, kind, firesAt } of await listReminders(db)) {
       const meetup = meetups.get(meetupId);
       if (!meetup) {
         await forgetReminders(db, meetupId);
@@ -96,9 +94,7 @@ export function reconcileReminders(db: SqlDatabase): Promise<void> {
       // One that fired, or was skipped, stays on record: without it, a change in Settings
       // could bring it up again.
       settled.add(osIdOf(meetupId, kind));
-      if (firesAt > now && (kind === 'before' || !onPhone.has(osId))) {
-        await schedule(db, meetup, kind, firesAt);
-      }
+      if (firesAt > now) await schedule(db, meetup, kind, firesAt);
     }
 
     const timings = await getNotificationTimings(db);
@@ -152,13 +148,30 @@ export function refreshBeforeNotificationsForFriend(
   db: SqlDatabase,
   friendId: string,
 ): Promise<void> {
+  return refreshPending(db, friendId, ['before']);
+}
+
+/**
+ * After a Friend is renamed: schedules both notifications of each of their upcoming Meetups
+ * again, at the same times but with the new name. Those that already fired are left alone.
+ */
+export function refreshNotificationsForFriend(db: SqlDatabase, friendId: string): Promise<void> {
+  return refreshPending(db, friendId, ['before', 'after']);
+}
+
+function refreshPending(
+  db: SqlDatabase,
+  friendId: string,
+  kinds: readonly ReminderKind[],
+): Promise<void> {
   return inTurn(async () => {
-    const pending = await listPendingBeforeReminders(db, friendId, new Date());
+    const all = await listPendingReminders(db, friendId, new Date());
+    const pending = all.filter(({ kind }) => kinds.includes(kind));
     // While notifications are off, reconcileReminders catches up once they are on again.
     if (pending.length === 0 || (await getReminderPermission(db)) !== 'on') return;
-    for (const { meetupId, firesAt } of pending) {
+    for (const { meetupId, kind, firesAt } of pending) {
       const meetup = await getMeetup(db, meetupId);
-      if (meetup) await schedule(db, meetup, 'before', firesAt);
+      if (meetup) await schedule(db, meetup, kind, firesAt);
     }
   });
 }

@@ -10,7 +10,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -50,8 +50,7 @@ const HIGHLIGHT_MS = 2000;
 
 /**
  * The Brief (docs/design/screens/04): open Follow-ups, open Situations, Relations, recent Notes.
- * The header's ⋯ menu and
- * the Tag filter come with archive/delete and #20.
+ * Archive and Delete in the ⋯ menu, and the Tag filter (#20), come later.
  */
 export default function BriefScreen() {
   const { id, name: passedName } = useLocalSearchParams<{ id: string; name?: string }>();
@@ -104,8 +103,24 @@ export default function BriefScreen() {
       },
     ]);
 
+  const onMore = () =>
+    showMenu(name, [
+      {
+        label: t('brief.menu.rename'),
+        onPress: () => router.push({ pathname: '/friend/[id]/rename', params: { id } }),
+      },
+    ]);
+
   const header = (
-    <Stack.Screen options={{ ...headerOptions, title: '', headerBackTitle: t('common.home') }} />
+    <Stack.Screen
+      options={{
+        ...headerOptions,
+        title: '',
+        headerBackTitle: t('common.home'),
+        headerRight:
+          data && problem !== 'notFound' ? () => <MoreButton onPress={onMore} /> : undefined,
+      }}
+    />
   );
 
   if (problem === 'notFound') {
@@ -168,6 +183,26 @@ export default function BriefScreen() {
         </View>
       </SafeAreaView>
     </View>
+  );
+}
+
+function MoreButton({ onPress }: { onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      testID="brief-more"
+      accessibilityRole="button"
+      accessibilityLabel={t('common.more')}
+      onPress={onPress}
+      android_ripple={{ color: theme.colors.surfacePressed, borderless: true }}
+      style={[styles.more, { width: theme.size.minTapTarget, height: theme.size.minTapTarget }]}
+    >
+      <Ionicons
+        name={Platform.OS === 'ios' ? 'ellipsis-horizontal-circle-outline' : 'ellipsis-vertical'}
+        size={theme.size.icon}
+        color={theme.colors.text}
+      />
+    </Pressable>
   );
 }
 
@@ -458,6 +493,7 @@ function ArchivedBanner({ name, onUnarchive }: { name: string; onUnarchive: () =
 }
 
 const styles = StyleSheet.create({
+  more: { alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center' },
 });

@@ -1,4 +1,4 @@
-import { searchFriends, type SearchableFriend } from '../friendSearch';
+import { findNamesake, searchFriends, type SearchableFriend } from '../friendSearch';
 
 const friend = (
   name: string,
@@ -134,5 +134,20 @@ describe('searchFriends', () => {
       { type: 'archived', friend: archived },
       { type: 'add', name: 'martin', another: true },
     ]);
+  });
+});
+
+describe('findNamesake', () => {
+  const lucia = { id: 'f-1', name: 'Lucía' };
+  const martinez = { id: 'f-2', name: 'Martín' };
+
+  it('finds another Friend with the name, whatever the accents, case and spaces', () => {
+    expect(findNamesake([lucia, martinez], ' MARTIN ', 'f-1')).toBe(martinez);
+  });
+
+  it('ignores the Friend themselves, partial matches and an empty name', () => {
+    expect(findNamesake([lucia, martinez], 'martin', 'f-2')).toBeUndefined();
+    expect(findNamesake([lucia, martinez], 'Mart', 'f-1')).toBeUndefined();
+    expect(findNamesake([lucia, { id: 'f-3', name: '' }], ' ', 'f-1')).toBeUndefined();
   });
 });

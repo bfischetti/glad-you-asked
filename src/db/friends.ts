@@ -92,6 +92,16 @@ export async function addFriend(
   return { id, name: tidy, archived: false, lastInTouch: null, hasNotes: false };
 }
 
+/** Another Friend may have the name; they stay two Friends. */
+export async function renameFriend(db: SqlDatabase, id: string, name: string): Promise<void> {
+  const tidy = tidyText(name);
+  if (tidy === '') throw new Error('A Friend needs a name.');
+  await writeTx(db, async (tx) => {
+    const { changes } = await tx.runAsync('UPDATE friend SET name = ? WHERE id = ?', [tidy, id]);
+    if (changes === 0) throw new Error('This Friend is gone.');
+  });
+}
+
 export async function unarchiveFriend(db: SqlDatabase, id: string): Promise<void> {
   await writeTx(db, (tx) => tx.runAsync('UPDATE friend SET archived_at = NULL WHERE id = ?', [id]));
 }

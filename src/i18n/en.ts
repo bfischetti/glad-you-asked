@@ -23,6 +23,7 @@ export const en = {
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
     comingSoon: 'Coming soon',
+    more: 'More options',
   },
   // Patterns only: {{date}}, {{time}} and {{relative}} come from src/i18n/format.ts.
   date: {
@@ -132,6 +133,7 @@ export const en = {
       deleteBody: 'Its follow-ups and situations go too.',
     },
     menu: {
+      rename: 'Rename',
       unarchive: 'Unarchive',
     },
     sensitiveA11y: 'Sensitive: {{text}}',
@@ -140,6 +142,15 @@ export const en = {
     notFound: "This friend isn't in your notebook any more.",
     error: {
       load: "Couldn't load {{name}}'s brief.",
+    },
+  },
+  friend: {
+    name: 'Name',
+    renameTitle: 'Rename friend',
+    renameDuplicate:
+      "You already have a friend called {{name}}. Names can repeat; there's no merge.",
+    error: {
+      rename: "Couldn't rename {{name}}. Try again.",
     },
   },
   relation: {

@@ -1,12 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type Ref } from 'react';
-import {
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { BackHandler, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RelationDetails } from '@/db/relations';
@@ -20,6 +13,7 @@ import { haptic } from './haptics';
 import { KeyboardFrame } from './KeyboardFrame';
 import { ModalHeader } from './ModalHeader';
 import { TextButton } from './TextButton';
+import { TextField } from './TextField';
 
 interface RelationFormProps {
   friendName: string;
@@ -154,7 +148,7 @@ export function RelationForm({
             gap: theme.space.lg,
           }}
         >
-          <Field
+          <TextField
             testID="relation-name"
             label={t('relation.name')}
             value={details.name}
@@ -163,7 +157,7 @@ export function RelationForm({
             autoCapitalize="words"
             onSubmitEditing={() => relationInput.current?.focus()}
           />
-          <Field
+          <TextField
             ref={relationInput}
             testID="relation-relation"
             label={t('relation.relation')}
@@ -173,7 +167,7 @@ export function RelationForm({
             placeholder={t('relation.relationPlaceholder')}
             onSubmitEditing={() => noteInput.current?.focus()}
           />
-          <Field
+          <TextField
             ref={noteInput}
             testID="relation-note"
             label={t('relation.note')}
@@ -198,55 +192,7 @@ export function RelationForm({
   );
 }
 
-interface FieldProps extends TextInputProps {
-  ref?: Ref<ComponentRef<typeof TextInput>>;
-  label: string;
-  /** Lines visible before it grows. */
-  lines?: number;
-}
-
-/** Text wraps, but Return never adds a line. */
-function Field({ ref, label, lines = 1, ...input }: FieldProps) {
-  const theme = useTheme();
-  const [focused, setFocused] = useState(false);
-  const padding = theme.space.md;
-  return (
-    <View style={{ gap: theme.space.sm }}>
-      <AppText variant="callout" color="textSecondary">
-        {label}
-      </AppText>
-      <TextInput
-        returnKeyType="next"
-        {...input}
-        ref={ref}
-        accessibilityLabel={label}
-        multiline
-        submitBehavior="submit"
-        placeholderTextColor={theme.colors.textPlaceholder}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={[
-          theme.type.body,
-          styles.input,
-          {
-            color: theme.colors.text,
-            backgroundColor: theme.colors.surface,
-            borderColor: focused ? theme.colors.accent : theme.colors.borderStrong,
-            borderRadius: theme.radius.md,
-            minHeight: Math.max(
-              theme.size.minTapTarget,
-              lines * theme.type.body.lineHeight + 2 * padding,
-            ),
-            padding,
-          },
-        ]}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   subtitle: { textAlign: 'center' },
-  input: { borderWidth: 1, textAlignVertical: 'top' },
 });

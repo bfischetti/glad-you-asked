@@ -18,7 +18,10 @@ const refocus = () => mockFocusEffects.forEach((effect) => effect());
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
-    Stack: { Screen: () => null },
+    Stack: {
+      Screen: ({ options }: { options: { headerRight?: () => React.ReactNode } }) =>
+        options.headerRight?.() ?? null,
+    },
     useRouter: () => mockRouter,
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (effect: () => void | (() => void)) => {
@@ -349,6 +352,28 @@ describe('Brief', () => {
     await fireEvent.press(screen.getByText('Unarchive'));
     expect(unarchiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
     expect(screen.queryByText('Martín is archived.')).toBeNull();
+  });
+});
+
+describe("the Friend's menu", () => {
+  it('opens Rename', async () => {
+    const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockReset();
+    await openBrief([]);
+    await fireEvent.press(screen.getByLabelText('More options'));
+    const [{ title, options }, onPick] = menu.mock.calls[0]!;
+    expect(title).toBe('Martín');
+    await act(async () => onPick(options.indexOf('Rename')));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/friend/[id]/rename',
+      params: { id: 'f-1' },
+    });
+  });
+
+  it('is not there for a Friend who is gone', async () => {
+    jest.mocked(getFriend).mockResolvedValue(null);
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
+    await screen.findByText("This friend isn't in your notebook any more.");
+    expect(screen.queryByLabelText('More options')).toBeNull();
   });
 });
 
