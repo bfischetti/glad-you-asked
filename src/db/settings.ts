@@ -71,6 +71,8 @@ export type BackupMode = 'plain' | 'encrypted';
 const BACKUP_MODE_KEY = 'backup_mode';
 const LAST_SNAPSHOT_KEY = 'backup_last_snapshot_at';
 const SNAPSHOT_FAILED_KEY = 'backup_failed_at';
+const PHRASE_SLOT_KEY = 'recovery_phrase_slot';
+const UNFINISHED_PHRASE_KEY = 'recovery_phrase_unfinished';
 
 /** Null while backups are off, as they are until the owner turns them on. */
 export async function getBackupMode(db: SqlDatabase): Promise<BackupMode | null> {
@@ -90,10 +92,12 @@ export async function getLastSnapshotAt(db: SqlDatabase): Promise<Date | null> {
 
 /** Also forgets an earlier failure. */
 export async function setLastSnapshotAt(db: SqlDatabase, at: Date): Promise<void> {
-  await writeTx(db, async (tx) => {
-    await put(tx, LAST_SNAPSHOT_KEY, at.toISOString());
-    await tx.runAsync('DELETE FROM setting WHERE key = ?', [SNAPSHOT_FAILED_KEY]);
-  });
+  await writeTx(db, (tx) => putLastSnapshotAt(tx, at));
+}
+
+async function putLastSnapshotAt(tx: Tx, at: Date): Promise<void> {
+  await put(tx, LAST_SNAPSHOT_KEY, at.toISOString());
+  await remove(tx, SNAPSHOT_FAILED_KEY);
 }
 
 /** When an automatic Snapshot last failed; null once one has succeeded since. */
@@ -106,12 +110,65 @@ export async function setSnapshotFailedAt(db: SqlDatabase, at: Date): Promise<vo
   await write(db, SNAPSHOT_FAILED_KEY, at.toISOString());
 }
 
+/**
+ * Where the phone's secure storage holds a Recovery phrase. There are two, so that a new phrase
+ * can be tried while the one in use stays as it is.
+ */
+export type PhraseSlot = 'a' | 'b';
+
+const isSlot = (value: unknown): value is PhraseSlot => value === 'a' || value === 'b';
+
+/** The slot of the Recovery phrase in use; null when there is none. */
+export async function getPhraseSlot(db: SqlDatabase): Promise<PhraseSlot | null> {
+  const slot = await read(db, PHRASE_SLOT_KEY);
+  return isSlot(slot) ? slot : null;
+}
+
+/** A new Recovery phrase that doesn't count yet, and the Snapshot being made with it. */
+export interface UnfinishedPhrase {
+  readonly slot: PhraseSlot;
+  readonly snapshotName: string;
+}
+
+export async function getUnfinishedPhrase(db: SqlDatabase): Promise<UnfinishedPhrase | null> {
+  const [slot, snapshotName] = (await read(db, UNFINISHED_PHRASE_KEY))?.split(' ') ?? [];
+  return isSlot(slot) && snapshotName ? { slot, snapshotName } : null;
+}
+
+export async function setUnfinishedPhrase(
+  db: SqlDatabase,
+  { slot, snapshotName }: UnfinishedPhrase,
+): Promise<void> {
+  await write(db, UNFINISHED_PHRASE_KEY, `${slot} ${snapshotName}`);
+}
+
+export async function forgetUnfinishedPhrase(db: SqlDatabase): Promise<void> {
+  await writeTx(db, (tx) => remove(tx, UNFINISHED_PHRASE_KEY));
+}
+
+/** The unfinished phrase is in use from now on, and backups are on and encrypted. All or nothing. */
+export async function switchToNewPhrase(
+  db: SqlDatabase,
+  { slot, snapshotAt }: { readonly slot: PhraseSlot; readonly snapshotAt: Date },
+): Promise<void> {
+  await writeTx(db, async (tx) => {
+    await put(tx, PHRASE_SLOT_KEY, slot);
+    await put(tx, BACKUP_MODE_KEY, 'encrypted');
+    await putLastSnapshotAt(tx, snapshotAt);
+    await remove(tx, UNFINISHED_PHRASE_KEY);
+  });
+}
+
 async function write(db: SqlDatabase, key: string, value: string): Promise<void> {
   await writeTx(db, (tx) => put(tx, key, value));
 }
 
 async function put(tx: Tx, key: string, value: string): Promise<void> {
   await tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [key, value]);
+}
+
+async function remove(tx: Tx, key: string): Promise<void> {
+  await tx.runAsync('DELETE FROM setting WHERE key = ?', [key]);
 }
 
 async function read(db: SqlDatabase, key: string): Promise<string | undefined> {
