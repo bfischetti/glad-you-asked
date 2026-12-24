@@ -24,7 +24,7 @@ import { toLocalDate, type LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { formatLocalDate } from '@/i18n/format';
-import { friendDetail, noteHeading, openItemDetail } from '@/i18n/labels';
+import { friendDetail, openItemDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
@@ -34,7 +34,7 @@ import { TagFilter } from '@/ui/brief/TagFilter';
 import { useBrief } from '@/ui/brief/useBrief';
 import { withLingering } from '@/ui/brief/useTickableNotes';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
-import { showMenu, type MenuItem } from '@/ui/dialogs';
+import type { MenuItem } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { HeaderMenu } from '@/ui/HeaderMenu';
 import { PrimaryButton } from '@/ui/PrimaryButton';
@@ -92,16 +92,6 @@ export default function BriefScreen() {
   const onDeleteNote = async (noteId: string) => {
     if (await deleteNote(noteId)) void refresh();
   };
-
-  const onNoteMore = (noteId: string, heading: string) =>
-    showMenu(heading, [
-      { label: t('brief.note.edit'), onPress: () => router.push(editNoteRoute(noteId)) },
-      {
-        label: t('brief.note.delete'),
-        destructive: true,
-        onPress: () => void onDeleteNote(noteId),
-      },
-    ]);
 
   const menuItems: MenuItem[] = [
     {
@@ -175,7 +165,8 @@ export default function BriefScreen() {
           lingering={lingering}
           today={today}
           onSetDone={(bulletId, done) => void setDone(bulletId, done)}
-          onNoteMore={onNoteMore}
+          onEditNote={(noteId) => router.push(editNoteRoute(noteId))}
+          onDeleteNote={(noteId) => void onDeleteNote(noteId)}
         />
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
           <PrimaryButton
@@ -202,7 +193,8 @@ interface BriefBodyProps {
   lingering: ReadonlySet<string>;
   today: LocalDate;
   onSetDone: (bulletId: string, done: boolean) => void;
-  onNoteMore: (noteId: string, heading: string) => void;
+  onEditNote: (noteId: string) => void;
+  onDeleteNote: (noteId: string) => void;
 }
 
 function BriefBody({
@@ -216,7 +208,8 @@ function BriefBody({
   lingering,
   today,
   onSetDone,
-  onNoteMore,
+  onEditNote,
+  onDeleteNote,
 }: BriefBodyProps) {
   const theme = useTheme();
   const formats = deviceFormatContext();
@@ -383,7 +376,8 @@ function BriefBody({
                 formats={formats}
                 highlighted={highlighted === note.id}
                 onSetDone={onSetDone}
-                onMore={() => onNoteMore(note.id, noteHeading(note, formats))}
+                onEdit={() => onEditNote(note.id)}
+                onDelete={() => onDeleteNote(note.id)}
                 onLayout={(e) => {
                   noteTops.current.set(note.id, e.nativeEvent.layout.y);
                   if (scrollTarget.current === note.id) scrollToNote(note.id);

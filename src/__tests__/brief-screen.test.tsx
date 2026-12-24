@@ -644,6 +644,23 @@ describe("a Note's menu", () => {
     });
   });
 
+  it('opens a menu on Android, with Delete last', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await render(<BriefScreen />);
+    await fireEvent.press(await screen.findByTestId('note-more-n-1'));
+    const items = screen.getAllByRole('menuitem');
+    expect(items).toHaveLength(2);
+    expect(items[1]).toHaveTextContent('Delete note');
+    expect(alert).not.toHaveBeenCalled();
+    await fireEvent.press(items[0]!);
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/capture',
+      params: { noteId: 'n-1' },
+    });
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+
   it('deletes it only after asking, and it leaves the Brief', async () => {
     await choose('Delete note');
     const [title, message, buttons] = alert.mock.calls[0]!;

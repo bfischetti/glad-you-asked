@@ -1,4 +1,4 @@
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 
 import { t } from '@/i18n';
 
@@ -46,28 +46,15 @@ export interface MenuItem {
   onPress: () => void;
 }
 
-/** Actions on `title`: an action sheet on iOS; on Android a dialog, which holds at most two. */
-export function showMenu(title: string, items: readonly MenuItem[]): void {
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title,
-        options: [...items.map(({ label }) => label), t('common.cancel')],
-        cancelButtonIndex: items.length,
-        destructiveButtonIndex: items.flatMap(({ destructive }, i) => (destructive ? [i] : [])),
-      },
-      (index) => items[index]?.onPress(),
-    );
-  } else {
-    // Android's dialog holds three buttons, Cancel included.
-    Alert.alert(
+/** The iOS action sheet. `useMenu` picks between this and Android's menu. */
+export function showActionSheet(title: string, items: readonly MenuItem[]): void {
+  ActionSheetIOS.showActionSheetWithOptions(
+    {
       title,
-      undefined,
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        ...items.map(({ label, onPress }) => ({ text: label, onPress })),
-      ],
-      { cancelable: true },
-    );
-  }
+      options: [...items.map(({ label }) => label), t('common.cancel')],
+      cancelButtonIndex: items.length,
+      destructiveButtonIndex: items.flatMap(({ destructive }, i) => (destructive ? [i] : [])),
+    },
+    (index) => items[index]?.onPress(),
+  );
 }
