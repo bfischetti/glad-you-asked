@@ -91,6 +91,15 @@ export function meetupTitle(startsAt: Date, now: Date, ctx: FormatContext): stri
   return t('combined.title', { day, time: formatTime(startsAt, ctx) });
 }
 
+/** When a backup was made: "Today at 14:32", "Yesterday at 09:10", then "12 Dec at 14:32". */
+export function backupWhen(madeAt: Date, now: Date, ctx: FormatContext): string {
+  const time = formatTime(madeAt, ctx);
+  const days = daysBetween(toLocalDate(madeAt), toLocalDate(now));
+  if (days === 0) return t('backup.whenToday', { time });
+  if (days === 1) return t('backup.whenYesterday', { time });
+  return t('backup.whenDate', { date: formatDate(madeAt, { ...ctx, now }), time });
+}
+
 /** A Meetup's Friends in one line: at most two names, then "+N" for the rest. */
 export function attendeeNames(names: readonly string[]): string {
   const [a = '', b] = names;

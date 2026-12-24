@@ -1,5 +1,6 @@
 import type { FormatContext } from '../format';
 import {
+  backupWhen,
   reminderPreview,
   meetupTitle,
   attendeeNames,
@@ -157,4 +158,19 @@ describe('reminderPreview', () => {
       'No reminder (too soon) · Note prompt on 25 Dec at 09:00',
     );
   });
+});
+
+describe('backupWhen', () => {
+  it.each([
+    [new Date(2026, 11, 23, 14, 32), 'Today at 14:32'],
+    [new Date(2026, 11, 22, 9, 10), 'Yesterday at 09:10'],
+    [new Date(2026, 11, 12, 14, 32), '12 Dec at 14:32'],
+    [new Date(2025, 11, 12, 14, 32), '12 Dec 2025 at 14:32'],
+    // The phone's clock was ahead.
+    [new Date(2026, 11, 24, 14, 32), '24 Dec at 14:32'],
+  ])('says when, for %s', (madeAt, text) =>
+    expect(
+      backupWhen(madeAt, new Date(2026, 11, 23, 15), { locale: 'en-GB', uses24hourClock: true }),
+    ).toBe(text),
+  );
 });

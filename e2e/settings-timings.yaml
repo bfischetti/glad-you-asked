@@ -14,7 +14,7 @@ appId: com.bfischetti.gladyouasked
     visible: Before a meetup, 2 hours
     timeout: 10000
 - assertVisible: After a meetup, 3 hours
-- assertVisible: Backup, Coming soon
+- assertVisible: Backup, Off
 - assertVisible: App lock, Coming soon
 - takeScreenshot: settings-defaults
 - tapOn:

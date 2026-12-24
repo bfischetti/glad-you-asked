@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 
-import { size } from '@/theme/tokens';
+import { size, space } from '@/theme/tokens';
 
-import { ChoiceRow, Rows, Section } from '../GroupedList';
+import { ChoiceRow, Rows, Section, SwitchRow } from '../GroupedList';
 
 const mockIcon = jest.fn((_props: { size: number }) => null);
 jest.mock('@expo/vector-icons/Ionicons', () => (props: { size: number }) => mockIcon(props));
@@ -51,4 +51,25 @@ describe('row icons', () => {
     await render(choices);
     expect(mockIcon).toHaveBeenCalledWith(expect.objectContaining({ size: expected }));
   });
+});
+
+it.each([
+  ['centred on a label of one line', 1, size.minTapTarget - 2 * space.sm],
+  ['level with the first line of large text', 3, null],
+])('puts the switch %s', async (_, fontScale, expected) => {
+  withFontScale(fontScale);
+  await render(<SwitchRow testID="lock" label="App lock" on onToggle={() => {}} />);
+  const { lineHeight } = screen.getByText('App lock').props.style.flat(9)[0];
+  expect(screen.getByTestId('lock-control', { includeHiddenElements: true })).toHaveStyle({
+    height: expected ?? lineHeight * fontScale,
+    justifyContent: 'center',
+  });
+});
+
+it('leaves the track of a switch that is off to iOS', async () => {
+  await render(<SwitchRow testID="lock" label="App lock" on={false} onToggle={() => {}} />);
+  const control = screen.getByTestId('lock-control', { includeHiddenElements: true });
+  const native = control.children[0] as typeof control;
+  expect(native.props.onTintColor).toBe('#A84B24');
+  expect(native.props.tintColor).toBeUndefined();
 });

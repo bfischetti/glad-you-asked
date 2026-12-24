@@ -42,6 +42,14 @@ it.each([
   expect(screen.getByTestId('menu')).toHaveStyle(style);
 });
 
+it('has an edge, as a card below it can have the same colour', async () => {
+  await open();
+  expect(screen.getByTestId('menu')).toHaveStyle({
+    borderWidth: 1,
+    borderColor: lightColors.border,
+  });
+});
+
 it('shows what deletes in the danger colour', async () => {
   await open();
   expect(screen.getByText('Delete')).toHaveStyle({ color: lightColors.danger });

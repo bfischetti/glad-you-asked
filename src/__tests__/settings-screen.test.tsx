@@ -77,12 +77,21 @@ describe('Settings', () => {
     expect(screen.getByLabelText(after('3 hours'))).toBeOnTheScreen();
   });
 
-  it('shows Backup and App lock as disabled placeholders, and the version', async () => {
+  it('shows App lock as a disabled placeholder, and the version', async () => {
     await render(<SettingsScreen />);
     const soon = t('common.comingSoon');
-    expect(await screen.findByLabelText(row(t('settings.backup'), soon))).toBeDisabled();
-    expect(screen.getByLabelText(row(t('settings.appLock'), soon))).toBeDisabled();
+    expect(await screen.findByLabelText(row(t('settings.appLock'), soon))).toBeDisabled();
     expect(screen.getByLabelText(row(t('settings.version'), '1.0.0 (12)'))).toBeOnTheScreen();
+  });
+
+  it('says whether backups are on, off at first, and opens them', async () => {
+    const { unmount } = await render(<SettingsScreen />);
+    await fireEvent.press(await screen.findByLabelText('Backup, Off'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/backup');
+    await unmount();
+    db.rows.set('backup_mode', 'plain');
+    await render(<SettingsScreen />);
+    expect(await screen.findByLabelText('Backup, Not encrypted')).toBeOnTheScreen();
   });
 
   it('says reminders are off, opens the phone settings, and notices them back on', async () => {

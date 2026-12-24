@@ -1,0 +1,61 @@
+# Settings → Backup: off on a fresh install, Not encrypted turns on after a warning with a first
+# backup at once, and it is still on after a restart.
+# Run: maestro test -e METRO_PORT=<port> e2e/backup-on-plain.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Off
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible: Your notes are only on this phone.*
+    timeout: 10000
+- takeScreenshot: backup-off
+- tapOn:
+    id: backup-switch
+- extendedWaitUntil:
+    visible: Encrypted \(recommended\), Coming soon
+    timeout: 10000
+- tapOn:
+    id: mode-plain
+- takeScreenshot: backup-mode
+- tapOn:
+    id: mode-continue
+- extendedWaitUntil:
+    visible: Anyone with access to your iCloud/Google account can read these notes\.
+    timeout: 10000
+- takeScreenshot: backup-plain-warning
+- tapOn: (?i)Cancel
+- tapOn:
+    id: mode-continue
+- extendedWaitUntil:
+    visible: Anyone with access to your iCloud/Google account can read these notes\.
+    timeout: 10000
+- tapOn: (?i)Turn on
+- extendedWaitUntil:
+    visible: Backups kept, 1
+    timeout: 15000
+- assertVisible: Mode, Not encrypted
+- assertVisible: Last backup, Today at .*
+- takeScreenshot: backup-on
+
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Not encrypted
+    timeout: 10000

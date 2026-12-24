@@ -78,6 +78,8 @@ function AndroidMenu({
             paddingVertical: space.sm,
             borderRadius: radius.md,
             backgroundColor: colors.surface,
+            // In dark, no shadow shows where it ends over a card, which has the same colour.
+            borderColor: colors.border,
             elevation: elevation.overlay.elevation,
           },
         ]}
@@ -108,7 +110,7 @@ function AndroidMenu({
 }
 
 const styles = StyleSheet.create({
-  menu: { position: 'absolute', maxWidth: '80%', overflow: 'hidden' },
+  menu: { position: 'absolute', maxWidth: '80%', overflow: 'hidden', borderWidth: 1 },
   shrink: { flexGrow: 0, flexShrink: 1 },
   item: { justifyContent: 'center' },
 });

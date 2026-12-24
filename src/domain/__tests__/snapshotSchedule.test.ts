@@ -2,6 +2,7 @@ import {
   shouldSnapshot,
   snapshotFileName,
   snapshotsToDelete,
+  snapshotTimeFromName,
   SNAPSHOTS_KEPT,
 } from '../snapshotSchedule';
 
@@ -34,21 +35,38 @@ describe('snapshotsToDelete', () => {
     Array.from({ length: count }, (_, i) => ({ id: i, createdAt: new Date(i * 1000) }));
   const ids = (list: readonly { id: number }[]) => list.map((s) => s.id);
 
+  const newest = <T extends { id: number }>(list: readonly T[]) =>
+    list.reduce((a, b) => (a.id > b.id ? a : b));
+
   it('keeps 10', () => {
     expect(SNAPSHOTS_KEPT).toBe(10);
-    expect(snapshotsToDelete([])).toEqual([]);
-    expect(snapshotsToDelete(snapshots(10))).toEqual([]);
+    for (const count of [1, 10]) {
+      const list = snapshots(count);
+      expect(snapshotsToDelete(list, newest(list))).toEqual([]);
+    }
   });
 
   it('returns the oldest of 11', () => {
-    expect(ids(snapshotsToDelete(snapshots(11)))).toEqual([0]);
+    const list = snapshots(11);
+    expect(ids(snapshotsToDelete(list, newest(list)))).toEqual([0]);
   });
 
   it('goes by createdAt, not by the order given, and leaves its input alone', () => {
     const shuffled = [...snapshots(13)].sort((a, b) => ((a.id * 5) % 13) - ((b.id * 5) % 13));
     const order = ids(shuffled);
-    expect(ids(snapshotsToDelete(shuffled)).sort()).toEqual([0, 1, 2]);
+    expect(ids(snapshotsToDelete(shuffled, newest(shuffled))).sort()).toEqual([0, 1, 2]);
     expect(ids(shuffled)).toEqual(order);
+  });
+
+  it('never deletes the one just taken, though the others are dated later', () => {
+    const list = snapshots(11);
+    expect(ids(snapshotsToDelete(list, list[0]!))).toEqual([1]);
+  });
+
+  it('deletes those dated in the future first, so new ones are kept meanwhile', () => {
+    // 0 to 2 were taken after the clock was corrected, 3 to 11 while it was ahead.
+    const list = snapshots(12);
+    expect(ids(snapshotsToDelete(list, list[2]!)).sort()).toEqual([3, 4]);
   });
 });
 
@@ -65,4 +83,32 @@ describe('snapshotFileName', () => {
     expect(names[0]).toBe('glad-you-asked-20260102-030405.gyasnap');
     expect([...names].reverse().sort()).toEqual(names);
   });
+
+  it('gives a second one in the same second another name', () => {
+    const time = at('2026-12-23T10:00:00.100Z');
+    const first = snapshotFileName(time);
+    const second = snapshotFileName(time, [first]);
+    expect(second).toBe('glad-you-asked-20261223-100000-2.gyasnap');
+    expect(snapshotFileName(time, [first, second])).toBe(
+      'glad-you-asked-20261223-100000-3.gyasnap',
+    );
+  });
+});
+
+describe('snapshotTimeFromName', () => {
+  it('reads the time back, to the second', () => {
+    const time = at('2026-12-23T10:00:05.678Z');
+    const name = snapshotFileName(time);
+    for (const file of [name, snapshotFileName(time, [name])]) {
+      expect(snapshotTimeFromName(file)).toEqual(at('2026-12-23T10:00:05.000Z'));
+    }
+  });
+
+  it.each([
+    '',
+    'incoming.partial',
+    'glad-you-asked-20261223-100000.gyasnap.partial',
+    'my glad-you-asked-20261223-100000.gyasnap',
+    'glad-you-asked-20261399-100000.gyasnap',
+  ])('is null for "%s"', (name) => expect(snapshotTimeFromName(name)).toBeNull());
 });

@@ -96,7 +96,7 @@ has to happen outside the transaction, so add support to the runner first.
 
 `exportNotebook` and `restoreNotebook` (`notebook.ts`) turn the notebook into a payload and back.
 `scheduled_notification` is left out, and so is any setting not in `NOTEBOOK_SETTINGS`: those
-belong to one phone. A new setting is left out until it is added there.
+belong to one phone, like the backup settings. A new setting is left out until it is added there.
 
 ## Testing
 
