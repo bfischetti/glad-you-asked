@@ -60,7 +60,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - Backups are **off by default** and switched on in **Settings → Backup** (there are no accounts or profiles; it's "Settings").
 - Turning backups on asks for a mode (ADR-0002):
   - **Encrypted (recommended)**: generate the 12-word phrase, show it, confirm 3 random words; only then enable and take a first snapshot immediately.
-  - **Not encrypted**: explicit warning ("Anyone with access to your iCloud/Google account can read these notes."); enable and snapshot immediately.
+  - **Not encrypted**: explicit warning that names where backups are saved (M3: iCloud, Google or this phone; see below); enable and snapshot immediately.
 - The mode can be switched later; new snapshots use the new mode, old ones are left as they were. Switching to Encrypted runs the phrase flow.
 - Turning backups **off** stops automatic snapshots; keeps the phrase and existing snapshots. Turning back on reuses the same phrase. **Reset recovery phrase** is separate, explicit, and warns that old encrypted backups become unreadable.
 - The phrase can be viewed again while backups are on, behind app lock or the device passcode (deliberate change from the spec's "shown once").
@@ -82,6 +82,17 @@ Confirmed for the M2 screens (PR #97; details in `docs/design/screens/11`–`14`
 - **A first Snapshot is taken right after a restore**, in the restored mode. If only that fails, the notebook stays restored and backups are off.
 - **Reinstalling on iOS:** on the first launch with a new, empty notebook, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
 - **App lock when the phone no longer has a passcode:** the app stays locked and asks for one to be set in the phone's settings. It never unlocks by itself.
+
+Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-cloud-backup.md`). These win over #45 and #46 where they differ:
+
+- **The owner chooses where backups are saved** when first turning them on: iCloud Drive (iOS) or Google Drive (Android), recommended, or this phone only. The cloud is never turned on by itself, nor by an app update.
+- **Every Snapshot is made on this phone first**, then copied to the chosen cloud. Backups are still on once the first one is written on the phone.
+- **Cancelling Google's sign-in** stays on that choice. It doesn't turn backups on.
+- **The Not encrypted warning names the actual place**: the iCloud account, the Google account, or this phone. Builds with no cloud configured keep the text they have.
+- **A restore that would send Not encrypted backups to a cloud asks first**, naming the account, also when the notebook is empty. The alternative is this phone only.
+- **Google's sign-in opens only from a tap**: when choosing Google Drive, reconnecting, or looking for backups to restore there (this widens ADR-0003, which has it only for turning on Drive backups).
+- **The last 10 are kept per phone, not per account.** A phone deletes only its own Snapshots from the cloud, so a new phone can't push out the old one's. Restore lists them all. Deleting the ones from other phones or earlier installs is out of scope (#118).
+- **Disconnecting Google Drive signs out but never revokes access**, because that could delete the Snapshots there.
 
 ## App lock (M2)
 
