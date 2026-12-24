@@ -283,7 +283,47 @@ export const en = {
     exportPreparing: 'Preparing…',
     exportPlainFooter:
       "An exported backup isn't encrypted. Anyone who gets it can read your notes.",
+    restore: 'Restore from backup',
     error: { make: "Couldn't make a backup. Try again." },
+  },
+  welcome: {
+    body: 'Write down what your friends tell you, and read it before you see them again.',
+    privacy: "Your notes stay on this phone. There's no account.",
+    start: 'Start fresh',
+    restore: 'Restore from backup',
+  },
+  restore: {
+    title: 'Restore from backup',
+    onPhone: 'On this phone',
+    chooseFile: 'Choose a file',
+    fileFooter: 'Backups you exported end in .gyasnap.',
+    rowA11yEncrypted: 'Backup from {{when}}, encrypted',
+    rowA11yPlain: 'Backup from {{when}}, not encrypted',
+    phraseTitle: 'Enter your recovery phrase',
+    phraseBody: 'This backup, from {{when}}, is encrypted. Type its 12 words in order.',
+    phraseCount: '{{count}} of 12 words',
+    confirm: {
+      title: 'Replace everything in this notebook?',
+      body: "Your friends, notes and meetups will be replaced by the backup from {{when}}. This can't be undone.",
+      plain: "New backups won't be encrypted.",
+      newPhrase: 'The words you just typed will be your recovery phrase from now on.',
+      replace: 'Replace',
+    },
+    restoring: 'Restoring…',
+    error: {
+      tooMany: "That's {{count}} words. A recovery phrase has 12.",
+      unknownWord:
+        "Word {{position}}, “{{word}}”, isn't one a recovery phrase can have. Check its spelling.",
+      checksum: "These words don't go together. Check their order and spelling.",
+      wrongPhrase:
+        "These words don't open this backup. If you've reset your recovery phrase, use the words from before. If you're sure they're right, the backup is damaged.",
+      notBackup: "That file isn't a Glad You Asked backup. Nothing was changed.",
+      newer:
+        'That backup is from a newer version of the app. Update the app, then try again. Nothing was changed.',
+      damaged: "That backup is damaged and can't be read. Nothing was changed.",
+      open: "Couldn't open that file. Nothing was changed.",
+      failed: "Couldn't restore that backup. Nothing was changed.",
+    },
   },
   phrase: {
     section: 'Recovery phrase',
@@ -319,6 +359,9 @@ export const en = {
     backupsOff: 'Backups are off. The ones you have are kept.',
     backupsNowEncrypted: 'New backups will be encrypted',
     backupsNowPlain: "New backups won't be encrypted",
+    restoredEncrypted: 'Notebook restored. Backups are on, encrypted.',
+    restoredPlain: 'Notebook restored. Backups are on, not encrypted.',
+    restoredNoBackup: 'Notebook restored, but backups are off. Turn them on in Settings.',
     phraseReset: 'Your new recovery phrase is in use.',
     meetupSaved: 'Meetup saved',
     meetupSavedRemindersOff: 'Meetup saved. Reminders are off.',

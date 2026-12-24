@@ -1,0 +1,9 @@
+# After clearState: the first launch screen, which has to be answered once.
+appId: com.bfischetti.gladyouasked
+---
+- extendedWaitUntil:
+    visible:
+      id: welcome-start
+    timeout: 60000
+- tapOn:
+    id: welcome-start

@@ -310,6 +310,16 @@ describe('Recovery phrase rows', () => {
   });
 });
 
+it.each([null, 'plain', 'encrypted'] as const)(
+  'offers to restore a backup while backups are %s',
+  async (mode) => {
+    stored(mode, 0);
+    await render(<BackupScreen />);
+    await fireEvent.press(await screen.findByTestId('backup-restore'));
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/restore');
+  },
+);
+
 describe('Export backup', () => {
   const row = () => screen.getByTestId('backup-export');
   const open = async (mode: 'plain' | 'encrypted') => {

@@ -87,8 +87,8 @@ export function reconcileReminders(db: SqlDatabase): Promise<void> {
 
 /**
  * After the notebook is restored from a Snapshot: replaces every Meetup notification with those
- * of the restored Meetups that are still to come. Doesn't ask to allow notifications; if they
- * are off, `reconcileReminders` catches up once they are on.
+ * of the restored Meetups that are still to come. If there are any and the owner was never asked,
+ * asks to allow notifications. If they are off, `reconcileReminders` catches up once they are on.
  */
 export function notebookRestored(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
@@ -98,6 +98,7 @@ export function notebookRestored(db: SqlDatabase): Promise<void> {
       // One the phone refuses must not keep the rest.
       await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
     }
+    if ((await listMeetupsFrom(db, new Date())).length > 0) await askReminderPermissionOnce(db);
     await reconcile(db);
   });
 }

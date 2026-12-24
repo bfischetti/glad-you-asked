@@ -1,5 +1,6 @@
 import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   StyleSheet,
@@ -109,7 +110,9 @@ export function SettingRow({
   label,
   value,
   onPress,
+  labelA11y,
   opensScreen = true,
+  busy = false,
   disabled = false,
   testID,
 }: {
@@ -118,6 +121,10 @@ export function SettingRow({
   /** Null while it isn't known yet; leave it out for a row that has none. */
   value?: string | null;
   onPress?: () => void;
+  /** Spoken instead of the label and value. */
+  labelA11y?: string;
+  /** Shows a spinner in place of the value. */
+  busy?: boolean;
   /** With a chevron on iOS. False for a row that acts where it is. */
   opensScreen?: boolean;
   disabled?: boolean;
@@ -130,8 +137,10 @@ export function SettingRow({
       accessible
       testID={testID}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={value == null ? label : t('settings.rowA11y', { label, value })}
-      accessibilityState={{ disabled }}
+      accessibilityLabel={
+        labelA11y ?? (value == null ? label : t('settings.rowA11y', { label, value }))
+      }
+      accessibilityState={{ disabled, busy }}
       disabled={disabled || !onPress}
       onPress={onPress}
       android_ripple={{ color: colors.surfacePressed }}
@@ -153,7 +162,9 @@ export function SettingRow({
         <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
           {label}
         </Text>
-        {value === undefined ? null : (
+        {busy ? (
+          <ActivityIndicator color={colors.textSecondary} style={styles.spinner} />
+        ) : value === undefined ? null : (
           <Text style={[isIos ? type.body : type.callout, { color: colors.textSecondary }]}>
             {value}
           </Text>
@@ -298,6 +309,7 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
+  spinner: { alignSelf: isIos ? 'auto' : 'flex-start' },
   switchRow: { flexDirection: 'row', alignItems: 'flex-start' },
   switchLabel: { alignSelf: 'center' },
   switchControl: { justifyContent: 'center' },

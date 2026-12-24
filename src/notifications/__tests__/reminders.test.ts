@@ -602,6 +602,39 @@ describe('notebookRestored', () => {
     });
   });
 
+  describe('permission', () => {
+    const undecided = { granted: false, canAskAgain: true, status: 'undetermined' };
+
+    it('is asked for once if a restored Meetup is still to come, before scheduling', async () => {
+      const { payload, upcoming } = await snapshot();
+      const { db } = await notebook();
+      mockPhone.permission = undecided;
+      jest.mocked(Notifications.requestPermissionsAsync).mockImplementationOnce((async () => {
+        mockPhone.permission = { granted: true, canAskAgain: true, status: 'granted' };
+        return mockPhone.permission;
+      }) as never);
+      jest.mocked(Notifications.requestPermissionsAsync).mockClear();
+      await restoreNotebook(db, payload);
+      await notebookRestored(db);
+      expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+      expect(Object.keys(phone())).toContain(`${upcoming}:before`);
+    });
+
+    it.each([
+      ['nothing is to come', undecided, true],
+      ['it was denied', { granted: false, canAskAgain: false, status: 'denied' }, false],
+    ])('is not asked for when %s', async (_, permission, later) => {
+      const { payload } = await snapshot();
+      if (later) jest.setSystemTime(at(30, 9));
+      const { db } = await notebook();
+      mockPhone.permission = permission;
+      jest.mocked(Notifications.requestPermissionsAsync).mockClear();
+      await restoreNotebook(db, payload);
+      await notebookRestored(db);
+      expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    });
+  });
+
   it('cancels those of the notebook it replaced, also for a Meetup in both', async () => {
     const { db, ana, plan } = await notebook();
     const id = await plan(at(23, 16), ana);
@@ -636,10 +669,10 @@ describe('notebookRestored', () => {
     refuse.mockImplementation(async (id) => void mockPhone.scheduled.delete(id));
   });
 
-  it('does not ask, and schedules once notifications are allowed', async () => {
+  it('schedules nothing while notifications are denied, and catches up once they are allowed', async () => {
     const { payload, running, upcoming } = await snapshot();
     const { db } = await notebook();
-    mockPhone.permission = neverAsked;
+    mockPhone.permission = { granted: false, canAskAgain: false, status: 'denied' };
     await restoreNotebook(db, payload);
     await notebookRestored(db);
     expect(phone()).toEqual({});

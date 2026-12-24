@@ -64,6 +64,17 @@ export async function markNotificationPermissionAsked(db: SqlDatabase): Promise<
   );
 }
 
+const FIRST_LAUNCH_KEY = 'first_launch_done';
+
+/** Whether the owner chose to start fresh or restored a notebook. */
+export async function isFirstLaunchDone(db: SqlDatabase): Promise<boolean> {
+  return (await read(db, FIRST_LAUNCH_KEY)) === 'yes';
+}
+
+export async function markFirstLaunchDone(db: SqlDatabase): Promise<void> {
+  await write(db, FIRST_LAUNCH_KEY, 'yes');
+}
+
 /** How Snapshots are written while backups are on. */
 export type BackupMode = 'plain' | 'encrypted';
 
@@ -146,19 +157,20 @@ export async function getPhraseSlot(db: SqlDatabase): Promise<PhraseSlot | null>
 /** A new Recovery phrase that doesn't count yet, and the Snapshot being made with it. */
 export interface UnfinishedPhrase {
   readonly slot: PhraseSlot;
-  readonly snapshotName: string;
+  /** Null while restoring, where the phrase counts before a Snapshot is made with it. */
+  readonly snapshotName: string | null;
 }
 
 export async function getUnfinishedPhrase(db: SqlDatabase): Promise<UnfinishedPhrase | null> {
   const [slot, snapshotName] = (await read(db, UNFINISHED_PHRASE_KEY))?.split(' ') ?? [];
-  return isSlot(slot) && snapshotName ? { slot, snapshotName } : null;
+  return isSlot(slot) ? { slot, snapshotName: snapshotName || null } : null;
 }
 
 export async function setUnfinishedPhrase(
   db: SqlDatabase,
   { slot, snapshotName }: UnfinishedPhrase,
 ): Promise<void> {
-  await write(db, UNFINISHED_PHRASE_KEY, `${slot} ${snapshotName}`);
+  await write(db, UNFINISHED_PHRASE_KEY, `${slot} ${snapshotName ?? ''}`);
 }
 
 export async function forgetUnfinishedPhrase(db: SqlDatabase): Promise<void> {
@@ -176,6 +188,22 @@ export async function switchToNewPhrase(
     await putLastSnapshotAt(tx, snapshotAt);
     await remove(tx, UNFINISHED_PHRASE_KEY);
   });
+}
+
+/**
+ * With a restored notebook: backups are on in `mode`, without a Snapshot yet. If the app is killed
+ * before the first one, the next automatic one makes it. The unfinished phrase, if there is one,
+ * is in use from now on.
+ */
+export async function putRestoredBackups(
+  tx: Tx,
+  { mode, slot }: { readonly mode: BackupMode; readonly slot: PhraseSlot | null },
+): Promise<void> {
+  await put(tx, BACKUP_MODE_KEY, mode);
+  await remove(tx, LAST_SNAPSHOT_KEY);
+  await remove(tx, SNAPSHOT_FAILED_KEY);
+  if (slot) await put(tx, PHRASE_SLOT_KEY, slot);
+  await remove(tx, UNFINISHED_PHRASE_KEY);
 }
 
 async function write(db: SqlDatabase, key: string, value: string): Promise<void> {

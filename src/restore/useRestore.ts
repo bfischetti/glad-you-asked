@@ -1,0 +1,215 @@
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
+
+import { isPhraseInUse, restoreSnapshot } from '@/backup/backups';
+import { localBackupTarget } from '@/backup/localBackupTarget';
+import {
+  checkSnapshot,
+  openSnapshot,
+  restoreProblem,
+  type RestoreProblem,
+} from '@/backup/openSnapshot';
+import { pickBackupFile } from '@/backup/pickBackupFile';
+import { isEmptyNotebook } from '@/db/notebook';
+import { getBackupMode } from '@/db/settings';
+import type { NotebookPayload } from '@/domain/notebookPayload';
+import {
+  parseRecoveryPhrase,
+  RecoveryPhraseError,
+  type RecoveryPhraseProblem,
+} from '@/domain/recoveryPhrase';
+import { SnapshotError, type SnapshotHeader } from '@/domain/snapshot';
+import { finishFirstLaunch, useIsFirstLaunch } from '@/firstLaunch';
+import { t } from '@/i18n';
+import { deviceFormatContext } from '@/i18n/device';
+import { backupWhen } from '@/i18n/labels';
+import { notebookRestored } from '@/notifications/reminders';
+import { confirm } from '@/ui/dialogs';
+import { haptic } from '@/ui/haptics';
+import { useSnackbar } from '@/ui/SnackbarHost';
+
+/** Under the words: what is wrong with them, or that they don't open this Snapshot. */
+export type PhraseProblem = RecoveryPhraseProblem | { readonly kind: 'wrongPhrase' };
+
+/** What is being opened or restored: a Snapshot on this phone by its name, a file, or by words. */
+type Working =
+  { readonly from: 'phone'; readonly name: string } | { readonly from: 'file' | 'phrase' };
+
+const NOW_INLINE = { inline: true } as const;
+
+/**
+ * Restoring a Snapshot (docs/design/screens/13): choose one, type its words if it's encrypted,
+ * agree to replace the notebook, and restore. The file and the words stay in memory.
+ */
+export function useRestore() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const showSnackbar = useSnackbar();
+  const isFirstLaunch = useIsFirstLaunch();
+  const [working, setWorking] = useState<Working | null>(null);
+  const [problem, setProblem] = useState<RestoreProblem | null>(null);
+  const [encrypted, setEncrypted] = useState<{ file: Uint8Array; header: SnapshotHeader } | null>(
+    null,
+  );
+  /**
+   * While a file is opened, a dialog is up or the notebook is replaced, and for good after that.
+   * A ref, not state: a second tap can arrive before the spinner shows.
+   */
+  const locked = useRef(false);
+
+  const fail = (next: RestoreProblem) => {
+    haptic('error');
+    setProblem(next);
+  };
+
+  /** `work` resolves to whether it restored, which closes everything. */
+  const once = async (work: () => Promise<boolean>) => {
+    if (locked.current) return;
+    locked.current = true;
+    let restored = false;
+    try {
+      restored = await work();
+    } catch {
+      fail('failed');
+    } finally {
+      if (!restored) {
+        locked.current = false;
+        setWorking(null);
+      }
+    }
+  };
+
+  /** Asks if there is something to lose, then replaces the notebook. */
+  const replace = async (
+    payload: NotebookPayload,
+    { createdAt }: SnapshotHeader,
+    phrase: string | null,
+  ): Promise<boolean> => {
+    if (!(await isEmptyNotebook(db)) && !(await agrees(createdAt, phrase))) return false;
+    AccessibilityInfo.announceForAccessibility(t('restore.restoring'));
+    const backedUp = await restoreSnapshot(db, localBackupTarget, { payload, phrase });
+    // The notebook is restored from here on, so nothing below may report a failure.
+    await finishFirstLaunch(db).catch(() => {});
+    router.dismissTo('/');
+    haptic('success');
+    showSnackbar(
+      t(
+        !backedUp
+          ? 'snackbar.restoredNoBackup'
+          : phrase === null
+            ? 'snackbar.restoredPlain'
+            : 'snackbar.restoredEncrypted',
+      ),
+    );
+    // Tried again each time the app opens.
+    notebookRestored(db).catch(() => {});
+    return true;
+  };
+
+  const agrees = async (createdAt: Date, phrase: string | null) => {
+    const when = backupWhen(createdAt, new Date(), deviceFormatContext(), NOW_INLINE);
+    const message = [t('restore.confirm.body', { when })];
+    if (phrase === null) {
+      if ((await getBackupMode(db)) !== 'plain') message.push(t('restore.confirm.plain'));
+    } else if (!(await isPhraseInUse(db, phrase))) {
+      message.push(t('restore.confirm.newPhrase'));
+    }
+    return confirm({
+      title: t('restore.confirm.title'),
+      message: message.join(' '),
+      confirmLabel: t('restore.confirm.replace'),
+      destructive: true,
+    });
+  };
+
+  const open = async (file: Uint8Array): Promise<boolean> => {
+    let header: SnapshotHeader;
+    let payload: NotebookPayload;
+    try {
+      header = checkSnapshot(file);
+      if (header.mode === 'encrypted') {
+        setEncrypted({ file, header });
+        router.navigate('/restore/phrase');
+        return false;
+      }
+      payload = openSnapshot(file, null);
+    } catch (error) {
+      fail(restoreProblem(error));
+      return false;
+    }
+    return replace(payload, header, null);
+  };
+
+  /** Null when the owner cancelled or it couldn't be read. */
+  const read = async (from: () => Promise<Uint8Array | null>) => {
+    try {
+      return await from();
+    } catch (error) {
+      fail(error instanceof SnapshotError ? restoreProblem(error) : 'open');
+      return null;
+    }
+  };
+
+  const chooseStored = (name: string) =>
+    void once(async () => {
+      setProblem(null);
+      setWorking({ from: 'phone', name });
+      const file = await read(() => localBackupTarget.download(name));
+      return file !== null && open(file);
+    });
+
+  const chooseFile = () =>
+    void once(async () => {
+      setProblem(null);
+      const file = await read(pickBackupFile);
+      if (!file) return false;
+      setWorking({ from: 'file' });
+      return open(file);
+    });
+
+  /** Calls back if the words are the problem. Any other goes to the first screen. */
+  const submitPhrase = (typed: string, onProblem: (next: PhraseProblem) => void) =>
+    void once(async () => {
+      if (!encrypted) return false;
+      const { file, header } = encrypted;
+      setWorking({ from: 'phrase' });
+      let phrase: string;
+      let payload: NotebookPayload;
+      try {
+        phrase = parseRecoveryPhrase(typed);
+        payload = openSnapshot(file, phrase);
+      } catch (error) {
+        if (error instanceof RecoveryPhraseError) onProblem(error.problem);
+        else if (error instanceof SnapshotError && error.code === 'WrongPhraseOrCorrupt') {
+          onProblem({ kind: 'wrongPhrase' });
+        } else {
+          router.back();
+          fail(restoreProblem(error));
+          return false;
+        }
+        haptic('error');
+        return false;
+      }
+      try {
+        if (await replace(payload, header, phrase)) return true;
+      } catch {
+        fail('failed');
+      }
+      router.back();
+      return false;
+    });
+
+  /** One step back, or out from the first. Neither this nor `close` while something is going on. */
+  const back = useCallback(() => {
+    if (!locked.current) router.back();
+  }, [router]);
+
+  /** Leaves from either step, to where it was opened. */
+  const close = () => {
+    if (!locked.current) router.dismissTo(isFirstLaunch ? '/' : '/settings/backup');
+  };
+
+  return { working, problem, encrypted, chooseStored, chooseFile, submitPhrase, back, close };
+}

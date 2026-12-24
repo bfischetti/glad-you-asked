@@ -11,9 +11,9 @@ import {
 } from '@/domain/notificationRoute';
 import { captureMeetupRoute } from '@/ui/captureRoute';
 
-/** Screens where something may be typed and not saved yet, or that show the Recovery phrase. */
+/** Screens where something may be typed and not saved yet, that show the Recovery phrase, or that replace the notebook. */
 const isWriting = (pathname: string) =>
-  /^\/(capture|write|relation|meetup\/new|recovery-phrase(\/.+)?|settings\/backup\/phrase)$|\/(edit|rename)$/.test(
+  /^\/(capture|write|relation|meetup\/new|recovery-phrase(\/.+)?|restore(\/.+)?|settings\/backup\/phrase)$|\/(edit|rename)$/.test(
     pathname,
   );
 

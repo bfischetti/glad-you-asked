@@ -1,0 +1,17 @@
+# From Home: add a new Friend named ${NAME} with one Note, and come back to Home.
+appId: com.bfischetti.gladyouasked
+---
+- runFlow:
+    file: write-about-new-friend.yaml
+    env:
+      NAME: ${NAME}
+- inputText: Loves jazz
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible:
+      id: home-settings
+    timeout: 10000
+- extendedWaitUntil:
+    visible: ${NAME}, .*
+    timeout: 10000

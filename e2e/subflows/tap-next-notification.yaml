@@ -1,0 +1,15 @@
+# Android: wait for a notification that is on its way, then tap it in the notification shade.
+# ${TEXT} is its text.
+appId: com.bfischetti.gladyouasked
+---
+# Its icon in the status bar. A swipe while it is arriving may not open the shade.
+- extendedWaitUntil:
+    visible: Glad You Asked .+
+    timeout: 60000
+- swipe:
+    start: 50%, 0%
+    end: 50%, 80%
+- extendedWaitUntil:
+    visible: ${TEXT}
+    timeout: 10000
+- tapOn: ${TEXT}
