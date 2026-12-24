@@ -45,6 +45,7 @@ appId: com.bfischetti.gladyouasked
     visible: Backups kept, 1
     timeout: 15000
 - assertVisible: Mode, Not encrypted
+- assertVisible: A backup is made after you write a note.*
 - assertVisible: Last backup, Today at .*
 - takeScreenshot: backup-on
 

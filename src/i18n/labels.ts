@@ -91,12 +91,21 @@ export function meetupTitle(startsAt: Date, now: Date, ctx: FormatContext): stri
   return t('combined.title', { day, time: formatTime(startsAt, ctx) });
 }
 
-/** When a backup was made: "Today at 14:32", "Yesterday at 09:10", then "12 Dec at 14:32". */
-export function backupWhen(madeAt: Date, now: Date, ctx: FormatContext): string {
+/**
+ * When a backup was made: "Today at 14:32", "Yesterday at 09:10", then "12 Dec at 14:32".
+ * `inline` is for the middle of a sentence: "today at 14:32".
+ */
+export function backupWhen(
+  madeAt: Date,
+  now: Date,
+  ctx: FormatContext,
+  { inline = false }: { readonly inline?: boolean } = {},
+): string {
   const time = formatTime(madeAt, ctx);
   const days = daysBetween(toLocalDate(madeAt), toLocalDate(now));
-  if (days === 0) return t('backup.whenToday', { time });
-  if (days === 1) return t('backup.whenYesterday', { time });
+  if (days === 0) return t(inline ? 'backup.whenTodayInline' : 'backup.whenToday', { time });
+  if (days === 1)
+    return t(inline ? 'backup.whenYesterdayInline' : 'backup.whenYesterday', { time });
   return t('backup.whenDate', { date: formatDate(madeAt, { ...ctx, now }), time });
 }
 

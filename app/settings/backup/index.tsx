@@ -6,7 +6,7 @@ import { SNAPSHOTS_KEPT } from '@/domain/snapshotSchedule';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { backupWhen } from '@/i18n/labels';
-import { useBackupMode, useStoredBackups } from '@/settings/useBackups';
+import { useBackupState, useStoredBackups } from '@/settings/useBackups';
 import { useTheme } from '@/theme/useTheme';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { Section, SettingRow, SwitchRow } from '@/ui/GroupedList';
@@ -18,7 +18,7 @@ export default function BackupScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const headerOptions = useHeaderOptions();
-  const { mode, refresh } = useBackupMode();
+  const { value: state, refresh } = useBackupState();
   const stored = useStoredBackups();
 
   return (
@@ -31,29 +31,44 @@ export default function BackupScreen() {
           paddingBottom: space.xl + (Platform.OS === 'ios' ? 0 : insets.bottom),
         }}
       >
-        {mode === 'failed' ? (
+        {state === 'failed' ? (
           <View style={{ padding: size.screenPadding }}>
             <ErrorBanner message={t('home.error.title')} onRetry={() => void refresh()} />
           </View>
         ) : (
-          <Section footers={mode === null ? [t('backup.offFooter')] : []}>
-            <SwitchRow
-              testID="backup-switch"
-              label={t('backup.switch')}
-              on={mode === undefined ? null : mode !== null}
-              onToggle={() => {
-                // Turning off comes with #37.
-                if (mode === null) router.push('/settings/backup/mode');
-              }}
-            />
-            {mode ? (
-              <SettingRow
-                testID="backup-mode"
-                label={t('backup.mode')}
-                value={t(`backup.value.${mode}`)}
-              />
+          <>
+            {state?.failedAt ? (
+              <View style={{ paddingHorizontal: size.screenPadding, paddingTop: space.lg }}>
+                <ErrorBanner
+                  message={t('backup.failed', {
+                    when: backupWhen(state.failedAt, new Date(), deviceFormatContext(), {
+                      inline: true,
+                    }),
+                  })}
+                />
+              </View>
             ) : null}
-          </Section>
+            <Section
+              footers={state ? [t(state.mode ? 'backup.autoFooter' : 'backup.offFooter')] : []}
+            >
+              <SwitchRow
+                testID="backup-switch"
+                label={t('backup.switch')}
+                on={state ? state.mode !== null : null}
+                onToggle={() => {
+                  // Turning off comes with #37.
+                  if (state?.mode === null) router.push('/settings/backup/mode');
+                }}
+              />
+              {state?.mode ? (
+                <SettingRow
+                  testID="backup-mode"
+                  label={t('backup.mode')}
+                  value={t(`backup.value.${state.mode}`)}
+                />
+              ) : null}
+            </Section>
+          </>
         )}
         {stored && stored !== 'failed' && stored.count > 0 ? (
           <Section footers={[t('backup.keptFooter', { count: SNAPSHOTS_KEPT })]}>

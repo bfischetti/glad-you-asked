@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 
 import { onBackupsChanged } from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
-import { getBackupMode, getLastSnapshotAt } from '@/db/settings';
+import { getBackupMode, getLastSnapshotAt, getSnapshotFailedAt } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
 
 /** Reads on focus, and again whenever the backups change. Undefined until the first read. */
@@ -28,10 +28,15 @@ function useLive<T>(read: (db: SqlDatabase) => Promise<T>) {
   return { value, refresh };
 }
 
-/** How backups are written; null while they are off. */
-export function useBackupMode() {
-  const { value: mode, refresh } = useLive(getBackupMode);
-  return { mode, refresh };
+/** Whether backups are on, how they are written, and whether the last one failed. */
+export function useBackupState() {
+  return useLive(backupState);
+}
+
+async function backupState(db: SqlDatabase) {
+  const [mode, failedAt] = await Promise.all([getBackupMode(db), getSnapshotFailedAt(db)]);
+  // While backups are off nothing will try again, so an old failure says nothing.
+  return { mode, failedAt: mode === null ? null : failedAt };
 }
 
 /** What is stored on this phone. */

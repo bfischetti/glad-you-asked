@@ -7,7 +7,7 @@ import {
   type BeforeTiming,
 } from '@/domain/notificationTiming';
 
-import { writeTx, type SqlDatabase } from './tx';
+import { writeTx, type SqlDatabase, type Tx } from './tx';
 
 /** When Meetup notifications fire, ready for the rules in `src/domain/notificationTiming.ts`. */
 export interface NotificationTimings {
@@ -70,6 +70,7 @@ export type BackupMode = 'plain' | 'encrypted';
 // About this phone, so not in NOTEBOOK_SETTINGS: a restore must not turn backups on or off.
 const BACKUP_MODE_KEY = 'backup_mode';
 const LAST_SNAPSHOT_KEY = 'backup_last_snapshot_at';
+const SNAPSHOT_FAILED_KEY = 'backup_failed_at';
 
 /** Null while backups are off, as they are until the owner turns them on. */
 export async function getBackupMode(db: SqlDatabase): Promise<BackupMode | null> {
@@ -87,14 +88,30 @@ export async function getLastSnapshotAt(db: SqlDatabase): Promise<Date | null> {
   return stored === undefined ? null : new Date(stored);
 }
 
+/** Also forgets an earlier failure. */
 export async function setLastSnapshotAt(db: SqlDatabase, at: Date): Promise<void> {
-  await write(db, LAST_SNAPSHOT_KEY, at.toISOString());
+  await writeTx(db, async (tx) => {
+    await put(tx, LAST_SNAPSHOT_KEY, at.toISOString());
+    await tx.runAsync('DELETE FROM setting WHERE key = ?', [SNAPSHOT_FAILED_KEY]);
+  });
+}
+
+/** When an automatic Snapshot last failed; null once one has succeeded since. */
+export async function getSnapshotFailedAt(db: SqlDatabase): Promise<Date | null> {
+  const stored = await read(db, SNAPSHOT_FAILED_KEY);
+  return stored === undefined ? null : new Date(stored);
+}
+
+export async function setSnapshotFailedAt(db: SqlDatabase, at: Date): Promise<void> {
+  await write(db, SNAPSHOT_FAILED_KEY, at.toISOString());
 }
 
 async function write(db: SqlDatabase, key: string, value: string): Promise<void> {
-  await writeTx(db, (tx) =>
-    tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [key, value]),
-  );
+  await writeTx(db, (tx) => put(tx, key, value));
+}
+
+async function put(tx: Tx, key: string, value: string): Promise<void> {
+  await tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [key, value]);
 }
 
 async function read(db: SqlDatabase, key: string): Promise<string | undefined> {

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
 import CaptureScreen from '../../app/capture';
+import { noteSaved } from '@/backup/noteSaved';
 import { getFriend } from '@/db/friends';
 import { getMeetup } from '@/db/meetups';
 import {
@@ -33,6 +34,7 @@ jest.mock('@/i18n/device', () => ({
 }));
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
+jest.mock('@/backup/noteSaved', () => ({ noteSaved: jest.fn() }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/friends', () => ({ getFriend: jest.fn() }));
 jest.mock('@/db/meetups', () => ({ getMeetup: jest.fn() }));
@@ -105,6 +107,7 @@ it('asks about each Friend in turn and ties their Notes to the Meetup', async ()
   await type('New job');
   await press('capture-save');
   expect(mockShowSnackbar).toHaveBeenCalledWith('2 notes saved');
+  expect(noteSaved).toHaveBeenCalledTimes(2);
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 
