@@ -21,6 +21,7 @@ import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
 import { TextButton } from '@/ui/TextButton';
+import { onArchivedChanged } from '@/ui/useArchiveFriend';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
 type Load =
@@ -30,7 +31,6 @@ type Load =
 
 /**
  * Home (docs/design/screens/01): upcoming Meetups, Friends by Last in touch, and "Write about…".
- * Show archived (#23) comes later.
  */
 export default function HomeScreen() {
   const db = useSQLiteContext();
@@ -52,7 +52,8 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       refresh();
-      return everyMinute(refresh);
+      const stops = [everyMinute(refresh), onArchivedChanged(refresh)];
+      return () => stops.forEach((stop) => stop());
     }, [refresh]),
   );
 
@@ -60,6 +61,18 @@ export default function HomeScreen() {
     () => (load.status === 'ready' ? orderFriendsForHome(load.friends) : []),
     [load],
   );
+
+  const archivedCount =
+    load.status === 'ready' ? load.friends.filter(({ archived }) => archived).length : 0;
+  const showArchived =
+    archivedCount > 0 ? (
+      <TextButton
+        testID="show-archived"
+        quiet
+        label={t('home.showArchived', { count: archivedCount })}
+        onPress={() => router.push('/archived')}
+      />
+    ) : null;
 
   const deleteMeetup = useDeleteMeetup();
 
@@ -98,11 +111,14 @@ export default function HomeScreen() {
           action={{ label: t('common.tryAgain'), onPress: refresh }}
         />
       ) : friends.length === 0 && load.meetups.length === 0 ? (
-        <ScreenMessage
-          title={t('home.empty.title')}
-          body={t('home.empty.body')}
-          action={{ label: t('home.empty.planInstead'), onPress: planMeetup }}
-        />
+        <>
+          <ScreenMessage
+            title={t('home.empty.title')}
+            body={t('home.empty.body')}
+            action={{ label: t('home.empty.planInstead'), onPress: planMeetup }}
+          />
+          {showArchived}
+        </>
       ) : (
         <FlatList
           data={friends}
@@ -138,14 +154,17 @@ export default function HomeScreen() {
             </>
           }
           ListFooterComponent={
-            load.meetups.length === 0 ? (
-              <TextButton
-                testID="plan-meetup"
-                icon="calendar-outline"
-                label={t('home.planMeetup')}
-                onPress={planMeetup}
-              />
-            ) : undefined
+            <>
+              {showArchived}
+              {load.meetups.length === 0 ? (
+                <TextButton
+                  testID="plan-meetup"
+                  icon="calendar-outline"
+                  label={t('home.planMeetup')}
+                  onPress={planMeetup}
+                />
+              ) : null}
+            </>
           }
           ItemSeparatorComponent={RowSeparator}
           renderItem={({ item }) => (

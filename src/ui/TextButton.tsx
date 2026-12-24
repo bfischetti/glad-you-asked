@@ -13,6 +13,8 @@ interface TextButtonProps {
   icon?: ComponentProps<typeof Ionicons>['name'];
   /** Marks an action that deletes something. */
   destructive?: boolean;
+  /** Less prominent than the other actions around it. */
+  quiet?: boolean;
   onPress: () => void;
   testID?: string;
 }
@@ -23,10 +25,12 @@ export function TextButton({
   accessibilityLabel = label,
   icon,
   destructive,
+  quiet,
   onPress,
   testID,
 }: TextButtonProps) {
   const theme = useTheme();
+  const color = destructive ? 'danger' : quiet ? 'textSecondary' : 'accentText';
   return (
     <Pressable
       accessibilityRole="button"
@@ -44,13 +48,9 @@ export function TextButton({
       ]}
     >
       {icon ? (
-        <Ionicons
-          name={icon}
-          size={theme.size.iconSmall}
-          color={destructive ? theme.colors.danger : theme.colors.accentText}
-        />
+        <Ionicons name={icon} size={theme.size.iconSmall} color={theme.colors[color]} />
       ) : null}
-      <AppText variant="bodyStrong" color={destructive ? 'danger' : 'accentText'}>
+      <AppText variant="bodyStrong" color={color}>
         {label}
       </AppText>
     </Pressable>

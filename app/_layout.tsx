@@ -21,6 +21,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="friend/[id]" />
+          <Stack.Screen name="archived" />
           <Stack.Screen name="friend/[id]/rename" options={{ presentation: 'modal' }} />
           <Stack.Screen name="write" options={{ presentation: 'modal' }} />
           <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />

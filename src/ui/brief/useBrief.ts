@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LayoutAnimation } from 'react-native';
 
 import { listBriefNotes, setBulletDone } from '@/db/brief';
-import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
+import { getFriend, type FriendListItem } from '@/db/friends';
 import { listRelations, type Relation } from '@/db/relations';
 import type { SqlDatabase } from '@/db/tx';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
 import { motion } from '@/theme/tokens';
+import { onArchivedChanged } from '@/ui/useArchiveFriend';
 import { useReduceMotion } from '@/ui/useReduceMotion';
 
 interface BriefData {
@@ -85,6 +86,7 @@ export function useBrief(friendId: string) {
   useFocusEffect(
     useCallback(() => {
       void refresh();
+      return onArchivedChanged(() => void refresh());
     }, [refresh]),
   );
 
@@ -144,15 +146,5 @@ export function useBrief(friendId: string) {
     }
   };
 
-  const unarchive = async (): Promise<boolean> => {
-    try {
-      await unarchiveFriend(db, friendId);
-    } catch {
-      return false;
-    }
-    await refresh();
-    return true;
-  };
-
-  return { data, problem, lingering, refresh, setDone, unarchive };
+  return { data, problem, lingering, refresh, setDone };
 }

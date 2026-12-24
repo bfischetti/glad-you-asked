@@ -34,7 +34,11 @@ jest.mock('expo-router', () => {
 });
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
-jest.mock('@/db/friends', () => ({ listFriends: jest.fn() }));
+jest.mock('@/db/friends', () => ({
+  listFriends: jest.fn(),
+  archiveFriend: jest.fn(),
+  unarchiveFriend: jest.fn(),
+}));
 jest.mock('@/db/meetups', () => ({
   listUpcomingMeetups: jest.fn(),
   listMeetupNoteFriends: jest.fn(),
@@ -126,6 +130,22 @@ describe('Home', () => {
     await render(<HomeScreen />);
     await screen.findByText('Ana');
     expect(screen.queryByText('Gone')).toBeNull();
+    await fireEvent.press(screen.getByText('Show archived (1)'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/archived');
+  });
+
+  it('has no "Show archived" without Archived friends', async () => {
+    jest.mocked(listFriends).mockResolvedValue([friend('Ana', daysAgo(2))]);
+    await render(<HomeScreen />);
+    await screen.findByText('Ana');
+    expect(screen.queryByTestId('show-archived')).toBeNull();
+  });
+
+  it('still leads to Archived friends when every Friend is archived', async () => {
+    jest.mocked(listFriends).mockResolvedValue([friend('Gone', null, { archived: true })]);
+    await render(<HomeScreen />);
+    expect(await screen.findByText('Who did you talk to lately?')).toBeOnTheScreen();
+    expect(screen.getByText('Show archived (1)')).toBeOnTheScreen();
   });
 
   it('invites writing when there are no Friends', async () => {

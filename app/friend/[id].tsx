@@ -41,23 +41,30 @@ import { SkeletonRows } from '@/ui/SkeletonRows';
 import { useSnackbar } from '@/ui/SnackbarHost';
 import { haptic } from '@/ui/haptics';
 import { TextButton } from '@/ui/TextButton';
+import { useArchiveFriend } from '@/ui/useArchiveFriend';
 import { useDeleteNote } from '@/ui/useDeleteNote';
 import { relationRoute } from '@/ui/relationRoute';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
+import { useLargeText } from '@/ui/useLargeText';
 
 /** How long a source Note stays highlighted after a long-press on its open item. */
 const HIGHLIGHT_MS = 2000;
 
 /**
  * The Brief (docs/design/screens/04): open Follow-ups, open Situations, Relations, recent Notes.
- * Archive and Delete in the ⋯ menu, and the Tag filter (#20), come later.
+ * Delete in the ⋯ menu (#29) and the Tag filter (#20) come later.
  */
 export default function BriefScreen() {
-  const { id, name: passedName } = useLocalSearchParams<{ id: string; name?: string }>();
+  const {
+    id,
+    name: passedName,
+    from,
+  } = useLocalSearchParams<{ id: string; name?: string; from?: 'archived' }>();
   const router = useRouter();
   const theme = useTheme();
   const headerOptions = useHeaderOptions();
-  const { data, problem, lingering, refresh, setDone, unarchive } = useBrief(id);
+  const { data, problem, lingering, refresh, setDone } = useBrief(id);
+  const { archive, unarchive } = useArchiveFriend();
   const showSnackbar = useSnackbar();
   const deleteNote = useDeleteNote();
   /** Hides the latest "Follow-up done · Undo". */
@@ -85,9 +92,10 @@ export default function BriefScreen() {
     if (!(await setDone(bulletId, done))) showSnackbar(t('snackbar.updateFailed'));
   };
 
-  const onUnarchive = async () => {
-    if (!(await unarchive())) showSnackbar(t('snackbar.updateFailed'));
+  const onArchive = async () => {
+    if (await archive({ id, name })) router.dismissTo('/');
   };
+  const onUnarchive = () => void unarchive({ id, name });
 
   const onDeleteNote = async (noteId: string) => {
     if (await deleteNote(noteId)) void refresh();
@@ -109,6 +117,9 @@ export default function BriefScreen() {
         label: t('brief.menu.rename'),
         onPress: () => router.push({ pathname: '/friend/[id]/rename', params: { id } }),
       },
+      data?.friend.archived
+        ? { label: t('brief.menu.unarchive'), onPress: onUnarchive }
+        : { label: t('brief.menu.archive'), onPress: () => void onArchive() },
     ]);
 
   const header = (
@@ -116,7 +127,7 @@ export default function BriefScreen() {
       options={{
         ...headerOptions,
         title: '',
-        headerBackTitle: t('common.home'),
+        headerBackTitle: t(from === 'archived' ? 'archived.title' : 'common.home'),
         headerRight:
           data && problem !== 'notFound' ? () => <MoreButton onPress={onMore} /> : undefined,
       }}
@@ -151,7 +162,7 @@ export default function BriefScreen() {
                 </AppText>
               ) : null}
               {data?.friend.archived ? (
-                <ArchivedBanner name={name} onUnarchive={() => void onUnarchive()} />
+                <ArchivedBanner name={name} onUnarchive={onUnarchive} />
               ) : null}
               {problem === 'failed' ? (
                 <ErrorBanner
@@ -472,19 +483,23 @@ function SectionHeading({
 
 function ArchivedBanner({ name, onUnarchive }: { name: string; onUnarchive: () => void }) {
   const theme = useTheme();
+  const largeText = useLargeText();
   return (
     <View
       style={[
-        styles.heading,
+        largeText ? styles.stacked : styles.heading,
         {
-          gap: theme.space.md,
+          gap: largeText ? 0 : theme.space.md,
           paddingHorizontal: theme.space.md,
           borderRadius: theme.radius.md,
           backgroundColor: theme.colors.surfaceMuted,
         },
       ]}
     >
-      <AppText variant="callout" style={[styles.fill, { paddingVertical: theme.space.md }]}>
+      <AppText
+        variant="callout"
+        style={[!largeText && styles.fill, { paddingVertical: theme.space.md }]}
+      >
         {t('brief.archivedBanner', { name })}
       </AppText>
       <TextButton label={t('brief.menu.unarchive')} onPress={onUnarchive} />
@@ -496,4 +511,5 @@ const styles = StyleSheet.create({
   more: { alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center' },
+  stacked: { alignItems: 'flex-start' },
 });
