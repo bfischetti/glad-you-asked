@@ -228,7 +228,7 @@ A restore takes on the backup's mode, so it can end with Not encrypted backups g
 
 ## Other copy that stops being true
 
-- **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive." While Google access is lost, or iCloud Drive is off or signed out, it is "Your notes stay on this phone." again, because the app can't check.
+- **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive."
 - **Backups off, with some in the cloud:** the off footer becomes "New notes are only on this phone. The backups in Google Drive are kept." The phrase sentence from 11 follows it when a phrase is stored. "Backups kept" then has no footer of its own: "on this phone only" would be untrue, and the footer above already says it.
 - **First launch** keeps "Your notes stay on this phone. There's no account.": true until the owner chooses otherwise.
 
