@@ -152,7 +152,8 @@ export default function BackupPlaceScreen() {
           <Section footers={cloud.place === 'google' ? [t('backup.place.googleFooter')] : []}>
             <ChoiceRow
               testID="place-cloud"
-              label={t('backup.place.recommended', { place: placeName(cloud.place) })}
+              label={placeName(cloud.place)}
+              labelNote={t('backup.recommended')}
               description={
                 loaded.usable
                   ? t(`backup.place.${cloud.place}Body`)

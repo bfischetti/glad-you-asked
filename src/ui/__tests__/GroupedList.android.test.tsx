@@ -4,7 +4,8 @@ import * as ReactNative from 'react-native';
 const { Platform } = ReactNative;
 // Before it loads, because the list reads the platform once.
 jest.replaceProperty(Platform, 'OS', 'android');
-const { SwitchRow } = jest.requireActual<typeof import('../GroupedList')>('../GroupedList');
+const { ChoiceRow, SwitchRow } =
+  jest.requireActual<typeof import('../GroupedList')>('../GroupedList');
 
 /** The colours the native switch gets. */
 const switchColors = async (on: boolean) => {
@@ -32,4 +33,16 @@ it.each([
 ] as const)('shows the track of a switch that is off in %s', async (scheme, track) => {
   jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
   expect(await switchColors(false)).toEqual({ thumb: undefined, track });
+});
+
+it('puts the radio button of an option level with its name in large text', async () => {
+  const { Dimensions } = ReactNative;
+  const original = Dimensions.get('window');
+  Dimensions.set({ window: { ...original, fontScale: 2 } });
+  await render(<ChoiceRow testID="one" label="One" checked={false} onPress={() => {}} />);
+  expect(screen.getByTestId('one')).toHaveStyle({ alignItems: 'flex-start' });
+  expect(screen.getByTestId('one-mark', { includeHiddenElements: true })).toHaveStyle({
+    height: 48,
+  });
+  Dimensions.set({ window: original });
 });
