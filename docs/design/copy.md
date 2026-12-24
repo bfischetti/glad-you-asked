@@ -285,7 +285,7 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}
 | `backup.plainConfirm.switch` | Switch |
 | `backup.export` | Export backup |
 | `backup.exportPreparing` | Preparing… |
-| `backup.exportPlainFooter` | This backup isn't encrypted. Anyone who gets it can read your notes. |
+| `backup.exportPlainFooter` | An exported backup isn't encrypted. Anyone who gets it can read your notes. |
 | `backup.restore` | Restore from backup |
 | `backup.error.make` | Couldn't make a backup. Try again. |
 | `snackbar.backupsOn` | Backups are on |
