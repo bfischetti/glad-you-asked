@@ -319,7 +319,7 @@ describe('Export backup', () => {
   };
 
   it('is offered only while backups are on, and warns when they are not encrypted', async () => {
-    const warning = "This backup isn't encrypted. Anyone who gets it can read your notes.";
+    const warning = "An exported backup isn't encrypted. Anyone who gets it can read your notes.";
     const advice = /Export one to keep a copy somewhere else\.$/;
     await open('plain');
     expect(screen.getByText(warning)).toBeOnTheScreen();

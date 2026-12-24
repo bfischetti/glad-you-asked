@@ -281,7 +281,8 @@ export const en = {
     },
     export: 'Export backup',
     exportPreparing: 'Preparing…',
-    exportPlainFooter: "This backup isn't encrypted. Anyone who gets it can read your notes.",
+    exportPlainFooter:
+      "An exported backup isn't encrypted. Anyone who gets it can read your notes.",
     error: { make: "Couldn't make a backup. Try again." },
   },
   phrase: {
