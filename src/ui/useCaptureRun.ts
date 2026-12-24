@@ -27,7 +27,6 @@ export function useCaptureRun(
     try {
       if ((await write(note)) === null) return;
       saved.current += 1;
-      noteSaved(db);
       haptic('success');
     } catch (error) {
       haptic('error');
@@ -39,8 +38,10 @@ export function useCaptureRun(
   const close = useCallback(() => {
     const message = notesSavedMessage(saved.current, friends);
     if (message) showSnackbar(message);
+    // Not after each one: the backup would miss the Notes that follow for an hour.
+    if (saved.current > 0) noteSaved(db);
     router.back();
-  }, [friends, router, showSnackbar]);
+  }, [db, friends, router, showSnackbar]);
 
   return { save, close };
 }

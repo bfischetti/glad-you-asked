@@ -104,10 +104,12 @@ it('asks about each Friend in turn and ties their Notes to the Meetup', async ()
   });
 
   expect(await screen.findByText('What do you remember about Lucía?')).toBeOnTheScreen();
+  // The backup waits for the last Note, or it would miss this one.
+  expect(noteSaved).not.toHaveBeenCalled();
   await type('New job');
   await press('capture-save');
   expect(mockShowSnackbar).toHaveBeenCalledWith('2 notes saved');
-  expect(noteSaved).toHaveBeenCalledTimes(2);
+  expect(noteSaved).toHaveBeenCalledTimes(1);
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 
@@ -156,6 +158,15 @@ it('keeps the first Note when the owner quits after it', async () => {
   expect(saveMeetupNote).toHaveBeenCalledTimes(1);
   expect(mockShowSnackbar).toHaveBeenCalledWith('1 note saved');
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(noteSaved).toHaveBeenCalledTimes(1);
+});
+
+it('backs up nothing when the owner quits before saving a Note', async () => {
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Martín?');
+  await fireEvent.press(screen.getByText('Cancel'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(noteSaved).not.toHaveBeenCalled();
 });
 
 it('has no counter or Skip for one Friend', async () => {
