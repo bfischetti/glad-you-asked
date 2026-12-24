@@ -171,9 +171,10 @@ export function restoreSnapshot(
     if (slot && previous) await deletePhrase(previous).catch(() => {});
     try {
       await snapshot(db, target, mode);
-      await setBackupMode(db, mode);
       return true;
     } catch {
+      // The notebook is restored, so this may not reject any more.
+      await clearBackupMode(db).catch(() => {});
       return false;
     } finally {
       changed();

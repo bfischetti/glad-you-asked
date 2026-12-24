@@ -191,16 +191,17 @@ export async function switchToNewPhrase(
 }
 
 /**
- * With a restored notebook: backups are off until the first Snapshot of it is stored, and turning
- * them on suggests `mode`. The unfinished phrase, if there is one, is in use from now on.
+ * With a restored notebook: backups are on in `mode`, without a Snapshot yet. If the app is killed
+ * before the first one, the next automatic one makes it. The unfinished phrase, if there is one,
+ * is in use from now on.
  */
 export async function putRestoredBackups(
   tx: Tx,
   { mode, slot }: { readonly mode: BackupMode; readonly slot: PhraseSlot | null },
 ): Promise<void> {
-  await remove(tx, BACKUP_MODE_KEY);
+  await put(tx, BACKUP_MODE_KEY, mode);
+  await remove(tx, LAST_SNAPSHOT_KEY);
   await remove(tx, SNAPSHOT_FAILED_KEY);
-  await put(tx, LAST_BACKUP_MODE_KEY, mode);
   if (slot) await put(tx, PHRASE_SLOT_KEY, slot);
   await remove(tx, UNFINISHED_PHRASE_KEY);
 }

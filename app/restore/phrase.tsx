@@ -70,11 +70,12 @@ export default function RestorePhraseScreen() {
             autoFocus
             value={typed}
             onChangeText={(text) => {
-              setTyped(text);
+              // Return is a space: some people end each word with it.
+              setTyped(text.replaceAll('\n', ' '));
               setProblem(null);
             }}
-            // Return is a space: some people end each word with it.
-            onSubmitEditing={() => setTyped((text) => (/\S$/.test(text) ? `${text} ` : text))}
+            submitBehavior="newline"
+            returnKeyType="default"
             editable={working === null}
             hint={t('restore.phraseCount', { count })}
             error={problem ? problemMessage(problem) : undefined}

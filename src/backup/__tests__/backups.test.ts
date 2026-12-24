@@ -10,6 +10,7 @@ import {
   getLastSnapshotAt,
   getSnapshotFailedAt,
   getUnfinishedPhrase,
+  putRestoredBackups,
   setBackupMode,
   setUnfinishedPhrase,
 } from '@/db/settings';
@@ -562,6 +563,28 @@ describe('restoreSnapshot', () => {
     expect(await getLastBackupMode(db)).toBe('encrypted');
     // It opens the backup the owner has.
     expect(await getRecoveryPhrase(db)).toBe(typed);
+  });
+
+  it('makes the first backup after the next Note if the app was killed before it', async () => {
+    // Less than an hour old, but of the notebook that was replaced.
+    const { db, payload, target, names } = await twoNotebooks(turnOnPlainBackups);
+    // As far as `restoreSnapshot` gets.
+    await restoreNotebook(db, payload, (tx) =>
+      putRestoredBackups(tx, { mode: 'plain', slot: null }),
+    );
+    expect(await getBackupMode(db)).toBe('plain');
+    await takeAutomaticSnapshot(db, target);
+    expect(names()).toEqual([nameAt(0), nameAt(5)]);
+  });
+
+  it('does not reject once the notebook is restored, whatever else fails', async () => {
+    const { db, payload, target } = await twoNotebooks(turnOnPlainBackups);
+    jest.mocked(target.upload).mockImplementationOnce(async () => {
+      jest.spyOn(db, 'withTransactionAsync').mockRejectedValue(new Error('disk'));
+      throw new Error('disk');
+    });
+    expect(await restoreSnapshot(db, target, { payload, phrase: null })).toBe(false);
+    expect(await friends(db)).toEqual(['Lucía']);
   });
 
   it('drops the typed phrase at the next launch if the app was killed before restoring', async () => {

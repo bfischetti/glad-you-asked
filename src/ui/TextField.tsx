@@ -85,7 +85,7 @@ export function TextField({
         accessibilityLabel={error ? `${labelA11y}. ${error}` : labelA11y}
         accessibilityHint={error ? undefined : hint}
         multiline={multiline}
-        submitBehavior="submit"
+        submitBehavior={input.submitBehavior ?? 'submit'}
         placeholderTextColor={theme.colors.textPlaceholder}
         onFocus={() => {
           setFocused(true);

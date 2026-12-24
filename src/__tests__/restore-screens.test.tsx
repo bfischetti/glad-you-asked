@@ -264,12 +264,13 @@ describe('The words', () => {
     expect(restoreSnapshot).toHaveBeenCalledTimes(1);
   });
 
-  it('types a space on Return', async () => {
+  it('takes Return as a space, where the cursor is', async () => {
     await toWords();
-    await fireEvent.changeText(phraseField(), 'lemon');
-    await fireEvent(phraseField(), 'submitEditing');
-    await fireEvent(phraseField(), 'submitEditing');
-    expect(phraseField().props.value).toBe('lemon ');
+    // Lets the keyboard type it, rather than ending the field.
+    expect(phraseField().props.submitBehavior).toBe('newline');
+    await fireEvent.changeText(phraseField(), 'lemon\nzoo');
+    expect(phraseField().props.value).toBe('lemon zoo');
+    expect(screen.getByText('2 of 12 words')).toBeOnTheScreen();
   });
 
   it('goes back one step, or closes both', async () => {
