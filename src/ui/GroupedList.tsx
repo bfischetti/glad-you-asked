@@ -1,5 +1,13 @@
 import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { t } from '@/i18n';
@@ -156,15 +164,69 @@ export function SettingRow({
   );
 }
 
+/** A setting that is on or off; the whole row toggles it. `on` is null until it is known. */
+export function SwitchRow({
+  label,
+  on,
+  onToggle,
+  testID,
+}: {
+  label: string;
+  on: boolean | null;
+  onToggle: () => void;
+  testID?: string;
+}) {
+  const { colors, type, space, size } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: on ?? undefined, disabled: on === null }}
+      disabled={on === null}
+      onPress={onToggle}
+      android_ripple={{ color: colors.surfacePressed }}
+      style={({ pressed }) => [
+        styles.switchRow,
+        {
+          minHeight: isIos ? size.minTapTarget : size.rowMinHeight,
+          paddingHorizontal: space.lg,
+          paddingVertical: space.sm,
+          gap: space.md,
+        },
+        isIos && pressed && { backgroundColor: colors.surfacePressed },
+      ]}
+    >
+      <Text style={[type.body, styles.fill, styles.switchLabel, { color: colors.text }]}>
+        {label}
+      </Text>
+      {on === null ? null : (
+        // The row takes the taps and speaks for it.
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Switch value={on} trackColor={{ true: colors.accent }} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 /** One option of a single choice: a checkmark on iOS, a radio button on Android. */
 export function ChoiceRow({
   label,
+  description,
   checked,
+  disabled = false,
   onPress,
   testID,
 }: {
   label: string;
+  description?: string;
   checked: boolean;
+  disabled?: boolean;
   onPress: () => void;
   testID?: string;
 }) {
@@ -174,8 +236,11 @@ export function ChoiceRow({
     <Pressable
       testID={testID}
       accessibilityRole="radio"
-      accessibilityState={{ checked }}
-      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled }}
+      accessibilityLabel={
+        description ? t('settings.rowA11y', { label, value: description }) : label
+      }
+      disabled={disabled}
       onPress={onPress}
       android_ripple={{ color: colors.surfacePressed }}
       style={({ pressed }) => [
@@ -196,7 +261,14 @@ export function ChoiceRow({
           color={checked ? colors.accent : colors.borderStrong}
         />
       )}
-      <Text style={[type.body, styles.fill, { color: colors.text }]}>{label}</Text>
+      <View style={styles.fill}>
+        <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
+          {label}
+        </Text>
+        {description ? (
+          <Text style={[type.callout, { color: colors.textSecondary }]}>{description}</Text>
+        ) : null}
+      </View>
       {isIos && checked && (
         <Ionicons name="checkmark" size={size.icon * iconScale} color={colors.accent} />
       )}
@@ -208,6 +280,9 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
+  // The switch stays level with the first line when the label wraps.
+  switchRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  switchLabel: { alignSelf: 'center' },
   // Wraps the value under the label when they don't fit side by side.
   iosContent: {
     flex: 1,

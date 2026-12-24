@@ -23,6 +23,7 @@ export const en = {
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
     comingSoon: 'Coming soon',
+    continue: 'Continue',
     more: 'More options',
   },
   // Patterns only: {{date}}, {{time}} and {{relative}} come from src/i18n/format.ts.
@@ -236,7 +237,34 @@ export const en = {
       save: "Couldn't save this meetup. Try again.",
     },
   },
+  backup: {
+    title: 'Backup',
+    switch: 'Back up this notebook',
+    offFooter: "Your notes are only on this phone. If you lose it, they're gone.",
+    value: { off: 'Off', encrypted: 'Encrypted', plain: 'Not encrypted' },
+    mode: 'Mode',
+    last: 'Last backup',
+    count: 'Backups kept',
+    keptFooter:
+      'The last {{count}} are kept, on this phone only. If you lose the phone or delete the app, they go too.',
+    whenToday: 'Today at {{time}}',
+    whenYesterday: 'Yesterday at {{time}}',
+    whenDate: '{{date}} at {{time}}',
+    modeTitle: 'Backup mode',
+    encrypted: { title: 'Encrypted (recommended)' },
+    plain: {
+      title: 'Not encrypted',
+      body: 'No words to keep safe. Anyone who gets a backup can read your notes.',
+    },
+    plainConfirm: {
+      title: 'Turn on backups without encryption?',
+      body: 'Anyone with access to your iCloud/Google account can read these notes.',
+      turnOn: 'Turn on',
+    },
+    error: { make: "Couldn't make a backup. Try again." },
+  },
   snackbar: {
+    backupsOn: 'Backups are on',
     meetupSaved: 'Meetup saved',
     meetupSavedRemindersOff: 'Meetup saved. Reminders are off.',
     meetupSavedScheduleFailed: "Meetup saved, but its reminders couldn't be set.",

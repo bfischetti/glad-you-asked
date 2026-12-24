@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { barMaxFontSizeMultiplier } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -14,6 +14,8 @@ interface PrimaryButtonProps {
   /** After the label, e.g. an arrow for "goes on to the next step". */
   trailingIcon?: ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
+  /** Shows a spinner and ignores taps while its action runs. */
+  busy?: boolean;
   /** `dock`: full-width, 56 high. `compact`: the accessory-bar size. */
   size?: 'dock' | 'compact';
   /** For a button that deletes. */
@@ -28,6 +30,7 @@ export function PrimaryButton({
   icon,
   trailingIcon,
   disabled,
+  busy = false,
   size = 'dock',
   destructive = false,
   testID,
@@ -39,8 +42,8 @@ export function PrimaryButton({
       accessibilityRole="button"
       // Without it, the icon's glyph becomes part of the name read out.
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled || busy, busy }}
+      disabled={disabled || busy}
       onPress={onPress}
       testID={testID}
       android_ripple={{ color: destructive ? theme.colors.dangerSoft : theme.colors.accentPressed }}
@@ -60,6 +63,7 @@ export function PrimaryButton({
       ]}
     >
       <View style={[styles.content, { gap: theme.space.sm }]}>
+        {busy ? <ActivityIndicator color={theme.colors[content]} /> : null}
         {icon ? (
           <Ionicons name={icon} size={theme.size.icon} color={theme.colors[content]} />
         ) : null}

@@ -8,6 +8,7 @@ import { t } from '@/i18n';
 import { useReminderPermission } from '@/notifications/useReminderPermission';
 import type { TimingKind } from '@/settings/TimingChoices';
 import { TimingDialog } from '@/settings/TimingDialog';
+import { useBackupMode } from '@/settings/useBackups';
 import { useNotificationTimings } from '@/settings/useNotificationTimings';
 import { useTheme } from '@/theme/useTheme';
 import { Section, SettingRow } from '@/ui/GroupedList';
@@ -21,6 +22,7 @@ export default function SettingsScreen() {
   const headerOptions = useHeaderOptions({ largeTitle: true });
   const { timings, choose, saveFailed, dismissSaveFailed } = useNotificationTimings();
   const permission = useReminderPermission();
+  const { mode } = useBackupMode();
   const [dialog, setDialog] = useState<TimingKind | null>(null);
 
   const openPicker = (kind: TimingKind) => {
@@ -73,7 +75,14 @@ export default function SettingsScreen() {
           />
         </Section>
         <Section title={t('settings.backup')}>
-          <SettingRow disabled label={t('settings.backup')} value={t('common.comingSoon')} />
+          <SettingRow
+            testID="settings-backup"
+            label={t('settings.backup')}
+            value={
+              mode === undefined || mode === 'failed' ? null : t(`backup.value.${mode ?? 'off'}`)
+            }
+            onPress={() => router.push('/settings/backup')}
+          />
         </Section>
         <Section title={t('settings.privacy')}>
           <SettingRow disabled label={t('settings.appLock')} value={t('common.comingSoon')} />
