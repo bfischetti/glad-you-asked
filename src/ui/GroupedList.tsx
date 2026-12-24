@@ -19,6 +19,12 @@ const isIos = Platform.OS === 'ios';
 /** Icons in rows grow with the text beside them, up to twice their size. */
 const MAX_ICON_SCALE = 2;
 
+/** The note after an option's name stops here: one long word has to fit on a line. */
+const MAX_NOTE_SCALE = 2;
+
+/** In larger text an option can be taller than the screen, so its mark goes next to its name. */
+const MARK_CENTRED_UP_TO = 1.3;
+
 function useIconScale(): number {
   return Math.min(useWindowDimensions().fontScale, MAX_ICON_SCALE);
 }
@@ -246,6 +252,7 @@ export function SwitchRow({
 /** One option of a single choice: a checkmark on iOS, a radio button on Android. */
 export function ChoiceRow({
   label,
+  labelNote,
   description,
   checked,
   disabled = false,
@@ -253,6 +260,8 @@ export function ChoiceRow({
   testID,
 }: {
   label: string;
+  /** Follows the label, such as "(recommended)". */
+  labelNote?: string;
   description?: string;
   checked: boolean;
   disabled?: boolean;
@@ -261,13 +270,18 @@ export function ChoiceRow({
 }) {
   const { colors, type, space, size } = useTheme();
   const iconScale = useIconScale();
+  const { fontScale } = useWindowDimensions();
+  const name = labelNote ? `${label} ${labelNote}` : label;
+  const markByName = fontScale > MARK_CENTRED_UP_TO;
+  // As high as the first line of the name.
+  const markStyle = markByName && [styles.mark, { height: type.body.lineHeight * fontScale }];
   return (
     <Pressable
       testID={testID}
       accessibilityRole="radio"
       accessibilityState={{ checked, disabled }}
       accessibilityLabel={
-        description ? t('settings.rowA11y', { label, value: description }) : label
+        description ? t('settings.rowA11y', { label: name, value: description }) : name
       }
       disabled={disabled}
       onPress={onPress}
@@ -280,26 +294,41 @@ export function ChoiceRow({
           paddingVertical: space.md,
           gap: space.lg,
         },
+        markByName && styles.markByName,
         isIos && pressed && { backgroundColor: colors.surfacePressed },
       ]}
     >
       {!isIos && (
-        <Ionicons
-          name={checked ? 'radio-button-on' : 'radio-button-off'}
-          size={size.icon * iconScale}
-          color={disabled ? colors.border : checked ? colors.accent : colors.borderStrong}
-        />
+        <View testID={testID && `${testID}-mark`} style={markStyle}>
+          <Ionicons
+            name={checked ? 'radio-button-on' : 'radio-button-off'}
+            size={size.icon * iconScale}
+            color={disabled ? colors.border : checked ? colors.accent : colors.borderStrong}
+          />
+        </View>
       )}
       <View style={styles.fill}>
         <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
           {label}
+          {labelNote ? (
+            <>
+              {' '}
+              <Text
+                style={{ fontSize: type.body.fontSize * Math.min(1, MAX_NOTE_SCALE / fontScale) }}
+              >
+                {labelNote}
+              </Text>
+            </>
+          ) : null}
         </Text>
         {description ? (
           <Text style={[type.callout, { color: colors.textSecondary }]}>{description}</Text>
         ) : null}
       </View>
       {isIos && checked && (
-        <Ionicons name="checkmark" size={size.icon * iconScale} color={colors.accent} />
+        <View testID={testID && `${testID}-mark`} style={markStyle}>
+          <Ionicons name="checkmark" size={size.icon * iconScale} color={colors.accent} />
+        </View>
       )}
     </Pressable>
   );
@@ -309,6 +338,8 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
+  mark: { justifyContent: 'center' },
+  markByName: { alignItems: 'flex-start' },
   spinner: { alignSelf: isIos ? 'auto' : 'flex-start' },
   switchRow: { flexDirection: 'row', alignItems: 'flex-start' },
   switchLabel: { alignSelf: 'center' },

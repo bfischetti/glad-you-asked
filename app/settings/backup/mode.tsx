@@ -100,6 +100,7 @@ export default function BackupModeScreen() {
                 key={option}
                 testID={`mode-${option}`}
                 label={t(`backup.${option}.title`)}
+                labelNote={option === 'encrypted' ? t('backup.recommended') : undefined}
                 description={t(`backup.${option}.body`)}
                 checked={mode === option}
                 onPress={() => setMode(option)}

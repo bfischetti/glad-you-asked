@@ -267,8 +267,9 @@ export const en = {
     whenYesterdayInline: 'yesterday at {{time}}',
     modeTitle: 'Backup mode',
     modeFooter: 'Backups you already have stay as they are.',
+    recommended: '(recommended)',
     encrypted: {
-      title: 'Encrypted (recommended)',
+      title: 'Encrypted',
       body: 'Only someone with your 12-word recovery phrase can read them. If you lose the phrase, nobody can.',
     },
     plain: {
@@ -291,7 +292,6 @@ export const en = {
       phoneBody: 'If you lose the phone or delete the app, your backups go too.',
       icloud: 'iCloud Drive',
       google: 'Google Drive',
-      recommended: '{{place}} (recommended)',
       icloudBody: 'And on this phone. If you lose it, you can restore on another iPhone.',
       googleBody:
         "And on this phone. If you lose it, you can restore on another Android phone. You'll sign in with Google.",

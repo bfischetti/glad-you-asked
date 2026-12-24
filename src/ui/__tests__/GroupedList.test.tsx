@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { size, space } from '@/theme/tokens';
 
@@ -73,3 +73,52 @@ it('leaves the track of a switch that is off to iOS', async () => {
   expect(native.props.onTintColor).toBe('#A84B24');
   expect(native.props.tintColor).toBeUndefined();
 });
+
+describe('the note after the name of an option', () => {
+  const option = (
+    <ChoiceRow
+      testID="option"
+      label="Encrypted"
+      labelNote="(recommended)"
+      description="With words."
+      checked
+      onPress={() => {}}
+    />
+  );
+
+  it.each([
+    [1, 1],
+    [2, 1],
+    [3, 2 / 3],
+  ])('stops growing at twice its size: text at %s', async (fontScale, expected) => {
+    withFontScale(fontScale);
+    await render(option);
+    const { fontSize } = StyleSheet.flatten(
+      screen.getByText('Encrypted (recommended)').props.style,
+    );
+    expect(screen.getByText('(recommended)')).toHaveStyle({ fontSize: fontSize * expected });
+  });
+
+  it('is read out with the name', async () => {
+    await render(option);
+    expect(screen.getByLabelText('Encrypted (recommended), With words.')).toBeOnTheScreen();
+  });
+});
+
+it.each([
+  [1.3, 'center', undefined],
+  [3, 'flex-start', 72],
+] as const)(
+  'puts the mark level with the name in large text: %s',
+  async (fontScale, align, height) => {
+    withFontScale(fontScale);
+    await render(
+      <ChoiceRow testID="one" label="One" description="Long." checked onPress={() => {}} />,
+    );
+    expect(screen.getByTestId('one')).toHaveStyle({ alignItems: align });
+    const mark = StyleSheet.flatten(
+      screen.getByTestId('one-mark', { includeHiddenElements: true }).props.style,
+    );
+    expect(mark?.height).toBe(height);
+  },
+);
