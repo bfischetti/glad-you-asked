@@ -6,6 +6,7 @@ import { noteSaved } from '@/backup/noteSaved';
 import { getFriend } from '@/db/friends';
 import { deleteNote, getNote, updateNote, type NoteToEdit } from '@/db/notes';
 import { listTagUses } from '@/db/tags';
+import { lock, unlock } from '@/security/appLock';
 
 const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
 const mockParams = { noteId: 'n-1' };
@@ -166,6 +167,18 @@ it('asks before discarding changes, and only then', async () => {
   await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves blues');
   await fireEvent.press(screen.getByTestId('modal-close'));
   expect(alert.mock.calls[0]?.[0]).toBe('Discard changes?');
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+it('discards nothing from a dialog that is still up on iOS after the app locked', async () => {
+  await open();
+  await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves blues');
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  await act(async () => lock());
+  await answer('Discard');
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  await act(async () => unlock());
+  await answer('Discard');
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 

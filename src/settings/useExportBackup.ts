@@ -6,6 +6,7 @@ import { takeSnapshotToExport } from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
 import { shareBackup } from '@/backup/shareBackup';
 import { t } from '@/i18n';
+import { whenUncovered } from '@/security/appLock';
 import { useSnackbar } from '@/ui/SnackbarHost';
 
 /** Makes a fresh backup, then opens the share sheet with it. */
@@ -30,6 +31,8 @@ export function useExportBackup() {
         started.current = false;
         setPreparing(false);
       }
+      // A sheet would open above the lock screen, and a backup can hold everything in the clear.
+      await whenUncovered();
       // The owner may have gone on to another screen; the backup is kept either way.
       if (navigation.isFocused()) await shareBackup(name);
     } catch {

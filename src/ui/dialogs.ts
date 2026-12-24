@@ -2,6 +2,8 @@ import { ActionSheetIOS, Alert } from 'react-native';
 
 import { t } from '@/i18n';
 
+import { isLocked, whenUncovered } from '@/security/appLock';
+
 import { haptic } from './haptics';
 
 interface ConfirmOptions {
@@ -14,8 +16,16 @@ interface ConfirmOptions {
   destructive?: boolean;
 }
 
-/** Asks in the native dialog. False when cancelled or dismissed. */
-export function confirm({
+/**
+ * Asks in the native dialog. False when cancelled or dismissed. App lock can't cover a dialog that
+ * is already open on iOS, so while locked none opens, and one that was open can only be cancelled.
+ */
+export async function confirm(options: ConfirmOptions): Promise<boolean> {
+  await whenUncovered();
+  return (await ask(options)) && !isLocked();
+}
+
+function ask({
   title,
   message,
   confirmLabel,

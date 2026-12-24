@@ -8,10 +8,11 @@ import { t } from '@/i18n';
 import { useReminderPermission } from '@/notifications/useReminderPermission';
 import type { TimingKind } from '@/settings/TimingChoices';
 import { TimingDialog } from '@/settings/TimingDialog';
+import { useAppLockSwitch } from '@/settings/useAppLockSwitch';
 import { useBackupState } from '@/settings/useBackups';
 import { useNotificationTimings } from '@/settings/useNotificationTimings';
 import { useTheme } from '@/theme/useTheme';
-import { Section, SettingRow } from '@/ui/GroupedList';
+import { Section, SettingRow, SwitchRow } from '@/ui/GroupedList';
 import { Snackbar } from '@/ui/Snackbar';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
@@ -23,6 +24,7 @@ export default function SettingsScreen() {
   const { timings, choose, saveFailed, dismissSaveFailed } = useNotificationTimings();
   const permission = useReminderPermission();
   const { value: backup } = useBackupState();
+  const appLock = useAppLockSwitch();
   const [dialog, setDialog] = useState<TimingKind | null>(null);
 
   const openPicker = (kind: TimingKind) => {
@@ -86,8 +88,13 @@ export default function SettingsScreen() {
             onPress={() => router.push('/settings/backup')}
           />
         </Section>
-        <Section title={t('settings.privacy')}>
-          <SettingRow disabled label={t('settings.appLock')} value={t('common.comingSoon')} />
+        <Section title={t('settings.privacy')} footers={[t('lock.footer')]}>
+          <SwitchRow
+            testID="app-lock-switch"
+            label={t('settings.appLock')}
+            on={appLock.on}
+            onToggle={() => void appLock.toggle()}
+          />
         </Section>
         <Section title={t('settings.about')} footers={[t('settings.aboutFooter')]}>
           <SettingRow
@@ -107,7 +114,15 @@ export default function SettingsScreen() {
           onClose={() => setDialog(null)}
         />
       )}
-      {saveFailed && <Snackbar message={t('snackbar.settingFailed')} onHide={dismissSaveFailed} />}
+      {(saveFailed || appLock.saveFailed) && (
+        <Snackbar
+          message={t('snackbar.settingFailed')}
+          onHide={() => {
+            dismissSaveFailed();
+            appLock.dismissSaveFailed();
+          }}
+        />
+      )}
     </>
   );
 }

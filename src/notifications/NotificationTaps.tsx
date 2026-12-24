@@ -9,9 +9,16 @@ import {
   readNotificationData,
   type NotificationRoute,
 } from '@/domain/notificationRoute';
+import { keepCovered, useIsCovered } from '@/security/appLock';
 import { captureMeetupRoute } from '@/ui/captureRoute';
 
-/** Screens where something may be typed and not saved yet, that show the Recovery phrase, or that replace the notebook. */
+/** The phone's own animation of a screen opening. */
+const SCREEN_OPENS_MS = 500;
+
+/**
+ * Screens where something may be typed and not saved yet, that show the Recovery phrase, or that
+ * replace the notebook.
+ */
 const isWriting = (pathname: string) =>
   /^\/(capture|write|relation|meetup\/new|recovery-phrase(\/.+)?|restore(\/.+)?|settings\/backup\/phrase)$|\/(edit|rename)$/.test(
     pathname,
@@ -19,13 +26,16 @@ const isWriting = (pathname: string) =>
 
 /**
  * Opens the right screen when a notification is tapped, also if the tap started the app. While
- * the owner is writing, the tap waits until that form closes: nothing may open on top of it.
- * Goes inside the root layout, next to the navigator. The app lock (M2) will gate it here.
+ * the owner is writing, the tap waits until that form closes: nothing may open on top of it. With
+ * App lock it also waits until the owner is back and has unlocked, and the lock screen stays up
+ * until the right screen is there.
+ * Goes inside the root layout, next to the navigator.
  */
 export function NotificationTaps() {
   const db = useSQLiteContext();
   const router = useRouter();
   const pathname = usePathname();
+  const covered = useIsCovered();
   const writing = isWriting(pathname);
   /** Stays until it is cleared below, so it is also what holds a waiting tap. */
   const response = useLastNotificationResponse();
@@ -39,7 +49,7 @@ export function NotificationTaps() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!response || writing) return;
+    if (!response || writing || covered) return;
     const { date, request } = response.notification;
     const tap = `${request.identifier}@${date}`;
     const data = readNotificationData(request.content.data);
@@ -49,10 +59,14 @@ export function NotificationTaps() {
     }
 
     let cancelled = false;
+    let opened = false;
+    const uncover = keepCovered();
     const open = (route: NotificationRoute) => {
       // A form opened, or another notification was tapped, while the Meetup was being read.
       if (cancelled) return;
       lastTap.current = tap;
+      opened = true;
+      setTimeout(uncover, SCREEN_OPENS_MS);
       // Otherwise reloading the app would open it again.
       clearLastNotificationResponse();
       if (route.screen === 'home') {
@@ -75,8 +89,9 @@ export function NotificationTaps() {
     );
     return () => {
       cancelled = true;
+      if (!opened) uncover();
     };
-  }, [db, response, router, writing]);
+  }, [covered, db, response, router, writing]);
 
   return null;
 }

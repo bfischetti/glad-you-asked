@@ -20,6 +20,8 @@ import {
   getLastSnapshotAt,
   getSnapshotFailedAt,
 } from '@/db/settings';
+import type { SqlDatabase } from '@/db/tx';
+import { loadAppLock, phoneStateChanged, unlock } from '@/security/appLock';
 import { authenticate, openPasscodeSettings } from '@/security/authenticate';
 import { getPhraseToShow, setPhraseToShow } from '@/settings/phraseToShow';
 import { haptic } from '@/ui/haptics';
@@ -48,6 +50,7 @@ const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/settings', () => ({
+  getAppLock: jest.fn(async () => true),
   getBackupMode: jest.fn(),
   getLastBackupMode: jest.fn(),
   getLastSnapshotAt: jest.fn(),
@@ -376,6 +379,26 @@ describe('Export backup', () => {
     expect(mockShowSnackbar.mock.calls).toEqual([["Couldn't make a backup. Try again."]]);
     expect(shareBackup).not.toHaveBeenCalled();
     expect(row()).toBeEnabled();
+  });
+
+  it.each([
+    ['locked', 'active'],
+    ['away and not locked yet', 'background'],
+  ])('opens the share sheet only after unlocking, when the app is %s', async (_, phone) => {
+    let finish = (_name: string) => {};
+    jest.mocked(takeSnapshotToExport).mockReturnValue(new Promise((done) => (finish = done)));
+    await loadAppLock({ getFirstAsync: async () => ({ value: 'on' }) } as unknown as SqlDatabase);
+    unlock();
+    await open('plain');
+    await fireEvent.press(row());
+    await act(async () => phoneStateChanged(phone, phone === 'active'));
+    await act(async () => finish('new.gyasnap'));
+    expect(row()).toHaveAccessibleName('Export backup');
+    expect(shareBackup).not.toHaveBeenCalled();
+    await act(async () => phoneStateChanged('active', true));
+    expect(shareBackup).not.toHaveBeenCalled();
+    await act(async () => unlock());
+    expect(jest.mocked(shareBackup).mock.calls).toEqual([['new.gyasnap']]);
   });
 
   it('opens no share sheet over another screen', async () => {

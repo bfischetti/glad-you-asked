@@ -64,6 +64,17 @@ export async function markNotificationPermissionAsked(db: SqlDatabase): Promise<
   );
 }
 
+const APP_LOCK_KEY = 'app_lock';
+
+/** Off until the owner turns it on. Belongs to this phone, so it isn't in a Snapshot. */
+export async function getAppLock(db: SqlDatabase): Promise<boolean> {
+  return (await read(db, APP_LOCK_KEY)) === 'on';
+}
+
+export async function setAppLock(db: SqlDatabase, on: boolean): Promise<void> {
+  await write(db, APP_LOCK_KEY, on ? 'on' : 'off');
+}
+
 const FIRST_LAUNCH_KEY = 'first_launch_done';
 
 /** Whether the owner chose to start fresh or restored a notebook. */

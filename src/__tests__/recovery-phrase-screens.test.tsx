@@ -295,11 +295,11 @@ describe('In the app switcher', () => {
     const { unmount } = await render(<RecoveryPhraseLayout />);
     expect(enableAppSwitcherProtectionAsync).toHaveBeenCalledWith(1);
     const change = listen.mock.calls.find(([event]) => event === 'change')![1];
-    expect(screen.queryByTestId('app-cover')).toBeNull();
+    expect(screen.queryByTestId('privacy-cover')).toBeNull();
     await act(async () => change('inactive'));
-    expect(screen.getByTestId('app-cover')).toBeOnTheScreen();
+    expect(screen.getByTestId('privacy-cover')).toBeOnTheScreen();
     await act(async () => change('active'));
-    expect(screen.queryByTestId('app-cover')).toBeNull();
+    expect(screen.queryByTestId('privacy-cover')).toBeNull();
     await unmount();
     expect(disableAppSwitcherProtectionAsync).toHaveBeenCalledTimes(1);
   });
