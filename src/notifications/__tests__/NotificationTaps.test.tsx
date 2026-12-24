@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 
 import { getMeetup } from '@/db/meetups';
 
-import { lock, unlock, useAppLock } from '@/security/appLock';
+import type { SqlDatabase } from '@/db/tx';
+import { loadAppLock, lock, phoneStateChanged, unlock, useAppLock } from '@/security/appLock';
 
 import { NotificationTaps } from '../NotificationTaps';
 
@@ -163,6 +164,40 @@ describe('while the app is locked', () => {
     await act(async () => unlock());
     expect(opening - others).toBe(0);
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('on the way back to the app', () => {
+  /** A `setting` table with only App lock in it. */
+  const appLock = (value: 'on' | 'off') =>
+    loadAppLock({ getFirstAsync: async () => ({ value }) } as unknown as SqlDatabase);
+  afterEach(() => appLock('off'));
+
+  // iOS reports the tap before the app is active, which is when it locks.
+  it.each([
+    ['locks', true],
+    ['does not lock', false],
+  ])('waits to see whether the app locks, when it %s', async (_, locks) => {
+    await appLock('on');
+    await render(<NotificationTaps />);
+    await act(async () => {
+      unlock();
+      phoneStateChanged('background');
+    });
+    await tap();
+    expect(getMeetup).not.toHaveBeenCalled();
+    await act(async () => phoneStateChanged('active', locks));
+    expect(mockRouter.push).toHaveBeenCalledTimes(locks ? 0 : 1);
+    await act(async () => unlock());
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait while App lock is off', async () => {
+    await render(<NotificationTaps />);
+    await act(async () => phoneStateChanged('inactive'));
+    await tap();
+    expect(mockRouter.push).toHaveBeenCalledWith(martinsBrief);
+    await act(async () => phoneStateChanged('active', true));
   });
 });
 

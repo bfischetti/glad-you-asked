@@ -2,7 +2,7 @@ import { ActionSheetIOS, Alert } from 'react-native';
 
 import { t } from '@/i18n';
 
-import { isLocked, whenUnlocked } from '@/security/appLock';
+import { isLocked, whenUncovered } from '@/security/appLock';
 
 import { haptic } from './haptics';
 
@@ -21,7 +21,7 @@ interface ConfirmOptions {
  * is already open on iOS, so while locked none opens, and one that was open can only be cancelled.
  */
 export async function confirm(options: ConfirmOptions): Promise<boolean> {
-  if (isLocked()) await whenUnlocked();
+  await whenUncovered();
   return (await ask(options)) && !isLocked();
 }
 

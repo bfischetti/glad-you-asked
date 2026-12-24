@@ -19,22 +19,18 @@ import { motion } from '@/theme/tokens';
 import { AppCover } from '@/ui/AppCover';
 import { useReduceMotion } from '@/ui/useReduceMotion';
 
-import { lock, unlock, useAppLock } from './appLock';
+import { phoneStateChanged, unlock, useAppLock, useIsCovered } from './appLock';
 import { authenticate, openPasscodeSettings } from './authenticate';
 import { hideInAppSwitcher } from './hideInAppSwitcher';
-
-/** iOS starts as `unknown`, which isn't away. */
-const isAwayIn = (state: string | null | undefined) =>
-  state === 'inactive' || state === 'background';
 
 /**
  * App lock (docs/design/screens/14). Goes once, around everything. It covers the app instead of
  * replacing it, so the owner finds the same screen and text after unlocking.
  */
 export function AppLockGate({ children }: { children: ReactNode }) {
-  const { enabled, locked, opening } = useAppLock();
+  const { enabled, locked, away, opening } = useAppLock();
+  const wanted = useIsCovered();
   const reduceMotion = useReduceMotion();
-  const [away, setAway] = useState(() => isAwayIn(AppState.currentState));
   const [passcodeMissing, setPasscodeMissing] = useState(false);
   const leftAt = useRef<Date | null>(null);
   /** The system's prompt is up. */
@@ -43,7 +39,6 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const asked = useRef(false);
   const button = useRef<HostInstance>(null);
 
-  const wanted = locked || (enabled && away);
   const [shown, setShown] = useState(wanted);
   // While rendering, so that there is no frame without it.
   if (wanted && !shown) setShown(true);
@@ -54,6 +49,8 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   }, [enabled]);
 
   useEffect(() => {
+    // It may have changed since the notebook opened.
+    phoneStateChanged(AppState.currentState);
     const sub = AppState.addEventListener('change', (state) => {
       // Only this counts as leaving: the system's prompts make the app `inactive`.
       if (state === 'background') {
@@ -61,14 +58,15 @@ export function AppLockGate({ children }: { children: ReactNode }) {
         // Not when its own prompt did this, as some Android phones have a screen for it.
         if (!asking.current) asked.current = false;
       }
+      let locks = false;
       if (state === 'active') {
-        if (enabled && leftAt.current && locksOnReturn(leftAt.current, new Date())) lock();
+        locks = leftAt.current !== null && locksOnReturn(leftAt.current, new Date());
         leftAt.current = null;
       }
-      setAway(isAwayIn(state));
+      phoneStateChanged(state, locks);
     });
     return () => sub.remove();
-  }, [enabled]);
+  }, []);
 
   const ask = async () => {
     if (asking.current) return;

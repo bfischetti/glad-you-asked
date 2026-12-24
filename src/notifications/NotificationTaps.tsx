@@ -9,7 +9,7 @@ import {
   readNotificationData,
   type NotificationRoute,
 } from '@/domain/notificationRoute';
-import { keepCovered, useAppLock } from '@/security/appLock';
+import { keepCovered, useIsCovered } from '@/security/appLock';
 import { captureMeetupRoute } from '@/ui/captureRoute';
 
 /** The phone's own animation of a screen opening. */
@@ -26,15 +26,16 @@ const isWriting = (pathname: string) =>
 
 /**
  * Opens the right screen when a notification is tapped, also if the tap started the app. While
- * the owner is writing, the tap waits until that form closes: nothing may open on top of it. While
- * the app is locked it waits too, and the lock screen stays up until the right screen is there.
+ * the owner is writing, the tap waits until that form closes: nothing may open on top of it. With
+ * App lock it also waits until the owner is back and has unlocked, and the lock screen stays up
+ * until the right screen is there.
  * Goes inside the root layout, next to the navigator.
  */
 export function NotificationTaps() {
   const db = useSQLiteContext();
   const router = useRouter();
   const pathname = usePathname();
-  const { locked } = useAppLock();
+  const covered = useIsCovered();
   const writing = isWriting(pathname);
   /** Stays until it is cleared below, so it is also what holds a waiting tap. */
   const response = useLastNotificationResponse();
@@ -48,7 +49,7 @@ export function NotificationTaps() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!response || writing || locked) return;
+    if (!response || writing || covered) return;
     const { date, request } = response.notification;
     const tap = `${request.identifier}@${date}`;
     const data = readNotificationData(request.content.data);
@@ -90,7 +91,7 @@ export function NotificationTaps() {
       cancelled = true;
       if (!opened) uncover();
     };
-  }, [db, locked, response, router, writing]);
+  }, [covered, db, response, router, writing]);
 
   return null;
 }

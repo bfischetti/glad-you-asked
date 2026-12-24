@@ -4,7 +4,7 @@ import { Alert, AppState, BackHandler, Platform, TextInput } from 'react-native'
 import type { SqlDatabase } from '@/db/tx';
 import { confirm } from '@/ui/dialogs';
 
-import { isLocked, keepCovered, loadAppLock, unlock } from '../appLock';
+import { isLocked, keepCovered, loadAppLock, unlock, whenUncovered } from '../appLock';
 import { AppLockGate } from '../AppLockGate';
 import { authenticate, openPasscodeSettings } from '../authenticate';
 
@@ -112,6 +112,20 @@ describe.each(['ios', 'android'] as const)('App lock on %s', (os) => {
     expect(note()).toBeNull();
     expect(hiddenNote()).toBe(before);
     expect(authenticate).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks in the same step as it comes back, so that nothing opens in between', async () => {
+    await open();
+    await phoneState('inactive');
+    await phoneState('background');
+    const steps: string[] = [];
+    void whenUncovered().then(() => steps.push(isLocked() ? 'open while locked' : 'open'));
+    await later(60_001);
+    phoneSays('refused');
+    await phoneState('active');
+    expect(steps).toEqual([]);
+    await act(async () => unlock());
+    expect(steps).toEqual(['open']);
   });
 
   it('does not count a system prompt as leaving', async () => {
