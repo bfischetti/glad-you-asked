@@ -12,6 +12,7 @@ import { backupWhen } from '@/i18n/labels';
 import { authenticate, openPasscodeSettings } from '@/security/authenticate';
 import { setPhraseToShow } from '@/settings/phraseToShow';
 import { useBackupState, useStoredBackups } from '@/settings/useBackups';
+import { useExportBackup } from '@/settings/useExportBackup';
 import { useTheme } from '@/theme/useTheme';
 import { confirm } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -34,6 +35,7 @@ export default function BackupScreen() {
   const stored = useStoredBackups();
   const db = useSQLiteContext();
   const showSnackbar = useSnackbar();
+  const { preparing, exportBackup } = useExportBackup();
 
   /** A ref, not state: a second tap can arrive before a dialog or the next screen shows. */
   const busy = useRef(false);
@@ -93,6 +95,9 @@ export default function BackupScreen() {
   // Also when the phrase can't be read: a new one is the way to get backups going again.
   const canReset = on?.mode === 'encrypted';
 
+  const kept = t('backup.keptFooter', { count: SNAPSHOTS_KEPT });
+  const keptFooter = on ? `${kept} ${t('backup.keptFooterExport')}` : kept;
+
   return (
     <>
       <Stack.Screen options={{ ...headerOptions, title: t('backup.title') }} />
@@ -142,7 +147,7 @@ export default function BackupScreen() {
           </>
         )}
         {stored && stored !== 'failed' && stored.count > 0 ? (
-          <Section footers={[t('backup.keptFooter', { count: SNAPSHOTS_KEPT })]}>
+          <Section footers={[keptFooter]}>
             {stored.lastAt ? (
               <SettingRow
                 testID="backup-last"
@@ -173,6 +178,18 @@ export default function BackupScreen() {
                 onPress={() => void once(resetPhrase)}
               />
             ) : null}
+          </Section>
+        ) : null}
+        {on ? (
+          <Section footers={on.mode === 'plain' ? [t('backup.exportPlainFooter')] : []}>
+            <SettingRow
+              testID="backup-export"
+              label={t('backup.export')}
+              value={preparing ? t('backup.exportPreparing') : undefined}
+              opensScreen={false}
+              disabled={preparing}
+              onPress={() => void exportBackup()}
+            />
           </Section>
         ) : null}
       </ScrollView>

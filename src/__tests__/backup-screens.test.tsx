@@ -7,11 +7,13 @@ import {
   getRecoveryPhrase,
   hasRecoveryPhrase,
   onBackupsChanged,
+  takeSnapshotToExport,
   turnOffBackups,
   turnOnEncryptedBackups,
   turnOnPlainBackups,
 } from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
+import { shareBackup } from '@/backup/shareBackup';
 import {
   getBackupMode,
   getLastBackupMode,
@@ -22,12 +24,14 @@ import { authenticate, openPasscodeSettings } from '@/security/authenticate';
 import { getPhraseToShow, setPhraseToShow } from '@/settings/phraseToShow';
 import { haptic } from '@/ui/haptics';
 
+const mockNavigation = { isFocused: jest.fn() };
 const mockRouter = { push: jest.fn(), navigate: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
     Stack: { Screen: () => null },
     useRouter: () => mockRouter,
+    useNavigation: () => mockNavigation,
     useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
   };
 });
@@ -52,11 +56,13 @@ jest.mock('@/db/settings', () => ({
 jest.mock('@/backup/backups', () => ({
   getRecoveryPhrase: jest.fn(),
   hasRecoveryPhrase: jest.fn(),
+  takeSnapshotToExport: jest.fn(),
   turnOffBackups: jest.fn(),
   turnOnEncryptedBackups: jest.fn(),
   turnOnPlainBackups: jest.fn(),
   onBackupsChanged: jest.fn(),
 }));
+jest.mock('@/backup/shareBackup', () => ({ shareBackup: jest.fn() }));
 jest.mock('@/security/authenticate', () => ({
   authenticate: jest.fn(),
   openPasscodeSettings: jest.fn(),
@@ -94,6 +100,9 @@ beforeEach(() => {
   jest.mocked(getLastBackupMode).mockResolvedValue(null);
   jest.mocked(authenticate).mockResolvedValue('allowed');
   setPhraseToShow(null);
+  mockNavigation.isFocused.mockReturnValue(true);
+  jest.mocked(takeSnapshotToExport).mockResolvedValue('new.gyasnap');
+  jest.mocked(shareBackup).mockResolvedValue();
   jest.mocked(getSnapshotFailedAt).mockResolvedValue(null);
   stored(null, 0);
 });
@@ -298,6 +307,73 @@ describe('Recovery phrase rows', () => {
     await fireEvent.press(reset()!);
     await answer('Reset');
     expect(mockRouter.navigate).toHaveBeenCalledWith('/recovery-phrase/new');
+  });
+});
+
+describe('Export backup', () => {
+  const row = () => screen.getByTestId('backup-export');
+  const open = async (mode: 'plain' | 'encrypted') => {
+    stored(mode, 1);
+    await render(<BackupScreen />);
+    await screen.findByTestId('backup-export');
+  };
+
+  it('is offered only while backups are on, and warns when they are not encrypted', async () => {
+    const warning = "An exported backup isn't encrypted. Anyone who gets it can read your notes.";
+    const advice = /Export one to keep a copy somewhere else\.$/;
+    await open('plain');
+    expect(screen.getByText(warning)).toBeOnTheScreen();
+    expect(screen.getByText(advice)).toBeOnTheScreen();
+    await screen.unmount();
+    await open('encrypted');
+    expect(screen.queryByText(warning)).toBeNull();
+    await screen.unmount();
+    stored(null, 1);
+    await render(<BackupScreen />);
+    await screen.findByText('Backups kept');
+    expect(screen.queryByTestId('backup-export')).toBeNull();
+    expect(screen.queryByText(advice)).toBeNull();
+  });
+
+  it('makes a fresh backup, then shares that one, without a message', async () => {
+    let finish = (_: string) => {};
+    jest.mocked(takeSnapshotToExport).mockReturnValue(new Promise((done) => (finish = done)));
+    await open('encrypted');
+    await fireEvent.press(row());
+    expect(row()).toHaveAccessibleName('Export backup, Preparing…');
+    expect(row()).toBeDisabled();
+    await fireEvent.press(row());
+    expect(takeSnapshotToExport).toHaveBeenCalledTimes(1);
+    expect(shareBackup).not.toHaveBeenCalled();
+    await act(async () => finish('new.gyasnap'));
+    expect(jest.mocked(shareBackup).mock.calls).toEqual([['new.gyasnap']]);
+    expect(row()).toHaveAccessibleName('Export backup');
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('works again even if the share sheet never reports back', async () => {
+    jest.mocked(shareBackup).mockReturnValue(new Promise(() => {}));
+    await open('plain');
+    await fireEvent.press(row());
+    await fireEvent.press(row());
+    expect(shareBackup).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the backup could not be made', async () => {
+    jest.mocked(takeSnapshotToExport).mockRejectedValue(new Error('full'));
+    await open('plain');
+    await fireEvent.press(row());
+    expect(mockShowSnackbar.mock.calls).toEqual([["Couldn't make a backup. Try again."]]);
+    expect(shareBackup).not.toHaveBeenCalled();
+    expect(row()).toBeEnabled();
+  });
+
+  it('opens no share sheet over another screen', async () => {
+    mockNavigation.isFocused.mockReturnValue(false);
+    await open('plain');
+    await fireEvent.press(row());
+    expect(takeSnapshotToExport).toHaveBeenCalledTimes(1);
+    expect(shareBackup).not.toHaveBeenCalled();
   });
 });
 

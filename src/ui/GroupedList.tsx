@@ -109,6 +109,7 @@ export function SettingRow({
   label,
   value,
   onPress,
+  opensScreen = true,
   disabled = false,
   testID,
 }: {
@@ -117,6 +118,8 @@ export function SettingRow({
   /** Null while it isn't known yet; leave it out for a row that has none. */
   value?: string | null;
   onPress?: () => void;
+  /** With a chevron on iOS. False for a row that acts where it is. */
+  opensScreen?: boolean;
   disabled?: boolean;
   testID?: string;
 }) {
@@ -156,7 +159,7 @@ export function SettingRow({
           </Text>
         )}
       </View>
-      {isIos && onPress && (
+      {isIos && onPress && opensScreen && (
         <Ionicons
           name="chevron-forward"
           size={size.iconSmall * iconScale}

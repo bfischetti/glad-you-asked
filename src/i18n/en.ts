@@ -255,6 +255,7 @@ export const en = {
     count: 'Backups kept',
     keptFooter:
       'The last {{count}} are kept, on this phone only. If you lose the phone or delete the app, they go too.',
+    keptFooterExport: 'Export one to keep a copy somewhere else.',
     failed: "Last backup failed, {{when}}. It'll try again after your next note.",
     whenToday: 'Today at {{time}}',
     whenYesterday: 'Yesterday at {{time}}',
@@ -278,6 +279,10 @@ export const en = {
       turnOn: 'Turn on',
       switch: 'Switch',
     },
+    export: 'Export backup',
+    exportPreparing: 'Preparing…',
+    exportPlainFooter:
+      "An exported backup isn't encrypted. Anyone who gets it can read your notes.",
     error: { make: "Couldn't make a backup. Try again." },
   },
   phrase: {
