@@ -215,7 +215,8 @@ export function SwitchRow({
         >
           <Switch
             value={on}
-            trackColor={{ true: colors.accent }}
+            // Android's own colour for off almost disappears in dark.
+            trackColor={{ true: colors.accent, ...(!isIos && { false: colors.borderStrong }) }}
             // iOS always has a white one.
             thumbColor={isIos || !on ? undefined : colors.switchThumb}
           />

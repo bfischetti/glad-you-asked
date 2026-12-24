@@ -25,6 +25,11 @@ it.each([
   expect(await switchColors(true)).toEqual(expected);
 });
 
-it('leaves a switch that is off to the phone', async () => {
-  expect((await switchColors(false)).thumb).toBeUndefined();
+// Android's own track almost disappeared in dark. The thumb is the phone's.
+it.each([
+  ['light', '#8F857A'],
+  ['dark', '#7E7469'],
+] as const)('shows the track of a switch that is off in %s', async (scheme, track) => {
+  jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
+  expect(await switchColors(false)).toEqual({ thumb: undefined, track });
 });

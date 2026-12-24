@@ -65,3 +65,11 @@ it.each([
     justifyContent: 'center',
   });
 });
+
+it('leaves the track of a switch that is off to iOS', async () => {
+  await render(<SwitchRow testID="lock" label="App lock" on={false} onToggle={() => {}} />);
+  const control = screen.getByTestId('lock-control', { includeHiddenElements: true });
+  const native = control.children[0] as typeof control;
+  expect(native.props.onTintColor).toBe('#A84B24');
+  expect(native.props.tintColor).toBeUndefined();
+});
