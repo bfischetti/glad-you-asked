@@ -195,4 +195,19 @@ describe('Backup mode', () => {
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
+
+  it('tries again once on a double tap', async () => {
+    jest.mocked(turnOnPlainBackups).mockRejectedValueOnce(new Error('full'));
+    await render(<BackupModeScreen />);
+    await choosePlain();
+    await answer('Turn on');
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    // Both before the screen can update.
+    await act(async () => {
+      void fireEvent.press(retry);
+      void fireEvent.press(retry);
+    });
+    expect(turnOnPlainBackups).toHaveBeenCalledTimes(2);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
 });

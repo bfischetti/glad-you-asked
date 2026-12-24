@@ -15,7 +15,7 @@ export function useTurnOnPlainBackups() {
   const router = useRouter();
   const showSnackbar = useSnackbar();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  /** A ref, not state: a second tap can arrive before the dialog covers the button. */
+  /** A ref, not state: a second tap can arrive before the dialog or the spinner shows. */
   const started = useRef(false);
   /** The owner can leave while the first backup is made; then there is nothing to go back from. */
   const open = useRef(true);
@@ -41,17 +41,22 @@ export function useTurnOnPlainBackups() {
     if (open.current) router.back();
   };
 
-  const confirmAndTurnOn = async () => {
+  const once = async (action: () => Promise<void>) => {
     if (started.current) return;
     started.current = true;
-    const accepted = await confirm({
-      title: t('backup.plainConfirm.title'),
-      message: t('backup.plainConfirm.body'),
-      confirmLabel: t('backup.plainConfirm.turnOn'),
-    });
-    if (accepted) await turnOn();
+    await action();
     started.current = false;
   };
 
-  return { state, confirmAndTurnOn, retry: () => void turnOn() };
+  const confirmAndTurnOn = () =>
+    once(async () => {
+      const accepted = await confirm({
+        title: t('backup.plainConfirm.title'),
+        message: t('backup.plainConfirm.body'),
+        confirmLabel: t('backup.plainConfirm.turnOn'),
+      });
+      if (accepted) await turnOn();
+    });
+
+  return { state, confirmAndTurnOn, retry: () => void once(turnOn) };
 }
