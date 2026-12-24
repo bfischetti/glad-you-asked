@@ -7,7 +7,8 @@ Routes: `app/recovery-phrase/new.tsx` and `confirm.tsx` as one modal stack; `app
 ## Rules for every screen that shows or takes the words
 
 - Never logged, never in an error report, never in a route param. Pass the phrase in memory.
-- Hidden in the app switcher whether or not App lock is on, with the cover from [14](./14-app-lock.md). On Android, screenshots are blocked too (the same window flag); iOS can't block them.
+- Hidden in the app switcher whether or not App lock is on, with the cover from [14](./14-app-lock.md). iOS also blurs the app behind the cover, in case the cover comes late.
+- Screenshots are blocked on both platforms while the words are shown or typed, and work again after leaving (`expo-screen-capture`).
 - Words can't be selected and there is no Copy button: a clipboard may sync to other devices.
 - While these screens or Restore are open, a tapped notification waits, as it does for forms. Add their routes to the list in `NotificationTaps.tsx`, or a Brief could open on top of the words.
 - **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. On the first launch with a new, empty notebook, clear any phrase or key left by the deleted install, before anything can use it (#36). Android already does this on uninstall, and the words on paper still open the old backups.
@@ -88,7 +89,7 @@ Opened from Continue on the Mode screen ([11](./11-backup.md)) when no phrase is
 
 ## Leaving before the end
 
-Cancel, Android back, or swiping the modal down, on either step, including after a failed first backup. Always asks, because words already on paper would stop being valid:
+Cancel or Android back, on either step, including after a failed first backup. On iOS, swiping the modal down does nothing, as on Capture. Always asks, because words already on paper would stop being valid:
 
 > **Stop setting this up?**
 > The words you've seen won't work. You'll get new ones next time.
