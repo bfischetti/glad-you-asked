@@ -18,17 +18,41 @@ export function shouldSnapshot({
   return elapsed < 0 || elapsed >= MIN_MS_BETWEEN_SNAPSHOTS;
 }
 
-/** The Snapshots to delete so that only the newest 10 remain. */
+/**
+ * The Snapshots to delete so that only the newest 10 remain. Never `justTaken`, which is one of
+ * `snapshots`. Any dated after it come from a time when the phone's clock was wrong, so they go
+ * first: otherwise they would push out each new Snapshot until the clock caught up.
+ */
 export function snapshotsToDelete<T extends { readonly createdAt: Date }>(
   snapshots: readonly T[],
+  justTaken: T,
 ): T[] {
-  return [...snapshots]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(SNAPSHOTS_KEPT);
+  const misdated = (snapshot: T) => Number(snapshot.createdAt > justTaken.createdAt);
+  return snapshots
+    .filter((snapshot) => snapshot !== justTaken)
+    .sort((a, b) => misdated(a) - misdated(b) || b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(SNAPSHOTS_KEPT - 1);
 }
 
-/** `glad-you-asked-YYYYMMDD-HHmmss.gyasnap`, in UTC so names sort by age. */
-export function snapshotFileName(createdAt: Date): string {
+/**
+ * `glad-you-asked-YYYYMMDD-HHmmss.gyasnap`, in UTC so names sort by age. A second one within the
+ * same second gets `-2` at the end, so it doesn't replace the first.
+ */
+export function snapshotFileName(createdAt: Date, taken: readonly string[] = []): string {
   const [date = '', time = ''] = createdAt.toISOString().split('T');
-  return `glad-you-asked-${date.replaceAll('-', '')}-${time.slice(0, 8).replaceAll(':', '')}.gyasnap`;
+  const base = `glad-you-asked-${date.replaceAll('-', '')}-${time.slice(0, 8).replaceAll(':', '')}`;
+  let name = `${base}.gyasnap`;
+  for (let n = 2; taken.includes(name); n++) name = `${base}-${n}.gyasnap`;
+  return name;
+}
+
+const FILE_NAME = /^glad-you-asked-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)(?:-\d+)?\.gyasnap$/;
+
+/** When a Snapshot was taken, to the second, from its file name. Null for any other file. */
+export function snapshotTimeFromName(name: string): Date | null {
+  const match = FILE_NAME.exec(name);
+  if (!match) return null;
+  const [, year, month, day, hours, minutes, seconds] = match;
+  const time = new Date(`${year}-${month}-${day}T${hours}:${minutes}:${seconds}.000Z`);
+  return Number.isNaN(time.getTime()) ? null : time;
 }
