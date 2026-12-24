@@ -45,6 +45,8 @@ export interface ColorTokens {
   accent: string;
   /** Text and icons on `accent`. */
   onAccent: string;
+  /** Android's switch while it is on. iOS always has a white one. */
+  switchThumb: string;
   /** Accent used as text/icon on background or surface (links, selected chip text). */
   accentText: string;
   /** Soft accent fill: selected chips, picked Friends, today's Upcoming row. */
@@ -93,6 +95,7 @@ export const lightColors: ColorTokens = {
 
   accent: '#A84B24',
   onAccent: '#FFFFFF',
+  switchThumb: '#FFFFFF',
   accentText: '#A04620',
   accentSoft: '#F6E4D9',
   accentPressed: '#8E3D1B',
@@ -130,6 +133,7 @@ export const darkColors: ColorTokens = {
 
   accent: '#E8916A',
   onAccent: '#1A1714',
+  switchThumb: '#F2ECE4',
   accentText: '#EE9C77',
   accentSoft: '#47302A',
   accentPressed: '#D27C55',

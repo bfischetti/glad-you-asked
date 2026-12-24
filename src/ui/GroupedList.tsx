@@ -217,7 +217,7 @@ export function SwitchRow({
             value={on}
             trackColor={{ true: colors.accent }}
             // iOS always has a white one.
-            thumbColor={isIos || !on ? undefined : colors.onAccent}
+            thumbColor={isIos || !on ? undefined : colors.switchThumb}
           />
         </View>
       )}
