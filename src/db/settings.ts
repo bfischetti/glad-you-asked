@@ -64,6 +64,39 @@ export async function markNotificationPermissionAsked(db: SqlDatabase): Promise<
   );
 }
 
+/** How Snapshots are written while backups are on. */
+export type BackupMode = 'plain' | 'encrypted';
+
+// About this phone, so not in NOTEBOOK_SETTINGS: a restore must not turn backups on or off.
+const BACKUP_MODE_KEY = 'backup_mode';
+const LAST_SNAPSHOT_KEY = 'backup_last_snapshot_at';
+
+/** Null while backups are off, as they are until the owner turns them on. */
+export async function getBackupMode(db: SqlDatabase): Promise<BackupMode | null> {
+  const mode = await read(db, BACKUP_MODE_KEY);
+  return mode === 'plain' || mode === 'encrypted' ? mode : null;
+}
+
+export async function setBackupMode(db: SqlDatabase, mode: BackupMode): Promise<void> {
+  await write(db, BACKUP_MODE_KEY, mode);
+}
+
+/** When the last Snapshot was taken; null before the first. */
+export async function getLastSnapshotAt(db: SqlDatabase): Promise<Date | null> {
+  const stored = await read(db, LAST_SNAPSHOT_KEY);
+  return stored === undefined ? null : new Date(stored);
+}
+
+export async function setLastSnapshotAt(db: SqlDatabase, at: Date): Promise<void> {
+  await write(db, LAST_SNAPSHOT_KEY, at.toISOString());
+}
+
+async function write(db: SqlDatabase, key: string, value: string): Promise<void> {
+  await writeTx(db, (tx) =>
+    tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [key, value]),
+  );
+}
+
 async function read(db: SqlDatabase, key: string): Promise<string | undefined> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM setting WHERE key = ?', [
     key,
