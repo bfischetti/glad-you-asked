@@ -115,13 +115,29 @@ export function reminderPreview(
 ): string {
   const before = beforeNotificationTime({ startsAt, timing: timings.before, now });
   const afterTime = afterNotificationTime({ startsAt, timing: timings.after });
-  const nextDay = toLocalDate(afterTime) !== toLocalDate(startsAt);
-  const after = formatTime(afterTime, ctx);
+  const after = {
+    after: formatTime(afterTime, ctx),
+    date: formatDate(afterTime, { ...ctx, now }),
+  };
+  // On the Meetup's own day the time is enough. "Tomorrow" is only right for one that is today.
+  const day =
+    toLocalDate(afterTime) === toLocalDate(startsAt)
+      ? 'sameDay'
+      : daysBetween(toLocalDate(now), toLocalDate(afterTime)) === 1
+        ? 'tomorrow'
+        : 'later';
   if (before === null) {
-    return t(nextDay ? 'meetup.previewTooSoonNextDay' : 'meetup.previewTooSoon', { after });
+    const key = {
+      sameDay: 'meetup.previewTooSoon',
+      tomorrow: 'meetup.previewTooSoonNextDay',
+      later: 'meetup.previewTooSoonOnDate',
+    } as const;
+    return t(key[day], after);
   }
-  return t(nextDay ? 'meetup.previewNextDay' : 'meetup.preview', {
-    before: formatTime(before, ctx),
-    after,
-  });
+  const key = {
+    sameDay: 'meetup.preview',
+    tomorrow: 'meetup.previewNextDay',
+    later: 'meetup.previewOnDate',
+  } as const;
+  return t(key[day], { before: formatTime(before, ctx), ...after });
 }
