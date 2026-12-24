@@ -1,10 +1,18 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import EditMeetupScreen from '../../app/meetup/[id]/edit';
 import NewMeetupScreen from '../../app/meetup/new';
 import { addFriend, listFriends } from '@/db/friends';
-import { createMeetup, getMeetup, MeetupNotUpcomingError, updateMeetup } from '@/db/meetups';
+import {
+  createMeetup,
+  deleteMeetup,
+  getMeetup,
+  listMeetupNoteFriends,
+  MeetupNotUpcomingError,
+  updateMeetup,
+} from '@/db/meetups';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -33,6 +41,8 @@ jest.mock('@/db/friends', () => ({
 jest.mock('@/db/meetups', () => ({
   ...jest.requireActual('@/db/meetups'),
   createMeetup: jest.fn(),
+  deleteMeetup: jest.fn(),
+  listMeetupNoteFriends: jest.fn(),
   getMeetup: jest.fn(),
   updateMeetup: jest.fn(),
 }));
@@ -63,6 +73,9 @@ beforeEach(() => {
   jest.mocked(listFriends).mockResolvedValue([friend('Martín'), friend('Lucía'), friend('Ana')]);
   jest.mocked(createMeetup).mockResolvedValue('m-1');
   jest.mocked(updateMeetup).mockResolvedValue(undefined);
+  jest.mocked(deleteMeetup).mockResolvedValue(undefined);
+  jest.mocked(listMeetupNoteFriends).mockResolvedValue([]);
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 afterEach(() => jest.useRealTimers());
 
@@ -214,5 +227,81 @@ describe('Edit meetup', () => {
     await render(<EditMeetupScreen />);
     await fireEvent.press(await screen.findByText('Try again'));
     expect(await screen.findByLabelText('Remove Martín')).toBeOnTheScreen();
+  });
+
+  /** The native dialog on screen: its texts, and pressing one of its buttons. */
+  const dialog = () => {
+    const [title, message, buttons] = jest.mocked(Alert.alert).mock.lastCall!;
+    const press = (text: string) =>
+      act(async () => buttons!.find((button) => button.text === text)!.onPress!());
+    return { title, message, press };
+  };
+
+  it('says a removed Friend keeps their Note, and saves only once agreed', async () => {
+    jest.mocked(getMeetup).mockResolvedValue(stored);
+    jest.mocked(listMeetupNoteFriends).mockResolvedValue(['f-Martín', 'f-Lucía']);
+    await render(<EditMeetupScreen />);
+    await fireEvent.press(await screen.findByLabelText('Remove Martín'));
+    await fireEvent.press(save());
+    expect(dialog().title).toBe("Martín's note will be kept as a standalone note.");
+    await dialog().press('Cancel');
+    expect(updateMeetup).not.toHaveBeenCalled();
+    expect(save()).toBeEnabled();
+
+    await fireEvent.press(save());
+    await dialog().press('Save');
+    expect(updateMeetup).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the Notes when several Friends with one are removed', async () => {
+    jest.mocked(getMeetup).mockResolvedValue(stored);
+    jest.mocked(listMeetupNoteFriends).mockResolvedValue(['f-Martín', 'f-Lucía']);
+    await render(<EditMeetupScreen />);
+    await fireEvent.press(await screen.findByLabelText('Remove Martín'));
+    await fireEvent.press(screen.getByLabelText('Remove Lucía'));
+    await pickFriend('Ana');
+    await fireEvent.press(save());
+    expect(dialog().title).toBe('2 notes will be kept as standalone notes.');
+  });
+
+  it('removes a Friend without a Note without asking', async () => {
+    jest.mocked(getMeetup).mockResolvedValue(stored);
+    jest.mocked(listMeetupNoteFriends).mockResolvedValue(['f-Lucía']);
+    await render(<EditMeetupScreen />);
+    await fireEvent.press(await screen.findByLabelText('Remove Martín'));
+    await fireEvent.press(save());
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(updateMeetup).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [[], 'Its reminders will be cancelled.'],
+    [['f-Lucía'], '1 note will be kept as a standalone note.'],
+    [['f-Martín', 'f-Lucía'], '2 notes will be kept as standalone notes.'],
+  ])('deletes once confirmed, saying what happens to its Notes (%#)', async (withNote, message) => {
+    jest.mocked(getMeetup).mockResolvedValue(stored);
+    jest.mocked(listMeetupNoteFriends).mockResolvedValue(withNote);
+    await render(<EditMeetupScreen />);
+    await fireEvent.press(await screen.findByText('Delete meetup'));
+    expect(dialog()).toMatchObject({ title: 'Delete this meetup?', message });
+    await dialog().press('Cancel');
+    expect(deleteMeetup).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Delete meetup'));
+    await dialog().press('Delete');
+    expect(deleteMeetup).toHaveBeenCalledWith(mockDb, 'm-1');
+    expect(mockShowSnackbar).toHaveBeenCalledWith('Meetup deleted');
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open and says so when it could not be deleted', async () => {
+    jest.mocked(getMeetup).mockResolvedValue(stored);
+    jest.mocked(deleteMeetup).mockRejectedValue(new Error('disk'));
+    await render(<EditMeetupScreen />);
+    await fireEvent.press(await screen.findByText('Delete meetup'));
+    await dialog().press('Delete');
+    expect(mockShowSnackbar).toHaveBeenCalledWith("Couldn't update. Try again.");
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

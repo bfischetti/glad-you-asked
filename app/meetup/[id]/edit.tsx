@@ -4,11 +4,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getMeetup, updateMeetup, type Meetup } from '@/db/meetups';
+import {
+  getMeetup,
+  listMeetupNoteFriends,
+  updateMeetup,
+  type Meetup,
+  type MeetupDetails,
+} from '@/db/meetups';
 import { isUpcoming } from '@/domain/meetup';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
+import { confirm } from '@/ui/dialogs';
 import { MeetupForm } from '@/ui/meetup/MeetupForm';
+import { useDeleteMeetup } from '@/ui/meetup/useDeleteMeetup';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
 import { useSnackbar } from '@/ui/SnackbarHost';
@@ -21,6 +29,7 @@ export default function EditMeetupScreen() {
   const router = useRouter();
   const theme = useTheme();
   const showSnackbar = useSnackbar();
+  const deleteMeetup = useDeleteMeetup();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>('loading');
 
@@ -34,17 +43,33 @@ export default function EditMeetupScreen() {
   useEffect(read, [read]);
 
   if (typeof load === 'object') {
+    /** Taking out a Friend who has a Note for this Meetup says what happens to the Note. */
+    const confirmSave = async ({ friendIds }: MeetupDetails) => {
+      const withNote = await listMeetupNoteFriends(db, id);
+      const losing = load.friends.filter(
+        (friend) => withNote.includes(friend.id) && !friendIds.includes(friend.id),
+      );
+      const [first] = losing;
+      if (!first) return true;
+      return confirm({
+        title: t('meetup.removeWithNote', { count: losing.length, name: first.name }),
+        confirmLabel: t('common.save'),
+      });
+    };
+
     return (
       <MeetupForm
         title={t('meetup.editTitle')}
         saveLabel={t('common.saveChanges')}
         initial={{ ...load, friendIds: load.friends.map((friend) => friend.id) }}
+        confirmSave={confirmSave}
         onSave={async (details) => {
           await updateMeetup(db, id, details);
           showSnackbar(t('snackbar.meetupSaved'));
           router.back();
         }}
         onNotUpcoming={() => setLoad('notUpcoming')}
+        onDelete={() => void deleteMeetup(id).then((deleted) => deleted && router.back())}
         onClose={() => router.back()}
       />
     );

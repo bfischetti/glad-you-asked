@@ -4,7 +4,9 @@ import type { RepoDeps } from '../deps';
 import { addFriend, getFriend } from '../friends';
 import {
   createMeetup,
+  deleteMeetup,
   getMeetup,
+  listMeetupNoteFriends,
   listUpcomingMeetups,
   MeetupNotUpcomingError,
   updateMeetup,
@@ -183,4 +185,50 @@ describe('updateMeetup', () => {
 it('getMeetup returns null for an unknown id', async () => {
   const { db } = await notebook();
   expect(await getMeetup(db, 'nope')).toBeNull();
+});
+
+describe('deleteMeetup', () => {
+  it('takes a Meetup without Notes off Upcoming', async () => {
+    const { db, deps, ana, ben } = await notebook();
+    const details = { startsAt: day(28), place: null };
+    const gone = await createMeetup(db, { ...details, friendIds: [ana] }, deps);
+    const kept = await createMeetup(db, { ...details, friendIds: [ana, ben] }, deps);
+    expect(await listMeetupNoteFriends(db, gone)).toEqual([]);
+    await deleteMeetup(db, gone);
+    expect((await listUpcomingMeetups(db, deps)).map(({ id }) => id)).toEqual([kept]);
+    expect(await getMeetup(db, gone)).toBeNull();
+  });
+
+  it('keeps its Notes as Standalone notes on the date of the Meetup', async () => {
+    const { db, deps, ana, ben, cid, writeNote, notes } = await notebook();
+    const id = await createMeetup(
+      db,
+      { startsAt: day(28), place: 'Bar', friendIds: [ben, ana, cid] },
+      deps,
+    );
+    writeNote('n-ana', ana, id, '2026-12-28');
+    writeNote('n-ben', ben, id, '2026-12-28');
+    expect(await listMeetupNoteFriends(db, id)).toEqual([ben, ana]);
+    await deleteMeetup(db, id);
+    expect(notes()).toEqual([
+      { id: 'n-ana', meetup_id: null, spoke_on: '2026-12-28' },
+      { id: 'n-ben', meetup_id: null, spoke_on: '2026-12-28' },
+    ]);
+  });
+
+  it('stops a past Meetup counting toward Last in touch, unless a Note of it is kept', async () => {
+    const { db, deps, ana, ben, writeNote, setNow } = await notebook();
+    const id = await createMeetup(
+      db,
+      { startsAt: day(24), place: null, friendIds: [ana, ben] },
+      deps,
+    );
+    setNow(day(26));
+    writeNote('n-ana', ana, id, '2026-12-24');
+    const lastInTouch = async (friendId: string) =>
+      (await getFriend(db, friendId, deps))?.lastInTouch;
+    expect([await lastInTouch(ana), await lastInTouch(ben)]).toEqual(['2026-12-24', '2026-12-24']);
+    await deleteMeetup(db, id);
+    expect([await lastInTouch(ana), await lastInTouch(ben)]).toEqual(['2026-12-24', null]);
+  });
 });

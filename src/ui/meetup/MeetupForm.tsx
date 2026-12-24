@@ -18,6 +18,7 @@ import { ModalHeader } from '@/ui/ModalHeader';
 import { PickedFriends } from '@/ui/PickedFriends';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { toLocalDate } from '@/domain/localDate';
+import { TextButton } from '@/ui/TextButton';
 import { useFriendPicker } from '@/ui/useFriendPicker';
 
 import { WhenFields } from './WhenFields';
@@ -26,10 +27,14 @@ interface MeetupFormProps {
   title: string;
   saveLabel: string;
   initial: MeetupDetails;
+  /** Asked before saving; false goes back to the form. */
+  confirmSave?: (details: MeetupDetails) => Promise<boolean>;
   /** Saves and closes the form. When it fails, the form stays with an error. */
   onSave: (details: MeetupDetails) => Promise<void>;
   /** The Meetup being edited started, or was deleted, while the form was open. */
   onNotUpcoming?: () => void;
+  /** Adds "Delete meetup". */
+  onDelete?: () => void;
   onClose: () => void;
 }
 
@@ -38,8 +43,10 @@ export function MeetupForm({
   title,
   saveLabel,
   initial,
+  confirmSave,
   onSave,
   onNotUpcoming,
+  onDelete,
   onClose,
 }: MeetupFormProps) {
   const theme = useTheme();
@@ -62,8 +69,11 @@ export function MeetupForm({
     setSaving(true);
     setFailed(false);
     try {
-      await onSave({ startsAt, place, friendIds: picker.picked });
-      return;
+      const details = { startsAt, place, friendIds: picker.picked };
+      if (!confirmSave || (await confirmSave(details))) {
+        await onSave(details);
+        return;
+      }
     } catch (error) {
       haptic('error');
       const failedAt = new Date();
@@ -176,6 +186,14 @@ export function MeetupForm({
               ]}
             />
           </Field>
+          {onDelete ? (
+            <TextButton
+              testID="meetup-delete"
+              destructive
+              label={t('meetup.delete')}
+              onPress={onDelete}
+            />
+          ) : null}
         </ScrollView>
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
           <PrimaryButton

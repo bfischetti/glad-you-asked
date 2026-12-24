@@ -11,6 +11,7 @@ export const en = {
     close: 'Close',
     save: 'Save',
     saveChanges: 'Save changes',
+    delete: 'Delete',
     discard: 'Discard',
     undo: 'Undo',
     tryAgain: 'Try again',
@@ -55,6 +56,7 @@ export const en = {
     planMeetup: 'Plan a meetup',
     showAllUpcoming: 'Show all ({{count}})',
     meetupEdit: 'Edit meetup',
+    meetupDelete: 'Delete meetup',
     namesPair: '{{a}}, {{b}}',
     namesExtra: '+{{count}}',
     empty: {
@@ -142,6 +144,13 @@ export const en = {
     pastTime:
       'Meetups are for the future. To write about a past conversation, use Write about… on Home.',
     save: 'Save meetup',
+    delete: 'Delete meetup',
+    removeWithNote_one: "{{name}}'s note will be kept as a standalone note.",
+    removeWithNote_other: '{{count}} notes will be kept as standalone notes.',
+    deleteTitle: 'Delete this meetup?',
+    deleteNoNotes: 'Its reminders will be cancelled.',
+    deleteKeepsNotes_one: '{{count}} note will be kept as a standalone note.',
+    deleteKeepsNotes_other: '{{count}} notes will be kept as standalone notes.',
     alreadyHappened: 'This meetup has already happened.',
     error: {
       save: "Couldn't save this meetup. Try again.",
@@ -149,6 +158,7 @@ export const en = {
   },
   snackbar: {
     meetupSaved: 'Meetup saved',
+    meetupDeleted: 'Meetup deleted',
     noteSaved: 'Note saved',
     notesSaved_one: '{{count}} note saved',
     notesSaved_other: '{{count}} notes saved',

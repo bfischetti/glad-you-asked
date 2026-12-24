@@ -16,6 +16,7 @@ import { AppText } from '@/ui/AppText';
 import { everyMinute } from '@/ui/everyMinute';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
 import { UpcomingSection } from '@/ui/meetup/UpcomingSection';
+import { useDeleteMeetup } from '@/ui/meetup/useDeleteMeetup';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
@@ -59,6 +60,8 @@ export default function HomeScreen() {
     () => (load.status === 'ready' ? orderFriendsForHome(load.friends) : []),
     [load],
   );
+
+  const deleteMeetup = useDeleteMeetup();
 
   const planMeetup = () => router.push('/meetup/new');
   const editMeetup = ({ id }: Meetup) =>
@@ -114,6 +117,9 @@ export default function HomeScreen() {
                   onPlan={planMeetup}
                   onOpen={openMeetup}
                   onEdit={editMeetup}
+                  onDelete={(meetup) =>
+                    void deleteMeetup(meetup.id).then((deleted) => deleted && refresh())
+                  }
                 />
               ) : null}
               {friends.length > 0 ? (

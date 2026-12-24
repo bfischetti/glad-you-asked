@@ -20,10 +20,18 @@ interface UpcomingSectionProps {
   onPlan: () => void;
   onOpen: (meetup: Meetup) => void;
   onEdit: (meetup: Meetup) => void;
+  onDelete: (meetup: Meetup) => void;
 }
 
 /** The Meetups ahead, at the top of Home. */
-export function UpcomingSection({ meetups, now, onPlan, onOpen, onEdit }: UpcomingSectionProps) {
+export function UpcomingSection({
+  meetups,
+  now,
+  onPlan,
+  onOpen,
+  onEdit,
+  onDelete,
+}: UpcomingSectionProps) {
   const theme = useTheme();
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? meetups : meetups.slice(0, SHOWN_FOLDED);
@@ -51,6 +59,7 @@ export function UpcomingSection({ meetups, now, onPlan, onOpen, onEdit }: Upcomi
               now={now}
               onPress={() => onOpen(meetup)}
               onEdit={() => onEdit(meetup)}
+              onDelete={() => onDelete(meetup)}
             />
           </View>
         ))}

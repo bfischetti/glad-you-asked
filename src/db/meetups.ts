@@ -168,3 +168,24 @@ export async function updateMeetup(
     ]);
   });
 }
+
+/** The Friends who have a Note for this Meetup, in the order picked. */
+export async function listMeetupNoteFriends(db: SqlDatabase, id: string): Promise<string[]> {
+  const rows = await db.getAllAsync<{ friend_id: string }>(
+    `SELECT mf.friend_id FROM meetup_friend mf
+     JOIN note n ON n.meetup_id = mf.meetup_id AND n.friend_id = mf.friend_id
+     WHERE mf.meetup_id = ? ORDER BY mf.position`,
+    [id],
+  );
+  return rows.map((row) => row.friend_id);
+}
+
+/**
+ * Deletes a Meetup. Its Notes stay, as Standalone notes that keep their Spoke on date
+ * (ADR-0001; the schema detaches them).
+ */
+export async function deleteMeetup(db: SqlDatabase, id: string): Promise<void> {
+  await writeTx(db, async (tx) => {
+    await tx.runAsync('DELETE FROM meetup WHERE id = ?', [id]);
+  });
+}

@@ -9,6 +9,7 @@ import { formatTime } from '@/i18n/format';
 import { attendeeNames, upcomingDayLabel } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
+import { showMenu } from '@/ui/dialogs';
 
 /** From this text size on, the day and time go above the names. */
 const STACK_FROM_FONT_SCALE = 1.5;
@@ -18,10 +19,11 @@ interface UpcomingRowProps {
   now: Date;
   onPress: () => void;
   onEdit: () => void;
+  onDelete: () => void;
 }
 
-/** An upcoming Meetup on Home: day and time, then who and where. Long-press edits it. */
-export function UpcomingRow({ meetup, now, onPress, onEdit }: UpcomingRowProps) {
+/** An upcoming Meetup on Home: day and time, then who and where. Long-press edits or deletes it. */
+export function UpcomingRow({ meetup, now, onPress, onEdit, onDelete }: UpcomingRowProps) {
   const theme = useTheme();
   const stacked = useWindowDimensions().fontScale >= STACK_FROM_FONT_SCALE;
   const ctx = deviceFormatContext();
@@ -38,12 +40,21 @@ export function UpcomingRow({ meetup, now, onPress, onEdit }: UpcomingRowProps) 
       accessibilityLabel={[day, time, attendeeNames(names), meetup.place]
         .filter(Boolean)
         .join(', ')}
-      accessibilityActions={[{ name: 'edit', label: t('home.meetupEdit') }]}
+      accessibilityActions={[
+        { name: 'edit', label: t('home.meetupEdit') },
+        { name: 'delete', label: t('home.meetupDelete') },
+      ]}
       onAccessibilityAction={({ nativeEvent }) => {
         if (nativeEvent.actionName === 'edit') onEdit();
+        if (nativeEvent.actionName === 'delete') onDelete();
       }}
       onPress={onPress}
-      onLongPress={onEdit}
+      onLongPress={() =>
+        showMenu(attendeeNames(names), [
+          { label: t('home.meetupEdit'), onPress: onEdit },
+          { label: t('home.meetupDelete'), destructive: true, onPress: onDelete },
+        ])
+      }
       android_ripple={{ color: theme.colors.surfacePressed }}
       style={({ pressed }) => [
         stacked ? null : styles.row,

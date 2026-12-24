@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
-export type HapticIntent = 'success' | 'error' | 'selection';
+export type HapticIntent = 'success' | 'warning' | 'error' | 'selection';
 
 /**
  * A short vibration for a moment in DESIGN.md §8. Follows the phone's own setting, and is
@@ -17,6 +17,7 @@ async function play(intent: HapticIntent): Promise<void> {
     await Haptics.performAndroidHapticsAsync(
       {
         success: Haptics.AndroidHaptics.Confirm,
+        warning: Haptics.AndroidHaptics.Long_Press,
         error: Haptics.AndroidHaptics.Reject,
         selection: Haptics.AndroidHaptics.Clock_Tick,
       }[intent],
@@ -25,9 +26,11 @@ async function play(intent: HapticIntent): Promise<void> {
     await Haptics.selectionAsync();
   } else {
     await Haptics.notificationAsync(
-      intent === 'success'
-        ? Haptics.NotificationFeedbackType.Success
-        : Haptics.NotificationFeedbackType.Error,
+      {
+        success: Haptics.NotificationFeedbackType.Success,
+        warning: Haptics.NotificationFeedbackType.Warning,
+        error: Haptics.NotificationFeedbackType.Error,
+      }[intent],
     );
   }
 }
