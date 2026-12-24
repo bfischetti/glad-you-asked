@@ -1,5 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { preventScreenCaptureAsync } from 'expo-screen-capture';
+import {
+  allowScreenCaptureAsync,
+  disableAppSwitcherProtectionAsync,
+  enableAppSwitcherProtectionAsync,
+  preventScreenCaptureAsync,
+} from 'expo-screen-capture';
 import { Alert, AppState, BackHandler, Dimensions, Platform } from 'react-native';
 
 import RecoveryPhraseLayout from '../../app/recovery-phrase/_layout';
@@ -11,9 +16,14 @@ import { haptic } from '@/ui/haptics';
 const mockRouter = { navigate: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 /** The step on show, in place of the navigator. */
 let mockStep: 'new' | 'confirm' = 'new';
+/** Told whether iOS lets the owner swipe back, on every render. */
+const mockSwipeBack = jest.fn();
 const mockSteps = { new: () => <NewPhraseScreen />, confirm: () => <ConfirmPhraseScreen /> };
 jest.mock('expo-router', () => ({
-  Stack: () => mockSteps[mockStep](),
+  Stack: ({ screenOptions }: { screenOptions: { gestureEnabled: boolean } }) => {
+    mockSwipeBack(screenOptions.gestureEnabled);
+    return mockSteps[mockStep]();
+  },
   useRouter: () => mockRouter,
 }));
 const mockDb = {};
@@ -31,6 +41,8 @@ jest.mock('expo-crypto', () => ({
 jest.mock('expo-screen-capture', () => ({
   preventScreenCaptureAsync: jest.fn(async () => {}),
   allowScreenCaptureAsync: jest.fn(async () => {}),
+  enableAppSwitcherProtectionAsync: jest.fn(async () => {}),
+  disableAppSwitcherProtectionAsync: jest.fn(async () => {}),
 }));
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
@@ -207,6 +219,37 @@ describe('Leaving', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     await act(async () => finish());
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/settings/backup');
+    // Nor while the steps close: these words are in use now.
+    await back();
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it("can't be swiped back while the first backup is made, only before and after a failure", async () => {
+    let fail = (_: Error) => {};
+    jest.mocked(startWithNewPhrase).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const { type } = await check();
+    for (const position of [3, 7, 11]) await type(position);
+    expect(mockSwipeBack).toHaveBeenLastCalledWith(true);
+    await fireEvent.press(screen.getByTestId('phrase-confirm'));
+    expect(mockSwipeBack).toHaveBeenLastCalledWith(false);
+    await act(async () => fail(new Error('full')));
+    expect(mockSwipeBack).toHaveBeenLastCalledWith(true);
+  });
+
+  it('closes after the first backup even if step 1 is on show by then', async () => {
+    let finish = () => {};
+    jest.mocked(startWithNewPhrase).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { type, rerender } = await check();
+    for (const position of [3, 7, 11]) await type(position);
+    await fireEvent.press(screen.getByTestId('phrase-confirm'));
+    mockStep = 'new';
+    await rerender(<RecoveryPhraseLayout />);
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/settings/backup');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 });
 
@@ -214,19 +257,24 @@ describe('In the app switcher', () => {
   it('covers the words on iOS while the app is not active', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const listen = jest.spyOn(AppState, 'addEventListener');
-    await render(<RecoveryPhraseLayout />);
+    const { unmount } = await render(<RecoveryPhraseLayout />);
+    expect(enableAppSwitcherProtectionAsync).toHaveBeenCalledWith(1);
     const change = listen.mock.calls.find(([event]) => event === 'change')![1];
     expect(screen.queryByTestId('app-cover')).toBeNull();
     await act(async () => change('inactive'));
     expect(screen.getByTestId('app-cover')).toBeOnTheScreen();
     await act(async () => change('active'));
     expect(screen.queryByTestId('app-cover')).toBeNull();
-    expect(preventScreenCaptureAsync).not.toHaveBeenCalled();
+    await unmount();
+    expect(disableAppSwitcherProtectionAsync).toHaveBeenCalledTimes(1);
   });
 
-  it('marks the window secure on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    await render(<RecoveryPhraseLayout />);
+  it.each(['ios', 'android'] as const)('blocks screenshots on %s until it closes', async (os) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    const { unmount } = await render(<RecoveryPhraseLayout />);
     expect(preventScreenCaptureAsync).toHaveBeenCalledTimes(1);
+    expect(allowScreenCaptureAsync).not.toHaveBeenCalled();
+    await unmount();
+    expect(allowScreenCaptureAsync).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,14 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { startWithNewPhrase } from '@/backup/backups';
-import { localBackupTarget } from '@/backup/localBackupTarget';
 import { wrongConfirmationPositions } from '@/domain/recoveryPhrase';
 import { t } from '@/i18n';
-import { useTurnOnBackups } from '@/settings/useTurnOnBackups';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -23,13 +19,11 @@ import { TextField } from '@/ui/TextField';
 /** Step 2: type three of the words, then backups turn on with the new phrase. */
 export default function ConfirmPhraseScreen() {
   const theme = useTheme();
-  const db = useSQLiteContext();
   const router = useRouter();
-  const { phrase, positions, stop, setBusy } = useRecoveryPhraseSetup();
+  const { phrase, positions, state, turnOn, retry, stop } = useRecoveryPhraseSetup();
   const [answers, setAnswers] = useState<Readonly<Record<number, string>>>({});
   const [wrong, setWrong] = useState<readonly number[]>([]);
   const fields = useRef(new Map<number, ComponentRef<typeof TextInput> | null>());
-  const { state, start, retry } = useTurnOnBackups(() => router.dismissTo('/settings/backup'));
   const complete = positions.every((position) => answers[position]?.trim());
 
   const submit = () => {
@@ -41,14 +35,7 @@ export default function ConfirmPhraseScreen() {
       fields.current.get(mistakes[0])?.focus();
       return;
     }
-    void start(async () => async () => {
-      setBusy(true);
-      try {
-        await startWithNewPhrase(db, localBackupTarget, phrase);
-      } finally {
-        setBusy(false);
-      }
-    });
+    turnOn();
   };
 
   return (

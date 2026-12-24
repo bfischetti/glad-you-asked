@@ -5,10 +5,13 @@ interface RecoveryPhraseSetup {
   readonly phrase: string;
   /** Which words to type, counted from 1. */
   readonly positions: readonly number[];
-  /** Asks, then closes both steps and forgets the phrase. */
+  /** Of the first backup. */
+  readonly state: 'idle' | 'busy' | 'failed';
+  /** Makes the first backup with the phrase, then closes both steps. */
+  readonly turnOn: () => void;
+  readonly retry: () => void;
+  /** Asks, then closes both steps and forgets the phrase. Not while the first backup is made. */
   readonly stop: () => void;
-  /** While the first backup is made, nothing can close the steps. */
-  readonly setBusy: (busy: boolean) => void;
 }
 
 /** What the steps of setting up a Recovery phrase share. */

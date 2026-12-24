@@ -1,10 +1,14 @@
 import { getRandomBytes } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 
+import { startWithNewPhrase } from '@/backup/backups';
+import { localBackupTarget } from '@/backup/localBackupTarget';
 import { generateRecoveryPhrase, pickConfirmationPositions } from '@/domain/recoveryPhrase';
 import { t } from '@/i18n';
+import { useTurnOnBackups } from '@/settings/useTurnOnBackups';
 import { AppCover } from '@/ui/AppCover';
 import { confirm } from '@/ui/dialogs';
 import { RecoveryPhraseContext } from '@/ui/recoveryPhraseSetup';
@@ -12,19 +16,22 @@ import { usePrivateScreen } from '@/ui/usePrivateScreen';
 
 /**
  * Setting up a new Recovery phrase (docs/design/screens/12): show the words, then check three.
- * Both steps share one phrase, which is stored only when the first backup is made with it.
+ * Both steps share one phrase, which counts only once the first backup is made with it. That
+ * happens here and not in step 2, so that it closes the steps whichever is on show by then.
  */
 export default function RecoveryPhraseLayout() {
+  const db = useSQLiteContext();
   const router = useRouter();
   const covered = usePrivateScreen();
   const [phrase] = useState(() => generateRecoveryPhrase(getRandomBytes));
   const [positions] = useState(() => pickConfirmationPositions(getRandomBytes));
-  /** While the dialog is open, the first backup is made, or after closing. */
-  const busy = useRef(false);
+  /** While the dialog is open or the first backup is made, and for good once either closes this. */
+  const locked = useRef(false);
+  const { state, start, retry } = useTurnOnBackups(() => router.dismissTo('/settings/backup'));
 
   const stop = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
+    if (locked.current) return;
+    locked.current = true;
     const agreed = await confirm({
       title: t('phrase.stop.title'),
       message: t('phrase.stop.body'),
@@ -34,7 +41,7 @@ export default function RecoveryPhraseLayout() {
     });
     // Closes both steps, also from the second.
     if (agreed) router.dismissTo('/settings/backup/mode');
-    else busy.current = false;
+    else locked.current = false;
   }, [router]);
 
   useEffect(() => {
@@ -45,22 +52,34 @@ export default function RecoveryPhraseLayout() {
     return () => sub.remove();
   }, [stop]);
 
-  const setup = useMemo(
-    () => ({
-      phrase,
-      positions,
-      stop: () => void stop(),
-      setBusy: (now: boolean) => {
-        busy.current = now;
-      },
-    }),
-    [phrase, positions, stop],
-  );
+  const turnOn = async () => {
+    locked.current = true;
+    try {
+      await startWithNewPhrase(db, localBackupTarget, phrase);
+    } catch (error) {
+      // Only now: once it has worked, the dialog would say that words in use won't work.
+      locked.current = false;
+      throw error;
+    }
+  };
+
+  const setup = {
+    phrase,
+    positions,
+    state,
+    turnOn: () => {
+      if (!locked.current) void start(async () => turnOn);
+    },
+    retry: () => {
+      if (!locked.current) retry();
+    },
+    stop: () => void stop(),
+  };
 
   return (
     <RecoveryPhraseContext value={setup}>
       <View style={styles.fill}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false, gestureEnabled: state !== 'busy' }} />
         {covered ? <AppCover /> : null}
       </View>
     </RecoveryPhraseContext>
