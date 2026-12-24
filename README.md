@@ -118,8 +118,13 @@ The two in `extra` can wait: until they are set, the app doesn't mention iCloud 
 **Google Drive (Android).** In one Google Cloud project:
 
 1. Turn on the Google Drive API.
-2. Set up the consent screen for testing, with only the `drive.appdata` scope and the owner as a
-   test user.
+2. Set up the consent screen with only the `drive.appdata` scope, and set the publishing status to
+   **In production**. In "Testing", [Google ends access after 7
+   days](https://support.google.com/cloud/answer/15549945): backups would stop reaching Google Drive
+   every week until someone taps Reconnect. In production, no list of test users is needed, also
+   not for a second Google account. Anyone who signed in during "Testing" has to sign in again.
+   Google lists this scope as [non-sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth),
+   which needs only its basic verification; check in the console what it asks for.
 3. Make an **Android** client for the package `com.bfischetti.gladyouasked` for each key that signs
    the app. These IDs aren't copied anywhere, but signing in fails without them.
    - Builds from `expo run:android`: SHA-1
