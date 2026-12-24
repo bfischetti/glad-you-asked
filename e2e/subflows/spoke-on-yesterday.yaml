@@ -1,0 +1,25 @@
+# On Capture: set Spoke on to yesterday through the native date picker.
+appId: com.bfischetti.gladyouasked
+---
+- runScript: ../scripts/yesterday.js
+- tapOn:
+    id: spoke-on
+- runFlow:
+    when:
+      true: ${output.yesterday.previousMonth == 'true'}
+    commands:
+      - tapOn: 'Previous [Mm]onth'
+# Android: Material date dialog, then OK.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: '${output.yesterday.day}( ${output.yesterday.month}.*)?'
+      - tapOn: OK
+# iOS: inline calendar in a sheet; picking a day closes it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: '.*${output.yesterday.month} ${output.yesterday.day}\b.*'
+- assertVisible: '.*Spoke on Yesterday.*'

@@ -15,6 +15,7 @@ import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
+import { FriendRow, RowSeparator } from '@/ui/FriendRow';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
 
@@ -163,15 +164,7 @@ export default function WriteAboutScreen() {
                 </AppText>
               ) : undefined
             }
-            ItemSeparatorComponent={() => (
-              <View
-                style={{
-                  height: StyleSheet.hairlineWidth,
-                  backgroundColor: theme.colors.border,
-                  marginLeft: theme.size.screenPadding,
-                }}
-              />
-            )}
+            ItemSeparatorComponent={RowSeparator}
             renderItem={({ item }) => (
               <ResultRow row={item} today={today} onPress={onRow} disabled={pending} />
             )}
@@ -240,23 +233,12 @@ function ResultRow({
     );
   }
 
-  const detail = friendDetail(row.friend, today);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${row.friend.name}, ${detail}`}
+    <FriendRow
+      name={row.friend.name}
+      detail={friendDetail(row.friend, today)}
       onPress={() => onPress(row)}
-      style={rowStyle}
-    >
-      <View style={styles.grow}>
-        <AppText variant="bodyStrong" numberOfLines={2}>
-          {row.friend.name}
-        </AppText>
-        <AppText variant="callout" color="textSecondary">
-          {detail}
-        </AppText>
-      </View>
-    </Pressable>
+    />
   );
 }
 

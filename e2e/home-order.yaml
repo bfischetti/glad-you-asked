@@ -1,0 +1,42 @@
+# Home lists Friends most recently in touch first: Ana (Spoke on yesterday) is
+# written first, then Ben (today); Ben must be listed above Ana.
+# Run: maestro test -e METRO_PORT=<port> e2e/home-order.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- runFlow: subflows/spoke-on-yesterday.yaml
+- tapOn:
+    id: bullet-0
+- inputText: Loves jazz
+- tapOn:
+    id: capture-save
+
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch yesterday.*'
+    timeout: 10000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ben
+- inputText: Training for a marathon
+- tapOn:
+    id: capture-save
+
+- extendedWaitUntil:
+    visible: '.*Ben.*in touch today.*'
+    timeout: 10000
+# Ben's row comes first, directly above Ana's.
+- assertVisible:
+    text: '.*Ben.*in touch today.*'
+    above: '.*Ana.*in touch yesterday.*'
+- takeScreenshot: home-order

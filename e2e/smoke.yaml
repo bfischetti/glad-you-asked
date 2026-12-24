@@ -1,4 +1,4 @@
-# Smoke test: the dev build opens, connects to Metro and shows the placeholder home.
+# Smoke test: the dev build opens, connects to Metro and shows Home.
 # Run: npm run e2e, or maestro test -e METRO_PORT=<port> e2e/smoke.yaml (see README).
 # METRO_PORT has no default here on purpose: a flow-level env would override -e.
 appId: com.bfischetti.gladyouasked
@@ -8,7 +8,8 @@ appId: com.bfischetti.gladyouasked
 # keeps the developer menu from opening over the screen; disableFab hides its button.
 - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 - extendedWaitUntil:
-    visible: Your notebook is ready.
+    visible:
+      id: write-about
     timeout: 60000
 - assertVisible: Glad You Asked
 - takeScreenshot: smoke-home

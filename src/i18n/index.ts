@@ -3,7 +3,7 @@ import { createTranslator, type TranslationKeyOf } from './translate';
 
 export type { StringKey, TranslateParams, PluralCategory } from './translate';
 
-/** Key of any English string, e.g. `'home.placeholder'`, or a plural base like `'date.weeksAgo'`. */
+/** Key of any English string, e.g. `'home.title'`, or a plural base like `'date.weeksAgo'`. */
 export type TranslationKey = TranslationKeyOf<Strings>;
 
 /**
