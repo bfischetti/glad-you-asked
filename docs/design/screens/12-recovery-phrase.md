@@ -89,7 +89,7 @@ Opened from Continue on the Mode screen ([11](./11-backup.md)) when no phrase is
 
 ## Leaving before the end
 
-Cancel or Android back, on either step, including after a failed first backup. On iOS, swiping the modal down does nothing, as on Capture. Always asks, because words already on paper would stop being valid:
+Cancel or Android back, on either step, including after a failed first backup. (On iOS, swiping the modal down does nothing, as on Capture.) Leaving always asks, because words already on paper would stop being valid:
 
 > **Stop setting this up?**
 > The words you've seen won't work. You'll get new ones next time.
