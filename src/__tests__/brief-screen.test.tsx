@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { ActionSheetIOS, Alert, Platform, Text } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, ScrollView, Text } from 'react-native';
 
 import BriefScreen from '../../app/friend/[id]';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
@@ -314,6 +314,107 @@ describe('Brief', () => {
     expect(setBulletDone).not.toHaveBeenCalled();
     await advance(3000);
     expect(screen.queryByTestId('note-card-highlighted')).toBeNull();
+  });
+
+  describe('Tag filter', () => {
+    const cards = () => screen.queryAllByTestId(/^note-card/);
+    const chips = () =>
+      screen.queryAllByTestId(/^filter-/).map((chip) => chip.props.accessibilityLabel);
+    const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
+
+    it('offers free-form Tags by use, and shows only the Notes with the one picked', async () => {
+      await openBrief([
+        note('n-1', day(12), plain('b-1', 'New job #work'), open('b-2', 'Visa #followup #home')),
+        note('n-2', day(11), plain('b-3', 'Loves jazz')),
+        note('n-3', day(10), plain('b-4', 'Boss is away #work'), plain('b-5', 'Not said')),
+      ]);
+      expect(chips()).toEqual(['All notes', 'Notes tagged work', 'Notes tagged home']);
+      expect(screen.getByTestId('filter-all')).toBeSelected();
+
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      expect(screen.getByTestId('filter-tag-work')).toBeSelected();
+      expect(screen.getByTestId('filter-all')).not.toBeSelected();
+      expect(cards()).toHaveLength(2);
+      expect(screen.queryByText('Loves jazz')).toBeNull();
+      // The whole Note, not only the matching Bullet.
+      expect(screen.getByText('Not said')).toBeOnTheScreen();
+
+      await fireEvent.press(screen.getByTestId('filter-tag-home'));
+      expect(cards()).toHaveLength(1);
+      await fireEvent.press(screen.getByTestId('filter-all'));
+      expect(cards()).toHaveLength(3);
+    });
+
+    it('leaves the open lists alone', async () => {
+      await openBrief([
+        note('n-1', day(12), plain('b-1', 'New job #work')),
+        note('n-2', day(11), open('b-2', 'Rome #followup')),
+        note('n-3', day(10), open('b-3', 'Moving #situation', 'situation')),
+      ]);
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      expect(cards()).toHaveLength(1);
+      expect(openItem('b-2')).toBeOnTheScreen();
+      expect(openItem('b-3')).toBeOnTheScreen();
+    });
+
+    it('is not there without free-form Tags', async () => {
+      await openBrief([note('n-1', day(12), open('b-1', 'IVF #followup #sensitive'))]);
+      expect(chips()).toEqual([]);
+    });
+
+    it('shows 3, then 10 more of the matching Notes, from the top again for each Tag', async () => {
+      await openBrief(
+        Array.from({ length: 28 }, (_, i) =>
+          note(`n-${i}`, day(28 - i), plain(`b-${i}`, i % 2 ? 'Hi #work' : 'Hi #home')),
+        ),
+      );
+      await fireEvent.press(screen.getByText('Show more notes'));
+      expect(cards()).toHaveLength(13);
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      expect(cards()).toHaveLength(3);
+      await fireEvent.press(screen.getByText('Show more notes'));
+      expect(cards()).toHaveLength(13);
+      await fireEvent.press(screen.getByText('Show more notes'));
+      expect(cards()).toHaveLength(14);
+      expect(screen.queryByText('Show more notes')).toBeNull();
+    });
+
+    it('clears when a long-press asks for a Note it hides, and scrolls once it is there', async () => {
+      const scrollTo = jest.spyOn(
+        (ScrollView as unknown as { prototype: { scrollTo: (to: object) => void } }).prototype,
+        'scrollTo',
+      );
+      const layout = (y: number) =>
+        fireEvent(cards().at(-1)!, 'layout', { nativeEvent: { layout: { y, height: 80 } } });
+      await openBrief([
+        note('n-1', day(12), plain('b-1', 'New job #work')),
+        note('n-2', day(11), open('b-2', 'Rome #followup')),
+      ]);
+      await layout(300);
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      await fireEvent(openItem('b-2')!, 'longPress');
+      expect(screen.getByTestId('filter-all')).toBeSelected();
+      expect(
+        within(screen.getByTestId('note-card-highlighted')).getByText('Spoke on 11 Dec'),
+      ).toBeOnTheScreen();
+      // Not to where it was before the filter: it may have moved.
+      expect(scrollTo).not.toHaveBeenCalled();
+      await layout(340);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 340, animated: true });
+      scrollTo.mockRestore();
+    });
+
+    it('says so when the last Note with the Tag is gone, and can show all', async () => {
+      const other = note('n-2', day(11), plain('b-2', 'Loves jazz'));
+      await openBrief([note('n-1', day(12), plain('b-1', 'New job #work')), other]);
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      jest.mocked(listBriefNotes).mockResolvedValue([other]);
+      await act(async () => refocus());
+      expect(screen.getByText('No notes tagged #work.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByText('Show all'));
+      expect(screen.getByText('Loves jazz')).toBeOnTheScreen();
+      expect(screen.queryByText('No notes tagged #work.')).toBeNull();
+    });
   });
 
   it('opens Capture for this Friend from "Add note" and shows the new Note on return', async () => {

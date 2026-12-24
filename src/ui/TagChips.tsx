@@ -1,13 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { isFixedTag } from '@/domain/tags';
 import { t } from '@/i18n';
 import type { ColorTokens } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-import { AppText } from './AppText';
-import { haptic } from './haptics';
+import { Chip } from './Chip';
 
 interface TagChipsProps {
   /** Without the `#`, in the order to show. */
@@ -30,7 +28,6 @@ function chipColors(tag: string, selected: boolean): ChipColors {
 /** Tag chips for the bar above the keyboard; scrolls sideways (docs/design/screens/03). */
 export function TagChips({ tags, selected, onPress }: TagChipsProps) {
   const theme = useTheme();
-  const hitSlop = (theme.size.minTapTarget - theme.size.chipHeight) / 2;
   return (
     <ScrollView
       horizontal
@@ -49,41 +46,16 @@ export function TagChips({ tags, selected, onPress }: TagChipsProps) {
     >
       {tags.map((tag) => {
         const isSelected = selected.includes(tag);
-        const colors = chipColors(tag, isSelected);
         return (
-          <Pressable
+          <Chip
             key={tag}
             testID={`chip-${tag}`}
-            accessibilityRole="button"
+            label={`#${tag}`}
             accessibilityLabel={t('capture.tagA11y', { tag })}
-            accessibilityState={{ selected: isSelected }}
-            onPress={() => {
-              if (!isSelected) haptic('selection');
-              onPress(tag);
-            }}
-            hitSlop={{ top: hitSlop, bottom: hitSlop }}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                minHeight: theme.size.chipHeight,
-                borderRadius: theme.radius.pill,
-                paddingHorizontal: theme.space.md,
-                gap: theme.space.xs,
-                backgroundColor: theme.colors[pressed ? 'surfacePressed' : colors.fill],
-              },
-            ]}
-          >
-            {isSelected ? (
-              <Ionicons
-                name="checkmark"
-                size={theme.size.iconSmall}
-                color={theme.colors[colors.text]}
-              />
-            ) : null}
-            <AppText variant="label" color={colors.text}>
-              #{tag}
-            </AppText>
-          </Pressable>
+            selected={isSelected}
+            colors={chipColors(tag, isSelected)}
+            onPress={() => onPress(tag)}
+          />
         );
       })}
     </ScrollView>
@@ -93,5 +65,4 @@ export function TagChips({ tags, selected, onPress }: TagChipsProps) {
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { alignItems: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center' },
 });

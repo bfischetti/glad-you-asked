@@ -1,0 +1,71 @@
+# Two Notes about one Friend, one tagged #work: filter by it, then show all again. The open
+# Follow-up from the other Note stays listed; a long-press on it clears the filter.
+# Run: maestro test -e METRO_PORT=<port> e2e/tag-filter.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: 'Ask about Rome #followup'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 10000
+- tapOn: '.*Ana.*in touch today.*'
+- extendedWaitUntil:
+    visible:
+      id: 'open-item-.*'
+    timeout: 10000
+# Only fixed Tags so far.
+- assertNotVisible:
+    id: filter-all
+
+- tapOn:
+    id: add-note
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- inputText: 'New boss #work'
+- tapOn:
+    id: capture-save
+- scrollUntilVisible:
+    element:
+      id: filter-tag-work
+    centerElement: true
+- takeScreenshot: tag-filter-all
+- tapOn:
+    id: filter-tag-work
+- assertVisible: 'New boss.*'
+# One left: the open Follow-up, not its Note.
+- assertNotVisible:
+    id: 'note-item-.*'
+- takeScreenshot: tag-filter-work
+- tapOn:
+    id: filter-all
+- extendedWaitUntil:
+    visible:
+      id: 'note-item-.*'
+    timeout: 5000
+
+- tapOn:
+    id: filter-tag-work
+- assertNotVisible:
+    id: 'note-item-.*'
+- scrollUntilVisible:
+    element:
+      id: 'open-item-.*'
+    direction: UP
+- longPressOn:
+    id: 'open-item-.*'
+- extendedWaitUntil:
+    visible:
+      id: 'note-item-.*'
+    timeout: 5000
