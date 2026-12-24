@@ -160,7 +160,7 @@ When switching from Encrypted, the title is "Switch to not encrypted?" and the b
 | Off, never turned on | As drawn. No Mode, no "Last backup". |
 | Turned on, app killed before the first backup finished | Backups are off. |
 | Reading the backups fails | "Last backup" and "Backups kept" are left out; the rest works. |
-| Large text | iOS: values move under their label. The switch keeps its size, top-aligned with a wrapped label. Descriptions wrap, never truncate. |
+| Large text | iOS: values move under their label. The switch keeps its size, top-aligned with a wrapped label. Descriptions wrap, never truncate. "(recommended)" stops growing at 2×, so it never breaks mid-word; the option's name and description keep growing. Above 1.3×, the checkmark or radio button lines up with the first line of the name, not the middle of the row. |
 
 ## Dates
 

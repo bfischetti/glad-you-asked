@@ -124,7 +124,7 @@ System fonts only: SF Pro on iOS, Roboto on Android. No custom font to load, and
 ### Font scaling
 
 - **Never disable font scaling.** Body, bullets and names scale without a cap.
-- Chrome (chips, tab-like labels, large titles) caps at the `maxFontSizeMultiplier` in tokens so layouts don't explode; content never does.
+- Chrome (chips, tab-like labels, large titles) caps at the `maxFontSizeMultiplier` in tokens so layouts don't explode; content never does. The one exception is "(recommended)" after an option's name, which stops at 2×: it is too long for a phone at the largest sizes.
 - **Bars that stay on screen** cap at **1.5×** (`barMaxFontSizeMultiplier`): the modal header's title and buttons, and compact buttons in the bar above the keyboard. They leave the space to what's being read or typed.
 - At the largest accessibility sizes, rows grow vertically, two-line rows wrap rather than truncate the name, and the chip bar scrolls horizontally. Test at 200% (iOS AX5, Android 2.0).
 - Use tabular numbers (`fontVariant: ['tabular-nums']`) for times in Upcoming rows.

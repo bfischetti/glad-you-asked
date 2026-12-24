@@ -246,7 +246,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 
 ## Backup (M2)
 
-In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}}` is one of the `backup.when*` patterns.
+In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.recommended` follows the name of an option, after a space. `{{when}}` is one of the `backup.when*` patterns.
 
 | Key | English |
 | --- | --- |
@@ -273,7 +273,8 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}
 | `backup.whenTodayInline` | today at {{time}} |
 | `backup.whenYesterdayInline` | yesterday at {{time}} |
 | `backup.modeTitle` | Backup mode |
-| `backup.encrypted.title` | Encrypted (recommended) |
+| `backup.encrypted.title` | Encrypted |
+| `backup.recommended` | (recommended) |
 | `backup.encrypted.body` | Only someone with your 12-word recovery phrase can read them. If you lose the phrase, nobody can. |
 | `backup.plain.title` | Not encrypted |
 | `backup.plain.body` | No words to keep safe. Anyone who gets a backup can read your notes. |
@@ -439,7 +440,6 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `backup.place.phoneBody` | If you lose the phone or delete the app, your backups go too. |
 | `backup.place.icloud` | iCloud Drive |
 | `backup.place.google` | Google Drive |
-| `backup.place.recommended` | {{place}} (recommended) |
 | `backup.place.icloudBody` | And on this phone. If you lose it, you can restore on another iPhone. |
 | `backup.place.googleBody` | And on this phone. If you lose it, you can restore on another Android phone. You'll sign in with Google. |
 | `backup.place.googleFooter` | Glad You Asked can only see its own files in your Google Drive. |
