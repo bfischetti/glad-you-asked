@@ -454,6 +454,7 @@ describe('takeSnapshotToExport', () => {
     await startWithNewPhrase(db, target, phrase);
     jest.setSystemTime(minutes(2));
     const name = await takeSnapshotToExport(db, target);
+    expect(readSnapshotHeader(files.get(name)!).mode).toBe('encrypted');
     decodeSnapshot(files.get(name)!, deriveSnapshotKey(phrase));
   });
 
