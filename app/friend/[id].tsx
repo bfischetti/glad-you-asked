@@ -249,6 +249,8 @@ function BriefBody({
   const { shown, hasMore } = useMemo(() => notesUpTo(notes ?? [], pages, tag), [notes, pages, tag]);
 
   const filterBy = (next: string | null) => {
+    // Already showing: keep the Notes loaded so far.
+    if (next === tag) return;
     setTag(next);
     setPages(1);
   };

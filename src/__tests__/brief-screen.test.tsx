@@ -379,6 +379,19 @@ describe('Brief', () => {
       expect(screen.queryByText('Show more notes')).toBeNull();
     });
 
+    it('keeps the Notes shown so far when the picked chip is tapped again', async () => {
+      await openBrief(
+        Array.from({ length: 20 }, (_, i) => note(`n-${i}`, day(28 - i), plain(`b-${i}`, '#work'))),
+      );
+      await fireEvent.press(screen.getByText('Show more notes'));
+      await fireEvent.press(screen.getByTestId('filter-all'));
+      expect(cards()).toHaveLength(13);
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      await fireEvent.press(screen.getByText('Show more notes'));
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      expect(cards()).toHaveLength(13);
+    });
+
     it('clears when a long-press asks for a Note it hides, and scrolls once it is there', async () => {
       const scrollTo = jest.spyOn(
         (ScrollView as unknown as { prototype: { scrollTo: (to: object) => void } }).prototype,
