@@ -13,7 +13,7 @@ import {
   unarchiveFriend,
 } from '../friends';
 import { createMeetup, listUpcomingMeetups } from '../meetups';
-import { saveStandaloneNote } from '../notes';
+import { listMeetupNotes, saveMeetupNote, saveStandaloneNote } from '../notes';
 import { addRelation, listRelations } from '../relations';
 import { openTestDatabase } from '../testing/node-sqlite';
 
@@ -155,6 +155,17 @@ describe('deleteFriend', () => {
     expect(upcoming.map(({ id, friends }) => [id, friends.map(({ name }) => name)])).toEqual([
       [both, ['Lucía']],
       [lucias, ['Lucía']],
+    ]);
+  });
+
+  it("removes their Note of a shared Meetup, and keeps the other Friend's tied to it", async () => {
+    const { db, at, martin, lucia, pastBoth } = await withMeetups();
+    for (const friendId of [martin, lucia]) {
+      await saveMeetupNote(db, { meetupId: pastBoth, friendId, bullets: ['Jazz'] }, at);
+    }
+    await deleteFriend(db, martin);
+    expect(await listMeetupNotes(db, pastBoth)).toMatchObject([
+      { friendId: lucia, standalone: false, spokeOn: '2026-12-11' },
     ]);
   });
 
