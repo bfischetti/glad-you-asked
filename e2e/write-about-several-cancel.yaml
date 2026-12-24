@@ -5,6 +5,7 @@ appId: com.bfischetti.gladyouasked
 ---
 - clearState
 - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- runFlow: subflows/start-fresh.yaml
 - extendedWaitUntil:
     visible:
       id: write-about
