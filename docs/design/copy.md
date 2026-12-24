@@ -120,6 +120,8 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `brief.relationsEmpty` | No relations yet. Add the people in {{name}}'s life you want to remember. |
 | `brief.notes` | Notes |
 | `brief.filterAll` | All |
+| `brief.filterAllA11y` | All notes |
+| `brief.filterTagA11y` | Notes tagged {{tag}} |
 | `brief.notesEmpty` | No notes about {{name}} yet. |
 | `brief.filterEmpty` | No notes tagged #{{tag}}. |
 | `brief.showAll` | Show all |
@@ -143,8 +145,10 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 
 | Key | English |
 | --- | --- |
+| `combined.title` | {{day}}, {{time}} |
 | `combined.openBrief` | Brief |
 | `combined.openBriefA11y` | Open {{name}}'s brief |
+| `combined.openArchivedBriefA11y` | Open {{name}}'s brief, archived |
 | `combined.followupA11y` | Follow-up: {{text}} |
 | `combined.situationA11y` | Situation: {{text}} |
 | `combined.archived` | archived |
@@ -183,7 +187,10 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `meetup.pastTime` | Meetups are for the future. To write about a past conversation, use Write about… on Home. |
 | `meetup.preview` | Reminder at {{before}} · Note prompt at {{after}} |
 | `meetup.previewNextDay` | Reminder at {{before}} · Note prompt tomorrow at {{after}} |
+| `meetup.previewOnDate` | Reminder at {{before}} · Note prompt on {{date}} at {{after}} |
 | `meetup.previewTooSoon` | No reminder (too soon) · Note prompt at {{after}} |
+| `meetup.previewTooSoonNextDay` | No reminder (too soon) · Note prompt tomorrow at {{after}} |
+| `meetup.previewTooSoonOnDate` | No reminder (too soon) · Note prompt on {{date}} at {{after}} |
 | `meetup.remindersOff` | Reminders are off for this app. You can turn them on in your phone's settings. |
 | `meetup.save` | Save meetup |
 | `meetup.delete` | Delete meetup |
@@ -374,6 +381,8 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}
 | Key | English |
 | --- | --- |
 | `friend.renameTitle` | Rename friend |
+| `friend.name` | Name |
+| `friend.error.rename` | Couldn't rename {{name}}. Try again. |
 | `friend.renameDuplicate` | You already have a friend called {{name}}. Names can repeat; there's no merge. |
 | `friend.deleteTitle_zero` | Delete {{name}}? |
 | `friend.deleteTitle_one` | Delete {{name}} and {{count}} note? |
@@ -384,6 +393,7 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}
 | `friend.deleteMeetups_other` | They'll be removed from {{count}} upcoming meetups. |
 | `archived.title` | Archived friends |
 | `archived.unarchive` | Unarchive |
+| `archived.unarchiveA11y` | Unarchive {{name}} |
 | `archived.footer` | Archived friends don't show on Home or when you search to write. |
 | `archived.empty` | No archived friends. |
 | `snackbar.archived` | {{name}} archived |
