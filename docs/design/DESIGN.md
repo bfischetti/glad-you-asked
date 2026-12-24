@@ -60,7 +60,7 @@ Components use **roles**, never raw hex. All text roles meet WCAG AA (4.5:1) aga
 | `surfaceMuted` | `#F3EEE6` | `#2D2823` | Settings groups, chip bar, search field fill |
 | `surfacePressed` | `#EDE6DB` | `#36302A` | Pressed rows (iOS; Android uses ripple in the same colour) |
 | `border` | `#E6DFD3` | `#3A342E` | Hairlines, card outlines (decorative) |
-| `borderStrong` | `#8F857A` | `#7E7469` | Checkbox and input outlines (3:1) |
+| `borderStrong` | `#8F857A` | `#7E7469` | Checkbox and input outlines (3:1); track of a switch that is off (Android) |
 | `text` | `#2A2622` | `#F2ECE4` | Body text, names |
 | `textSecondary` | `#655D54` | `#B8AEA2` | Dates, "in touch …", helpers, Done bullets |
 | `textFaded` | `#7A7066` | `#9A9085` | Open Follow-ups older than 90 days |
@@ -324,7 +324,7 @@ Same layout and copy on both; platform-native chrome where it differs.
 | Pressed feedback | `surfacePressed` highlight | Ripple in `surfacePressed` |
 | Date / time pickers | Native inline / compact `DateTimePicker` | Native Material date then time dialogs |
 | Swipe actions on rows | None in v1 (discoverability; menus suffice) | None |
-| Switches | Native `Switch`, `accent` track on | Native `Switch`, `accent` track and `switchThumb` on |
+| Switches | Native `Switch`, `accent` track on | Native `Switch`, `accent` track and `switchThumb` on; `borderStrong` track off, because Android's own almost disappears in dark |
 | Haptics | Taptic as in §8 | Same intents; skip if device has none |
 | Notification permission | Asked on first Meetup save | Same (Android 13+ runtime permission) |
 
