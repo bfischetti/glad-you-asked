@@ -84,7 +84,8 @@ appId: com.bfischetti.gladyouasked
     id: write-search
 - inputText: Luca
 - assertVisible: Add “Luca”
-- assertNotVisible: 'Lucas.*'
+# The row, not the name alone: the keyboard may suggest "Lucas".
+- assertNotVisible: 'Lucas, .*'
 - inputText: s
 - assertVisible: “Lucas” is archived · Unarchive
 - takeScreenshot: archive-friend-search
