@@ -695,6 +695,11 @@ describe('Relations', () => {
     });
   });
 
+  it('has room for "+ Add" below the title when large text needs it', async () => {
+    await openBrief([]);
+    expect(screen.getByTestId('heading-relations')).toHaveStyle({ flexWrap: 'wrap' });
+  });
+
   it('suggests nothing from Notes, and offers to add the first', async () => {
     await render(<BriefScreen />);
     const section = within(await screen.findByTestId('brief-relations'));

@@ -37,7 +37,7 @@ export function UpcomingSection({
   const shown = showAll ? meetups : meetups.slice(0, SHOWN_FOLDED);
   return (
     <View style={{ paddingHorizontal: theme.size.screenPadding, paddingTop: theme.space.lg }}>
-      <View style={styles.heading}>
+      <View testID="heading-upcoming" style={[styles.heading, { columnGap: theme.space.sm }]}>
         <AppText variant="heading" accessibilityRole="header">
           {t('home.upcoming')}
         </AppText>
@@ -75,6 +75,12 @@ export function UpcomingSection({
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // With large text the button goes below the title when they don't fit side by side.
+  heading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   card: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
 });

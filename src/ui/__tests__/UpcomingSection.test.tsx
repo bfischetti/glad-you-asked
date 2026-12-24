@@ -1,0 +1,18 @@
+import { render, screen } from '@testing-library/react-native';
+
+import { UpcomingSection } from '../meetup/UpcomingSection';
+
+it('has room for "+ Plan" below the title when large text needs it', async () => {
+  const none = () => {};
+  await render(
+    <UpcomingSection
+      meetups={[]}
+      now={new Date(2026, 11, 23)}
+      onPlan={none}
+      onOpen={none}
+      onEdit={none}
+      onDelete={none}
+    />,
+  );
+  expect(screen.getByTestId('heading-upcoming')).toHaveStyle({ flexWrap: 'wrap' });
+});

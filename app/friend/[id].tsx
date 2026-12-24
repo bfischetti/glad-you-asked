@@ -330,6 +330,7 @@ function BriefBody({
           />
           <View testID="brief-relations">
             <SectionHeading
+              testID="heading-relations"
               icon="people-outline"
               title={t('brief.relations')}
               action={
@@ -456,20 +457,26 @@ function SectionHeading({
   title,
   count = 0,
   action,
+  testID,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   title: string;
   count?: number;
   action?: ReactNode;
+  testID?: string;
 }) {
   const theme = useTheme();
-  return (
-    <View style={[styles.heading, { gap: theme.space.sm, paddingBottom: theme.space.xs }]}>
+  const heading = (
+    <View style={[styles.heading, action ? styles.shrink : styles.fill, { gap: theme.space.sm }]}>
       {/* Hidden: a screen reader would try to read the icon font's glyph. */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Ionicons name={icon} size={theme.size.icon} color={theme.colors.textSecondary} />
       </View>
-      <AppText variant="heading" accessibilityRole="header" style={styles.fill}>
+      <AppText
+        variant="heading"
+        accessibilityRole="header"
+        style={action ? styles.shrink : styles.fill}
+      >
         {title}
       </AppText>
       {count > 0 ? (
@@ -477,6 +484,14 @@ function SectionHeading({
           {count}
         </AppText>
       ) : null}
+    </View>
+  );
+  return (
+    <View
+      testID={testID}
+      style={[styles.headingRow, { columnGap: theme.space.sm, paddingBottom: theme.space.xs }]}
+    >
+      {heading}
       {action}
     </View>
   );
@@ -511,5 +526,13 @@ function ArchivedBanner({ name, onUnarchive }: { name: string; onUnarchive: () =
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  // With large text the action goes below the title when they don't fit side by side.
+  headingRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   stacked: { alignItems: 'flex-start' },
 });
