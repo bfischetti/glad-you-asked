@@ -147,7 +147,7 @@ When switching from Encrypted, the title is "Switch to not encrypted?" and the b
 - Tapping makes a fresh backup in the current mode, then opens the system share sheet. While it is made, the row's value reads "Preparing…" and the row is disabled.
 - It counts like any other backup: "Last backup" updates and the oldest beyond 10 goes.
 - Dismissing the share sheet changes nothing else and shows no message; the app can't always tell whether it was shared.
-- In Not encrypted mode the group has the footer "This backup isn't encrypted. Anyone who gets it can read your notes."
+- In Not encrypted mode the group has the footer "An exported backup isn't encrypted. Anyone who gets it can read your notes."
 - Failure: snackbar "Couldn't make a backup. Try again."
 - No chevron: it doesn't open a screen of ours.
 
