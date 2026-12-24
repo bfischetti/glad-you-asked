@@ -1,6 +1,6 @@
 # 13 · First launch and Restore from backup
 
-Issue #39. Routes: `app/welcome.tsx`; `app/restore/index.tsx` (choose) and `app/restore/phrase.tsx` as one modal stack, opened from the first launch and from Settings → Backup.
+Issue #39. The first launch screen has no route: `app/index.tsx` draws it in Home's place (`src/ui/Welcome.tsx`), so Home can't flash by. Routes: `app/restore/index.tsx` (choose) and `app/restore/phrase.tsx` as one modal stack, opened from the first launch and from Settings → Backup.
 
 ## First launch
 
