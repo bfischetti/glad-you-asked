@@ -1,0 +1,183 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+
+import CaptureScreen from '../../app/capture';
+import { getFriend } from '@/db/friends';
+import { getMeetup } from '@/db/meetups';
+import {
+  deleteNote,
+  listMeetupNotes,
+  saveMeetupNote,
+  updateNote,
+  type NoteToEdit,
+} from '@/db/notes';
+
+const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => ({ meetupId: 'm-1' }),
+}));
+const mockDb = {};
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+}));
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: 'DateTimePicker',
+  DateTimePickerAndroid: { open: jest.fn() },
+}));
+jest.mock('@/i18n/device', () => ({
+  deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),
+}));
+const mockShowSnackbar = jest.fn();
+jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
+jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
+jest.mock('@/db/friends', () => ({ getFriend: jest.fn() }));
+jest.mock('@/db/meetups', () => ({ getMeetup: jest.fn() }));
+jest.mock('@/db/notes', () => ({
+  deleteNote: jest.fn(),
+  listMeetupNotes: jest.fn(),
+  saveMeetupNote: jest.fn(),
+  updateNote: jest.fn(),
+}));
+jest.mock('@/db/tags', () => ({ listTagUses: async () => [] }));
+
+const martin = { id: 'f-1', name: 'Martín' };
+const lucia = { id: 'f-2', name: 'Lucía' };
+const friends = [martin, lucia];
+const attending = (...attendees: typeof friends) =>
+  jest.mocked(getMeetup).mockResolvedValue({
+    id: 'm-1',
+    startsAt: new Date(2024, 11, 28, 20),
+    place: null,
+    friends: attendees,
+  });
+const martinsNote: NoteToEdit = {
+  id: 'n-1',
+  friendId: 'f-1',
+  spokeOn: '2024-12-28',
+  standalone: false,
+  bullets: [{ id: 'b-1', text: 'Visa #followup', done: false }],
+};
+
+/** Next, Save and Skip ignore a double tap just after a screen opens. */
+let clock = 0;
+const settle = () => (clock += 1000);
+const press = async (testID: string) => {
+  settle();
+  await fireEvent.press(screen.getByTestId(testID));
+};
+const type = (text: string) => fireEvent.changeText(screen.getByTestId('bullet-0'), text);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(performance, 'now').mockImplementation(() => clock);
+  attending(martin, lucia);
+  jest.mocked(listMeetupNotes).mockResolvedValue([]);
+  jest.mocked(saveMeetupNote).mockResolvedValue('n-new');
+  jest.mocked(updateNote).mockResolvedValue();
+  jest.mocked(deleteNote).mockResolvedValue();
+  jest.mocked(getFriend).mockImplementation(async (_, id) => ({
+    ...friends.find((f) => f.id === id)!,
+    archived: false,
+    lastInTouch: null,
+    hasNotes: false,
+  }));
+});
+afterEach(() => jest.restoreAllMocks());
+
+it('asks about each Friend in turn and ties their Notes to the Meetup', async () => {
+  await render(<CaptureScreen />);
+  expect(await screen.findByText('What do you remember about Martín?')).toBeOnTheScreen();
+  expect(screen.getByText('1 of 2')).toBeOnTheScreen();
+  expect(screen.getByTestId('capture-skip')).toBeOnTheScreen();
+  await type('Visa #followup');
+  await press('capture-save');
+  expect(saveMeetupNote).toHaveBeenCalledWith(mockDb, {
+    meetupId: 'm-1',
+    friendId: 'f-1',
+    bullets: ['Visa #followup'],
+  });
+
+  expect(await screen.findByText('What do you remember about Lucía?')).toBeOnTheScreen();
+  await type('New job');
+  await press('capture-save');
+  expect(mockShowSnackbar).toHaveBeenCalledWith('2 notes saved');
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+it("shows the Meetup's date without letting it change", async () => {
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Martín?');
+  expect(screen.getByText(/^Spoke on .*28 Dec/)).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Spoke on/ })).toBeNull();
+  expect(screen.queryByText(/^Applies to all/)).toBeNull();
+});
+
+it('opens the Note a Friend already has, and changes that one', async () => {
+  jest.mocked(listMeetupNotes).mockResolvedValue([martinsNote]);
+  await render(<CaptureScreen />);
+  expect(await screen.findByText('Martín')).toBeOnTheScreen();
+  expect(screen.getByTestId('bullet-0').props.value).toBe('Visa #followup');
+  await type('Visa came through');
+  await press('capture-save');
+  expect(updateNote).toHaveBeenCalledWith(mockDb, 'n-1', {
+    spokeOn: '2024-12-28',
+    bullets: [{ id: 'b-1', text: 'Visa came through' }],
+  });
+  expect(saveMeetupNote).not.toHaveBeenCalled();
+  expect(await screen.findByText('What do you remember about Lucía?')).toBeOnTheScreen();
+});
+
+it('goes on to the next Friend after deleting an emptied Note', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.mocked(listMeetupNotes).mockResolvedValue([martinsNote]);
+  await render(<CaptureScreen />);
+  await screen.findByText('Martín');
+  await type('');
+  await press('capture-delete');
+  await act(async () => alert.mock.lastCall![2]!.find((b) => b.text === 'Delete')!.onPress!());
+  expect(deleteNote).toHaveBeenCalledWith(mockDb, 'n-1');
+  expect(await screen.findByText('What do you remember about Lucía?')).toBeOnTheScreen();
+});
+
+it('keeps the first Note when the owner quits after it', async () => {
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Martín?');
+  await type('Visa');
+  await press('capture-save');
+  await screen.findByText('What do you remember about Lucía?');
+  await fireEvent.press(screen.getByText('Cancel'));
+  expect(saveMeetupNote).toHaveBeenCalledTimes(1);
+  expect(mockShowSnackbar).toHaveBeenCalledWith('1 note saved');
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+it('has no counter or Skip for one Friend', async () => {
+  attending(lucia);
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Lucía?');
+  expect(screen.queryByTestId('capture-skip')).toBeNull();
+  await type('New job');
+  await press('capture-save');
+  expect(mockShowSnackbar).toHaveBeenCalledWith('Note saved');
+});
+
+it('goes Home when the Meetup is gone or nobody attends it any more', async () => {
+  jest.mocked(getMeetup).mockResolvedValueOnce(null);
+  const { unmount } = await render(<CaptureScreen />);
+  expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+  await unmount();
+  attending();
+  await render(<CaptureScreen />);
+  expect(mockRouter.dismissTo).toHaveBeenCalledTimes(2);
+});
+
+it('can try again when it could not be read', async () => {
+  jest.mocked(getMeetup).mockRejectedValueOnce(new Error('disk'));
+  await render(<CaptureScreen />);
+  await fireEvent.press(await screen.findByText('Try again'));
+  expect(await screen.findByText('What do you remember about Martín?')).toBeOnTheScreen();
+});

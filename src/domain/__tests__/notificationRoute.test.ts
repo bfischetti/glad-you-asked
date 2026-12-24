@@ -26,9 +26,12 @@ describe('readNotificationData', () => {
   });
 });
 
+const now = new Date(2026, 11, 28, 23);
+const startsAt = new Date(2026, 11, 28, 20);
+
 describe('notificationRoute, before a Meetup', () => {
   const route = (friends: { id: string; name: string }[]) =>
-    notificationRoute({ kind: 'before', meetupId: 'm-1' }, friends);
+    notificationRoute({ kind: 'before', meetupId: 'm-1' }, { startsAt, friends }, now);
 
   it('leads to the Brief of the only Friend', () => {
     expect(route([martin])).toEqual({ screen: 'brief', friendId: 'f-1', name: 'Martín' });
@@ -38,7 +41,32 @@ describe('notificationRoute, before a Meetup', () => {
     expect(route([martin, lucia])).toEqual({ screen: 'combinedBrief', meetupId: 'm-1' });
   });
 
-  it('leads home when the Meetup is gone', () => {
+  it('leads home when nobody attends or the Meetup is gone', () => {
     expect(route([])).toEqual({ screen: 'home' });
+    expect(notificationRoute({ kind: 'before', meetupId: 'm-1' }, null, now)).toEqual({
+      screen: 'home',
+    });
+  });
+});
+
+describe('notificationRoute, after a Meetup', () => {
+  const route = (meetup: Parameters<typeof notificationRoute>[1]) =>
+    notificationRoute({ kind: 'after', meetupId: 'm-1' }, meetup, now);
+
+  it('leads to Capture for one Friend or several', () => {
+    const capture = { screen: 'capture', meetupId: 'm-1' };
+    expect(route({ startsAt, friends: [martin] })).toEqual(capture);
+    expect(route({ startsAt, friends: [martin, lucia] })).toEqual(capture);
+  });
+
+  it('leads home when nobody attends or the Meetup is gone', () => {
+    expect(route({ startsAt, friends: [] })).toEqual({ screen: 'home' });
+    expect(route(null)).toEqual({ screen: 'home' });
+  });
+
+  it('leads home when the Meetup was moved to a later day', () => {
+    expect(route({ startsAt: new Date(2026, 11, 29, 0, 30), friends: [martin] })).toEqual({
+      screen: 'home',
+    });
   });
 });

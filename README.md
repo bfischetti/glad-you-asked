@@ -44,7 +44,8 @@ link so it connects to Metro on `localhost:<METRO_PORT>`. On Android, forward th
 
 In a dev build, this link makes the real notification of the earliest planned Meetup fire after
 some seconds. Use `kind=before` or `kind=after`. Then leave the app open, send it to the
-background or kill it, and tap the notification. Release builds just go Home.
+background or kill it, and tap the notification. For `kind=after` the Meetup must be today: one
+moved to a later day has nothing to remember yet. Release builds just go Home.
 
 ```sh
 xcrun simctl openurl booted 'gladyouasked://dev/notify?kind=before&seconds=10'
