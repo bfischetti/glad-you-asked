@@ -1,0 +1,66 @@
+# Brief: how Tags decide where a Bullet shows. Situations have their own section, a Bullet
+# with both Tags is only a Follow-up, Sensitive ones are marked, and Undo reopens an item.
+# Run: maestro test -e METRO_PORT=<port> e2e/brief-tags.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: 'Moving house #situation'
+- pressKey: Enter
+- inputText: 'Visa news #followup #situation'
+- pressKey: Enter
+- inputText: 'Test results #followup #sensitive'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 10000
+- tapOn: '.*Ana.*in touch today.*'
+
+# Exactly two Follow-ups and one Situation, in that order.
+- extendedWaitUntil:
+    visible:
+      id: 'open-item-.*'
+      index: 2
+    timeout: 10000
+- assertNotVisible:
+    id: 'open-item-.*'
+    index: 3
+- assertVisible:
+    id: 'open-item-.*'
+    text: Visa news
+    above: Situations
+- assertVisible:
+    id: 'open-item-.*'
+    text: 'Sensitive: Test results'
+    above: Situations
+- assertVisible:
+    id: 'open-item-.*'
+    text: Moving house
+    below: Situations
+- assertVisible:
+    id: 'note-item-.*'
+    text: 'Sensitive: Test results'
+- takeScreenshot: brief-tags-sections
+
+# Tick the Situation, then Undo it.
+- tapOn:
+    id: 'open-item-.*'
+    text: Moving house
+- assertVisible: Situation marked over
+- tapOn: Undo
+- extendedWaitUntil:
+    notVisible: Situation marked over
+    timeout: 5000
+- assertVisible:
+    id: 'open-item-.*'
+    text: Moving house
+- assertNotVisible: Nothing ongoing.
