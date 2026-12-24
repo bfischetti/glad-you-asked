@@ -22,7 +22,6 @@ export const en = {
     yesterday: 'Yesterday',
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
-    comingSoon: 'Coming soon',
     continue: 'Continue',
     back: 'Back',
     more: 'More options',
@@ -380,9 +379,19 @@ export const en = {
     settingFailed: "Couldn't save the setting. Try again.",
   },
   lock: {
-    prompt: { phrase: 'See your recovery phrase' },
+    footer:
+      'Asks for your face, fingerprint or passcode when you open the app, and after a minute away.',
+    unlock: 'Unlock',
+    passcodeRemoved: 'App lock needs a passcode on this phone. Set one to open your notebook.',
+    prompt: {
+      unlock: 'Unlock your notebook',
+      on: 'Turn on App lock',
+      off: 'Turn off App lock',
+      phrase: 'See your recovery phrase',
+    },
     noPasscode: {
       title: 'Set a passcode first',
+      lock: "App lock uses this phone's passcode, and it doesn't have one yet.",
       phrase:
         'To see your recovery phrase, this phone needs a passcode, so that nobody else can see it.',
     },

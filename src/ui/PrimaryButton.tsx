@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import type { ComponentProps, Ref } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View, type HostInstance } from 'react-native';
 
 import { barMaxFontSizeMultiplier } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
@@ -21,6 +21,7 @@ interface PrimaryButtonProps {
   /** For a button that deletes. */
   destructive?: boolean;
   testID?: string;
+  ref?: Ref<HostInstance>;
 }
 
 /** The screen's one filled accent button. */
@@ -34,11 +35,13 @@ export function PrimaryButton({
   size = 'dock',
   destructive = false,
   testID,
+  ref,
 }: PrimaryButtonProps) {
   const theme = useTheme();
   const content = destructive ? 'onDanger' : 'onAccent';
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       // Without it, the icon's glyph becomes part of the name read out.
       accessibilityLabel={label}

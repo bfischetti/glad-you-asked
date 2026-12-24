@@ -9,7 +9,7 @@ import { SNAPSHOTS_KEPT } from '@/domain/snapshotSchedule';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { backupWhen } from '@/i18n/labels';
-import { authenticate, openPasscodeSettings } from '@/security/authenticate';
+import { authenticateOrExplain } from '@/security/authenticateOrExplain';
 import { setPhraseToShow } from '@/settings/phraseToShow';
 import { useBackupState, useStoredBackups } from '@/settings/useBackups';
 import { useExportBackup } from '@/settings/useExportBackup';
@@ -61,16 +61,9 @@ export default function BackupScreen() {
 
   const viewPhrase = async () => {
     try {
-      const answer = await authenticate(t('lock.prompt.phrase'));
-      if (answer === 'noPasscode') {
-        const agreed = await confirm({
-          title: t('lock.noPasscode.title'),
-          message: t('lock.noPasscode.phrase'),
-          confirmLabel: t('settings.openPhoneSettings'),
-        });
-        if (agreed) await openPasscodeSettings();
+      if (!(await authenticateOrExplain(t('lock.prompt.phrase'), t('lock.noPasscode.phrase')))) {
+        return;
       }
-      if (answer !== 'allowed') return;
       setPhraseToShow(await getRecoveryPhrase(db));
       router.navigate('/settings/backup/phrase');
     } catch {

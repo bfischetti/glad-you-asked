@@ -26,6 +26,7 @@ import type { LocalDate } from '@/domain/localDate';
 import { chipTags, insertTag } from '@/domain/tagChips';
 import { parseBullet } from '@/domain/tags';
 import { t } from '@/i18n';
+import { isLocked } from '@/security/appLock';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from './AppText';
 import { ErrorBanner } from './ErrorBanner';
@@ -181,7 +182,12 @@ export function CaptureNote({
     }
     Alert.alert(t(isEdit ? 'capture.discard.editTitle' : 'capture.discard.title'), undefined, [
       { text: t('capture.discard.keep'), style: 'cancel' },
-      { text: t('capture.discard.confirm'), style: 'destructive', onPress: onCancel },
+      {
+        text: t('capture.discard.confirm'),
+        style: 'destructive',
+        // On iOS, App lock can't cover a dialog that is already open.
+        onPress: () => !isLocked() && onCancel(),
+      },
     ]);
   }, [hasChanges, isEdit, onCancel]);
 

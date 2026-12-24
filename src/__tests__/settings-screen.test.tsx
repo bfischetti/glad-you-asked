@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, AppState, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Linking, Platform } from 'react-native';
 
 import SettingsScreen from '../../app/settings';
 import TimingScreen from '../../app/settings/[timing]';
 import type { BindValue, SqlDatabase } from '@/db/tx';
 import { t } from '@/i18n';
+import { loadAppLock } from '@/security/appLock';
+import { authenticate, openPasscodeSettings } from '@/security/authenticate';
 import { motion } from '@/theme/tokens';
 
 const mockPush = jest.fn();
@@ -20,6 +22,10 @@ jest.mock('expo-router', () => {
     useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
   };
 });
+jest.mock('@/security/authenticate', () => ({
+  authenticate: jest.fn(),
+  openPasscodeSettings: jest.fn(),
+}));
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 let mockPermission = { granted: true, canAskAgain: true, status: 'granted' };
 jest.mock('expo-notifications', () => ({ getPermissionsAsync: async () => mockPermission }));
@@ -77,11 +83,71 @@ describe('Settings', () => {
     expect(screen.getByLabelText(after('3 hours'))).toBeOnTheScreen();
   });
 
-  it('shows App lock as a disabled placeholder, and the version', async () => {
+  it('shows the version', async () => {
     await render(<SettingsScreen />);
-    const soon = t('common.comingSoon');
-    expect(await screen.findByLabelText(row(t('settings.appLock'), soon))).toBeDisabled();
-    expect(screen.getByLabelText(row(t('settings.version'), '1.0.0 (12)'))).toBeOnTheScreen();
+    expect(
+      await screen.findByLabelText(row(t('settings.version'), '1.0.0 (12)')),
+    ).toBeOnTheScreen();
+  });
+
+  describe('App lock', () => {
+    const appLock = () => screen.getByTestId('app-lock-switch');
+    const phoneSays = (...answers: Awaited<ReturnType<typeof authenticate>>[]) => {
+      jest.mocked(authenticate).mockReset();
+      answers.forEach((answer) => jest.mocked(authenticate).mockResolvedValueOnce(answer));
+    };
+    beforeEach(() => loadAppLock(db));
+
+    it('is off at first, and asks for the passcode to turn on and off', async () => {
+      phoneSays('allowed', 'allowed');
+      await render(<SettingsScreen />);
+      expect(appLock()).not.toBeChecked();
+      await fireEvent.press(appLock());
+      expect(appLock()).toBeChecked();
+      expect(db.rows.get('app_lock')).toBe('on');
+      await fireEvent.press(appLock());
+      expect(appLock()).not.toBeChecked();
+      expect(db.rows.get('app_lock')).toBe('off');
+      expect(jest.mocked(authenticate).mock.calls).toEqual([
+        ['Turn on App lock'],
+        ['Turn off App lock'],
+      ]);
+    });
+
+    it.each(['on', 'off'])('stays %s when that is refused', async (stored) => {
+      db.rows.set('app_lock', stored);
+      await loadAppLock(db);
+      phoneSays('refused');
+      await render(<SettingsScreen />);
+      await fireEvent.press(appLock());
+      expect(db.rows.get('app_lock')).toBe(stored);
+      expect(appLock().props.accessibilityState.checked).toBe(stored === 'on');
+    });
+
+    it('explains that the phone needs a passcode, and opens its settings', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      phoneSays('noPasscode');
+      await render(<SettingsScreen />);
+      await fireEvent.press(appLock());
+      expect(alert).toHaveBeenCalledWith(
+        'Set a passcode first',
+        "App lock uses this phone's passcode, and it doesn't have one yet.",
+        expect.anything(),
+        expect.anything(),
+      );
+      await act(async () => alert.mock.lastCall![2]![1]!.onPress!());
+      expect(openPasscodeSettings).toHaveBeenCalledTimes(1);
+      expect(appLock()).not.toBeChecked();
+    });
+
+    it('stays off, and says so, when it cannot be saved', async () => {
+      phoneSays('allowed');
+      await render(<SettingsScreen />);
+      jest.spyOn(db, 'runAsync').mockRejectedValue(new Error('disk'));
+      await fireEvent.press(appLock());
+      expect(screen.getByText("Couldn't save the setting. Try again.")).toBeOnTheScreen();
+      expect(appLock()).not.toBeChecked();
+    });
   });
 
   it('says whether backups are on, off at first, and opens them', async () => {

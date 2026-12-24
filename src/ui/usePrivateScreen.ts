@@ -1,11 +1,8 @@
-import {
-  allowScreenCaptureAsync,
-  disableAppSwitcherProtectionAsync,
-  enableAppSwitcherProtectionAsync,
-  preventScreenCaptureAsync,
-} from 'expo-screen-capture';
+import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
+
+import { hideInAppSwitcher } from '@/security/hideInAppSwitcher';
 
 const KEY = 'recovery-phrase';
 
@@ -25,11 +22,11 @@ export function usePrivateScreen(): boolean {
   }, []);
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    enableAppSwitcherProtectionAsync(1).catch(ignore);
+    const show = hideInAppSwitcher(KEY);
     const sub = AppState.addEventListener('change', (state) => setCovered(state !== 'active'));
     return () => {
       sub.remove();
-      disableAppSwitcherProtectionAsync().catch(ignore);
+      show();
     };
   }, []);
   return covered;

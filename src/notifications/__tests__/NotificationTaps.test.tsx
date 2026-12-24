@@ -1,6 +1,9 @@
 import { act, render } from '@testing-library/react-native';
+import { useEffect } from 'react';
 
 import { getMeetup } from '@/db/meetups';
+
+import { lock, unlock, useAppLock } from '@/security/appLock';
 
 import { NotificationTaps } from '../NotificationTaps';
 
@@ -101,6 +104,66 @@ it.each([
   await tap();
   expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+describe('while the app is locked', () => {
+  beforeEach(() => {
+    // Before the taps of the tests above have let go.
+    jest.useFakeTimers();
+    lock();
+  });
+  afterEach(() => {
+    unlock();
+    jest.useRealTimers();
+  });
+
+  /** How many screens the lock screen waits for. */
+  let opening = 0;
+  let others = 0;
+  function Watch() {
+    const state = useAppLock();
+    useEffect(() => {
+      opening = state.opening;
+    });
+    return null;
+  }
+
+  it('opens the Brief after unlocking, with the lock screen up until it is there', async () => {
+    mockTaps.last = response(before);
+    await render(
+      <>
+        <NotificationTaps />
+        <Watch />
+      </>,
+    );
+    expect(getMeetup).not.toHaveBeenCalled();
+    expect(mockTaps.last).not.toBeNull();
+    let read = (_: null) => {};
+    jest.mocked(getMeetup).mockReturnValue(new Promise((done) => (read = done)));
+    others = opening;
+    await act(async () => unlock());
+    expect(opening - others).toBe(1);
+    await act(async () => read(null));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(opening - others).toBe(1);
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(opening - others).toBe(0);
+  });
+
+  it('does not keep the lock screen up for a tap that waits for a form', async () => {
+    mockPathname = '/capture';
+    mockTaps.last = response(before);
+    await render(
+      <>
+        <NotificationTaps />
+        <Watch />
+      </>,
+    );
+    others = opening;
+    await act(async () => unlock());
+    expect(opening - others).toBe(0);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
 });
 
 describe('while the owner is writing', () => {
