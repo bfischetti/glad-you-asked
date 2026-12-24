@@ -205,6 +205,8 @@ Use **Ionicons** from `@expo/vector-icons` (ships with Expo, no extra dependency
 | App lock | `lock-closed-outline` | Lock screen only, never for Sensitive or encrypted backups |
 | Choose a file | `folder-open-outline` | Restore from backup |
 
+**App icon, splash and notification icon:** see [`app-icon/`](./app-icon/README.md).
+
 ## 8. Motion and haptics
 
 Motion confirms, it doesn't decorate. Durations: `fast 120` · `base 200` · `slow 300`. Easing: `standard` (0.2, 0, 0, 1) for most, `enter` / `exit` for sheets.
