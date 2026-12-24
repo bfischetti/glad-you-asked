@@ -621,6 +621,21 @@ describe('notebookRestored', () => {
     });
   });
 
+  it('schedules the restored ones even if the phone keeps refusing to cancel an old one', async () => {
+    const { payload, upcoming } = await snapshot();
+    const { db } = await notebook();
+    mockPhone.scheduled.set('replaced-meetup:after', { body: 'Old', at: at(30, 23) });
+    const refuse = jest
+      .mocked(Notifications.cancelScheduledNotificationAsync)
+      .mockRejectedValue(new Error('no'));
+    await restoreNotebook(db, payload);
+    await notebookRestored(db);
+    expect(Object.keys(phone())).toEqual(
+      expect.arrayContaining([`${upcoming}:before`, `${upcoming}:after`]),
+    );
+    refuse.mockImplementation(async (id) => void mockPhone.scheduled.delete(id));
+  });
+
   it('does not ask, and schedules once notifications are allowed', async () => {
     const { payload, running, upcoming } = await snapshot();
     const { db } = await notebook();
