@@ -9,7 +9,7 @@ import { addFriend, listFriends, unarchiveFriend, type FriendListItem } from '@/
 import { searchFriends, type FriendSearchResult } from '@/domain/friendSearch';
 import { orderFriendsForHome } from '@/domain/lastInTouch';
 import { toLocalDate } from '@/domain/localDate';
-import { returnKeyAction } from '@/domain/writeAbout';
+import { returnKeyAction, togglePicked } from '@/domain/writeAbout';
 import { t } from '@/i18n';
 import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
@@ -18,23 +18,30 @@ import { ErrorBanner } from '@/ui/ErrorBanner';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
+import { PickedFriends } from '@/ui/PickedFriends';
+import { PrimaryButton } from '@/ui/PrimaryButton';
+import { SpokeOnChip } from '@/ui/SpokeOnChip';
 
 const RECENT_COUNT = 8;
 
 type Row = FriendSearchResult<FriendListItem>;
 
-/** "Write about…": find or add one Friend, then Capture (docs/design/screens/02). */
+/** "Write about…": find or add Friends, then one Capture screen each (docs/design/screens/02). */
 export default function WriteAboutScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const theme = useTheme();
   const [friends, setFriends] = useState<FriendListItem[] | null>(null);
   const [query, setQuery] = useState('');
+  /** Friend ids in the order picked, which is the order of the Capture screens. */
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [spokeOn, setSpokeOn] = useState(() => toLocalDate(new Date()));
   const [error, setError] = useState<string | null>(null);
   const [readFailed, setReadFailed] = useState(false);
   const [pending, setPending] = useState(false);
   /** A ref, not state: a second tap or Return can arrive before the re-render. */
   const pendingRef = useRef(false);
+  const openedRef = useRef(false);
   const today = toLocalDate(new Date());
 
   useEffect(() => {
@@ -55,46 +62,65 @@ export default function WriteAboutScreen() {
     return searchFriends(friends, query);
   }, [friends, query, trimmed]);
 
-  const openCapture = (friendId: string) =>
-    router.replace({ pathname: '/capture', params: { friendId } });
+  const openCapture = (friendIds: readonly string[]) => {
+    if (openedRef.current) return;
+    openedRef.current = true;
+    router.replace({ pathname: '/capture', params: { friendIds: friendIds.join(','), spokeOn } });
+  };
+
+  const toggle = (friendId: string) => {
+    setPicked((prev) => togglePicked(prev, friendId));
+    setQuery('');
+  };
 
   /** Runs one write at a time; taps and Returns while it's pending do nothing. */
-  const once = async (name: string, write: () => Promise<string>) => {
+  const once = async (name: string, write: () => Promise<void>) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
     setError(null);
     try {
-      openCapture(await write());
+      await write();
     } catch {
       setError(t('write.error.add', { name }));
-      pendingRef.current = false;
-      setPending(false);
     }
+    pendingRef.current = false;
+    setPending(false);
   };
 
-  const add = (name: string) => once(name, async () => (await addFriend(db, name)).id);
+  /** Adds the Friend, then hands them to `then`: pick them, or go straight to Capture. */
+  const add = (name: string, then: (friendId: string) => void) =>
+    once(name, async () => {
+      const added = await addFriend(db, name);
+      setFriends((prev) => [...(prev ?? []), added]);
+      then(added.id);
+    });
 
-  const unarchiveAndOpen = (friend: FriendListItem) =>
+  const unarchiveAndPick = (friend: FriendListItem) =>
     once(friend.name, async () => {
       await unarchiveFriend(db, friend.id);
-      return friend.id;
+      setFriends((prev) =>
+        (prev ?? []).map((f) => (f.id === friend.id ? { ...f, archived: false } : f)),
+      );
+      toggle(friend.id);
     });
 
   const onRow = (row: Row) => {
     if (pendingRef.current) return;
-    if (row.type === 'add') void add(row.name);
-    else if (row.type === 'archived') void unarchiveAndOpen(row.friend);
-    else openCapture(row.friend.id);
+    if (row.type === 'add') void add(row.name, toggle);
+    else if (row.type === 'archived') void unarchiveAndPick(row.friend);
+    else toggle(row.friend.id);
   };
 
+  /** The shortcut for the usual case, one Friend: type the name, Return, write. */
   const onReturn = () => {
-    if (pendingRef.current) return;
+    if (pendingRef.current || picked.length > 0) return;
     const action = returnKeyAction(rows);
-    if (action?.type === 'add') void add(action.name);
-    else if (action?.type === 'pick') openCapture(action.friend.id);
+    if (action?.type === 'add') void add(action.name, (id) => openCapture([id]));
+    else if (action?.type === 'pick') openCapture([action.friend.id]);
   };
 
+  const pickedFriends = picked.flatMap((id) => friends?.find((f) => f.id === id) ?? []);
   const noFriendsYet = !readFailed && friends !== null && friends.length === 0 && trimmed === '';
 
   return (
@@ -136,6 +162,10 @@ export default function WriteAboutScreen() {
         {readFailed ? <ErrorBanner message={t('home.error.title')} /> : null}
         {error ? <ErrorBanner message={error} /> : null}
       </View>
+      <PickedFriends
+        friends={pickedFriends}
+        onUnpick={(id) => setPicked((prev) => togglePicked(prev, id))}
+      />
 
       <KeyboardFrame>
         {noFriendsYet ? (
@@ -147,6 +177,8 @@ export default function WriteAboutScreen() {
         ) : (
           <FlatList
             data={rows}
+            extraData={picked}
+            style={styles.screen}
             keyboardShouldPersistTaps="handled"
             keyExtractor={(row) => (row.type === 'add' ? 'add' : `${row.type}:${row.friend.id}`)}
             ListHeaderComponent={
@@ -166,10 +198,39 @@ export default function WriteAboutScreen() {
             }
             ItemSeparatorComponent={RowSeparator}
             renderItem={({ item }) => (
-              <ResultRow row={item} today={today} onPress={onRow} disabled={pending} />
+              <ResultRow
+                row={item}
+                today={today}
+                onPress={onRow}
+                disabled={pending}
+                picked={item.type === 'friend' && picked.includes(item.friend.id)}
+              />
             )}
           />
         )}
+        <View
+          style={[
+            styles.bar,
+            {
+              backgroundColor: theme.colors.surfaceMuted,
+              paddingHorizontal: theme.size.screenPadding,
+              paddingVertical: theme.space.sm,
+              gap: theme.space.sm,
+            },
+          ]}
+        >
+          <View>
+            <SpokeOnChip value={spokeOn} onChange={setSpokeOn} onBar />
+          </View>
+          <PrimaryButton
+            testID="write-go"
+            size="compact"
+            label={picked.length > 1 ? t('write.goCount', { count: picked.length }) : t('write.go')}
+            trailingIcon="arrow-forward"
+            onPress={() => openCapture(picked)}
+            disabled={pending || picked.length === 0}
+          />
+        </View>
       </KeyboardFrame>
     </SafeAreaView>
   );
@@ -180,11 +241,13 @@ function ResultRow({
   today,
   onPress,
   disabled,
+  picked,
 }: {
   row: Row;
   today: string;
   onPress: (row: Row) => void;
   disabled: boolean;
+  picked: boolean;
 }) {
   const theme = useTheme();
   const rowStyle = ({ pressed }: { pressed: boolean }) => [
@@ -237,6 +300,7 @@ function ResultRow({
     <FriendRow
       name={row.friend.name}
       detail={friendDetail(row.friend, today)}
+      picked={picked}
       onPress={() => onPress(row)}
     />
   );
@@ -246,6 +310,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center' },
   input: { flex: 1, paddingVertical: 0 },
+  bar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   row: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },

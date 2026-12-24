@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 import CaptureScreen from '../../app/capture';
 import WriteAboutScreen from '../../app/write';
-import { addFriend, getFriend, listFriends } from '@/db/friends';
+import { addFriend, getFriend, listFriends, unarchiveFriend } from '@/db/friends';
 import { saveStandaloneNote } from '@/db/notes';
 import { listTagUses } from '@/db/tags';
 import { toLocalDate } from '@/domain/localDate';
@@ -22,7 +22,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true,
-  default: () => null,
+  default: 'DateTimePicker',
   DateTimePickerAndroid: { open: jest.fn() },
 }));
 jest.mock('@/i18n/device', () => ({
@@ -44,7 +44,11 @@ const martin = {
   lastInTouch: null,
   hasNotes: false,
 };
+const ana = { ...martin, id: 'f-ana', name: 'Ana' };
 const lucia = { id: 'f-lucia', name: 'Lucía', archived: true, lastInTouch: null, hasNotes: true };
+
+const today = toLocalDate(new Date());
+const yesterday = toLocalDate(new Date(Date.now() - 24 * 3600 * 1000));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -72,13 +76,15 @@ describe('Write about…', () => {
 
     await fireEvent.changeText(screen.getByTestId('write-search'), 'Ana');
     await fireEvent.press(screen.getByText('Add “Ana”'));
+    expect(await screen.findByLabelText('Remove Ana')).toBeOnTheScreen();
+    expect(screen.getByTestId('write-search').props.value).toBe('');
+    expect(mockRouter.replace).not.toHaveBeenCalled();
 
-    await waitFor(() =>
-      expect(mockRouter.replace).toHaveBeenCalledWith({
-        pathname: '/capture',
-        params: { friendId: 'f-ana' },
-      }),
-    );
+    await fireEvent.press(screen.getByTestId('write-go'));
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/capture',
+      params: { friendIds: 'f-ana', spokeOn: today },
+    });
     expect(addFriend).toHaveBeenCalledWith(expect.anything(), 'Ana');
   });
 
@@ -95,7 +101,7 @@ describe('Write about…', () => {
     await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
     finish({ ...martin, id: 'f-ana', name: 'Ana' });
 
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledTimes(1));
+    expect(await screen.findAllByLabelText('Remove Ana')).toHaveLength(1);
     expect(addFriend).toHaveBeenCalledTimes(1);
   });
 
@@ -110,10 +116,79 @@ describe('Write about…', () => {
     jest.mocked(listFriends).mockResolvedValue([martin]);
     await render(<WriteAboutScreen />);
     await waitFor(() => expect(screen.getByText('Martín')).toBeOnTheScreen());
+    expect(screen.getByTestId('write-go')).toBeDisabled();
     await fireEvent.press(screen.getByText('Martín'));
+    expect(screen.getByText('Write')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('write-go'));
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: '/capture',
-      params: { friendId: 'f-martin' },
+      params: { friendIds: 'f-martin', spokeOn: today },
+    });
+  });
+
+  it('picks several Friends, in order, with one Spoke on date for all', async () => {
+    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+    await render(<WriteAboutScreen />);
+    await fireEvent.changeText(screen.getByTestId('write-search'), 'mart');
+    await fireEvent.press(await screen.findByText('Martín'));
+    // The search is ready for the next Friend.
+    expect(screen.getByTestId('write-search').props.value).toBe('');
+    await fireEvent.press(screen.getByLabelText(/^Ana, /));
+    expect(screen.getByLabelText('Remove Martín')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Remove Ana')).toBeOnTheScreen();
+
+    await fireEvent(screen.getByTestId('spoke-on'), 'press');
+    await fireEvent(
+      screen.getByTestId('date-picker'),
+      'change',
+      {},
+      new Date(`${yesterday}T12:00`),
+    );
+    expect(screen.getByText('Spoke on Yesterday')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByText('Write (2)'));
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/capture',
+      params: { friendIds: 'f-martin,f-ana', spokeOn: yesterday },
+    });
+  });
+
+  it('unpicks a Friend from the row or the chip', async () => {
+    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+    await render(<WriteAboutScreen />);
+    await fireEvent.press(await screen.findByLabelText(/^Ana, /));
+    await fireEvent.press(screen.getByLabelText(/^Martín, /));
+    await fireEvent.press(screen.getByLabelText(/^Ana, .*, picked$/));
+    expect(screen.queryByLabelText('Remove Ana')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Remove Martín'));
+    expect(screen.queryByLabelText('Remove Martín')).toBeNull();
+    expect(screen.getByTestId('write-go')).toBeDisabled();
+  });
+
+  it('unarchives and picks an Archived friend with exactly the typed name', async () => {
+    jest.mocked(listFriends).mockResolvedValue([lucia]);
+    jest.mocked(unarchiveFriend).mockResolvedValue(undefined);
+    await render(<WriteAboutScreen />);
+    await fireEvent.changeText(screen.getByTestId('write-search'), 'lucia');
+    await fireEvent.press(await screen.findByText('“Lucía” is archived · Unarchive'));
+    expect(await screen.findByLabelText('Remove Lucía')).toBeOnTheScreen();
+    expect(unarchiveFriend).toHaveBeenCalledWith(expect.anything(), 'f-lucia');
+    expect(screen.getByLabelText(/^Lucía, .*, picked$/)).toBeOnTheScreen();
+  });
+
+  it('goes straight to Capture on Return, but only while nothing is picked', async () => {
+    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+    await render(<WriteAboutScreen />);
+    await fireEvent.press(await screen.findByLabelText(/^Ana, /));
+    await fireEvent.changeText(screen.getByTestId('write-search'), 'martin');
+    await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByLabelText('Remove Ana'));
+    await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/capture',
+      params: { friendIds: 'f-martin', spokeOn: today },
     });
   });
 
@@ -124,9 +199,26 @@ describe('Write about…', () => {
   });
 });
 
+/** Real time plus the pauses tests make between taps. */
+let paused = 0;
+const realNow = Date.now;
+let clock: jest.SpyInstance;
+beforeEach(() => {
+  paused = 0;
+  clock = jest.spyOn(performance, 'now').mockImplementation(() => realNow() + paused);
+});
+// React Native's Jest setup already mocks it, so there is no original to restore.
+afterEach(() => clock.mockImplementation(realNow));
+
+/** A tap someone means, not the second half of a double tap. */
+const tapAfterPause = async (element: Parameters<typeof fireEvent.press>[0]) => {
+  paused += 1000;
+  await fireEvent.press(element);
+};
+
 describe('Capture', () => {
   beforeEach(() => {
-    mockParams = { friendId: 'f-martin' };
+    mockParams = { friendIds: 'f-martin', spokeOn: today };
     jest.mocked(getFriend).mockResolvedValue(martin);
     jest.mocked(listTagUses).mockResolvedValue([]);
   });
@@ -157,7 +249,7 @@ describe('Capture', () => {
     });
     await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
     await fireEvent.changeText(screen.getByTestId('bullet-1'), 'Ask about Rome #followup');
-    await fireEvent.press(screen.getByTestId('capture-save'));
+    await tapAfterPause(screen.getByTestId('capture-save'));
 
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(saveStandaloneNote).toHaveBeenCalledWith(expect.anything(), {
@@ -171,7 +263,7 @@ describe('Capture', () => {
     jest.mocked(saveStandaloneNote).mockRejectedValue(new Error('disk'));
     await render(<CaptureScreen />);
     await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves jazz');
-    await fireEvent.press(screen.getByTestId('capture-save'));
+    await tapAfterPause(screen.getByTestId('capture-save'));
 
     expect(
       await screen.findByText("Couldn't save this note. Your text is still here."),
@@ -273,8 +365,8 @@ describe('Capture', () => {
     jest.mocked(saveStandaloneNote).mockReturnValue(new Promise((resolve) => (finish = resolve)));
     await render(<CaptureScreen />);
     await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves jazz');
-    await fireEvent.press(screen.getByTestId('capture-save'));
-    await fireEvent.press(screen.getByTestId('capture-save'));
+    await tapAfterPause(screen.getByTestId('capture-save'));
+    await tapAfterPause(screen.getByTestId('capture-save'));
     finish('n-1');
 
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
@@ -333,5 +425,127 @@ describe('Capture', () => {
       await fireEvent(screen.getByTestId('bullet-0'), 'focus');
       expect(screen.getByTestId('chip-followup')).not.toBeSelected();
     });
+  });
+});
+
+describe('Capture for several Friends', () => {
+  const friends = [martin, { ...lucia, archived: false }, ana];
+
+  beforeEach(() => {
+    mockParams = { friendIds: 'f-martin,f-lucia,f-ana', spokeOn: yesterday };
+    jest
+      .mocked(getFriend)
+      .mockImplementation(async (_db, id) => friends.find((f) => f.id === id) ?? null);
+    jest.mocked(saveStandaloneNote).mockResolvedValue('n-1');
+  });
+
+  const write = (text: string) => fireEvent.changeText(screen.getByTestId('bullet-0'), text);
+
+  it('opens one screen per Friend, saves what was written and skips the rest', async () => {
+    await render(<CaptureScreen />);
+    expect(await screen.findByText('What do you remember about Martín?')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Friend 1 of 3')).toBeOnTheScreen();
+    expect(screen.getByText('Applies to all 3 notes')).toBeOnTheScreen();
+    await write('New job');
+    await tapAfterPause(screen.getByText('Next'));
+
+    expect(await screen.findByText('What do you remember about Lucía?')).toBeOnTheScreen();
+    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
+    expect(screen.getByTestId('bullet-0').props.value).toBe('');
+    await write('Never saved');
+    await tapAfterPause(screen.getByText('Skip'));
+
+    expect(await screen.findByText('What do you remember about Ana?')).toBeOnTheScreen();
+    await write('Moving');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    await tapAfterPause(screen.getByText('Save'));
+
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(saveStandaloneNote).mock.calls.map(([, note]) => note)).toEqual([
+      { friendId: 'f-martin', spokeOn: yesterday, bullets: ['New job'] },
+      { friendId: 'f-ana', spokeOn: yesterday, bullets: ['Moving'] },
+    ]);
+  });
+
+  it('uses a date changed midway for the remaining Friends', async () => {
+    await render(<CaptureScreen />);
+    await tapAfterPause(await screen.findByText('Skip'));
+    await screen.findByText('What do you remember about Lucía?');
+    // Notes already behind us keep their date, so it no longer applies to all.
+    expect(screen.queryByText('Applies to all 3 notes')).toBeNull();
+    await fireEvent(screen.getByTestId('spoke-on'), 'press');
+    await fireEvent(screen.getByTestId('date-picker'), 'change', {}, new Date());
+    await tapAfterPause(screen.getByText('Skip'));
+    await screen.findByText('What do you remember about Ana?');
+    expect(screen.getByText('Spoke on Today')).toBeOnTheScreen();
+  });
+
+  it.each(['Next', 'Skip'])('ignores the second half of a double tap on %s', async (button) => {
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    await write('New job');
+    await tapAfterPause(screen.getByText(button));
+    await screen.findByText('What do you remember about Lucía?');
+    paused += 120;
+    await fireEvent.press(screen.getByText(button));
+    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
+
+    await tapAfterPause(screen.getByText(button));
+    expect(await screen.findByText('What do you remember about Ana?')).toBeOnTheScreen();
+  });
+
+  it('ignores the second half of a double tap on Write, for one Friend or several', async () => {
+    await render(<CaptureScreen />);
+    await fireEvent.press(await screen.findByText('Next'));
+    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
+    await screen.unmount();
+
+    mockParams = { friendIds: 'f-martin', spokeOn: today };
+    await render(<CaptureScreen />);
+    await fireEvent.press(await screen.findByText('Save'));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(saveStandaloneNote).not.toHaveBeenCalled();
+  });
+
+  it('closes after skipping the last Friend', async () => {
+    mockParams = { friendIds: 'f-martin,f-ana', spokeOn: today };
+    await render(<CaptureScreen />);
+    await tapAfterPause(await screen.findByText('Skip'));
+    await screen.findByText('What do you remember about Ana?');
+    await tapAfterPause(screen.getByText('Skip'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(saveStandaloneNote).not.toHaveBeenCalled();
+  });
+
+  it('stops for good on Cancel, keeping the Notes saved so far', async () => {
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    await write('New job');
+    await tapAfterPause(screen.getByText('Next'));
+    await screen.findByText('What do you remember about Lucía?');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(saveStandaloneNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the Friend whose Note could not be saved', async () => {
+    jest.mocked(saveStandaloneNote).mockRejectedValue(new Error('disk'));
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    await write('New job');
+    await tapAfterPause(screen.getByText('Next'));
+    expect(
+      await screen.findByText("Couldn't save this note. Your text is still here."),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('What do you remember about Martín?')).toBeOnTheScreen();
+  });
+
+  it('has no counter or Skip for a single Friend', async () => {
+    mockParams = { friendIds: 'f-martin', spokeOn: today };
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    expect(screen.queryByText('Skip')).toBeNull();
+    expect(screen.queryByText(/ of /)).toBeNull();
+    expect(screen.queryByText(/Applies to all/)).toBeNull();
   });
 });

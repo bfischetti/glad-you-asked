@@ -8,11 +8,15 @@ import { AppText } from './AppText';
 
 interface ModalHeaderProps {
   title?: string;
+  /** Spoken instead of the title, when it needs more context. */
+  titleA11y?: string;
   onClose: () => void;
+  /** A text button on the right. */
+  action?: { label: string; onPress: () => void; disabled?: boolean; testID?: string };
 }
 
-/** Modal top bar: "Cancel" text on iOS, a close icon on Android, optional centred title. */
-export function ModalHeader({ title, onClose }: ModalHeaderProps) {
+/** Modal top bar: "Cancel" text on iOS, a close icon on Android, optional centred title and action. */
+export function ModalHeader({ title, titleA11y, onClose, action }: ModalHeaderProps) {
   const theme = useTheme();
   return (
     <View style={[styles.bar, { minHeight: theme.size.minTapTarget }]}>
@@ -31,11 +35,32 @@ export function ModalHeader({ title, onClose }: ModalHeaderProps) {
         )}
       </Pressable>
       {title ? (
-        <AppText variant="bodyStrong" accessibilityRole="header" style={styles.title}>
+        <AppText
+          variant="bodyStrong"
+          accessibilityRole="header"
+          accessibilityLabel={titleA11y}
+          style={styles.title}
+        >
           {title}
         </AppText>
-      ) : null}
-      <View style={[styles.side, { minWidth: theme.size.minTapTarget }]} />
+      ) : (
+        <View style={styles.title} />
+      )}
+      {action ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!action.disabled }}
+          disabled={action.disabled}
+          onPress={action.onPress}
+          hitSlop={theme.space.sm}
+          testID={action.testID}
+          style={[styles.side, styles.right, { minWidth: theme.size.minTapTarget }]}
+        >
+          <AppText color="accentText">{action.label}</AppText>
+        </Pressable>
+      ) : (
+        <View style={[styles.side, { minWidth: theme.size.minTapTarget }]} />
+      )}
     </View>
   );
 }
@@ -43,5 +68,6 @@ export function ModalHeader({ title, onClose }: ModalHeaderProps) {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center' },
   side: { justifyContent: 'center', alignItems: 'flex-start' },
+  right: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
 });

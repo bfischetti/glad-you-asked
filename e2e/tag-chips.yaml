@@ -18,6 +18,8 @@ appId: com.bfischetti.gladyouasked
 - inputText: Ana
 - tapOn:
     id: write-add
+- tapOn:
+    id: write-go
 - extendedWaitUntil:
     visible: What do you remember about Ana?
     timeout: 10000
@@ -59,6 +61,8 @@ appId: com.bfischetti.gladyouasked
     visible: Ana, in touch today
     timeout: 10000
 - tapOn: Ana, in touch today
+- tapOn:
+    id: write-go
 - extendedWaitUntil:
     visible: What do you remember about Ana?
     timeout: 10000
