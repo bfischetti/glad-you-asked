@@ -152,6 +152,8 @@ Google's own sheet, opened only by a tap on Continue, Reconnect, or "Look in Goo
 
 A renewed token is silent. Nobody is told about it.
 
+**After signing in, look at what is already there**, before saying anything about it: with the same account as before, this phone's earlier backups are still in Google Drive. "In Google Drive" and the footers then go by the newest one from this install (its ID and mode are in the file name). If looking fails, keep "Not yet" and the "Nothing is in Google Drive yet" footer until the next copy arrives: too careful is better than promising a backup that may not be there.
+
 ## Disconnect Google Drive (sign-out)
 
 - At once, no dialog: nothing is lost. Same as choosing This phone only. Snackbar: "Disconnected. New backups are saved on this phone only. The ones in Google Drive are kept." The last sentence is left out if none had arrived.
@@ -224,7 +226,7 @@ A restore takes on the backup's mode, so it can end with Not encrypted backups g
 ## Other copy that stops being true
 
 - **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive."
-- **Backups off, with some in the cloud:** the off footer becomes "New notes are only on this phone. The backups in Google Drive are kept." The phrase sentence from 11 follows it when a phrase is stored.
+- **Backups off, with some in the cloud:** the off footer becomes "New notes are only on this phone. The backups in Google Drive are kept." The phrase sentence from 11 follows it when a phrase is stored. "Backups kept" then has no footer of its own: "on this phone only" would be untrue, and the footer above already says it.
 - **First launch** keeps "Your notes stay on this phone. There's no account.": true until the owner chooses otherwise.
 
 ## For the developer
