@@ -21,7 +21,11 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -44,6 +48,18 @@
           "color": "#A84B24",
           "defaultChannel": "meetups",
           "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Glad You Asked uses Face ID to unlock your notebook and show your recovery phrase."
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Glad You Asked uses Face ID to unlock your notebook and show your recovery phrase."
         }
       ]
     ],
