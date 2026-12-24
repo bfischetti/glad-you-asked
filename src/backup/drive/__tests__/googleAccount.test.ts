@@ -16,11 +16,15 @@ const mockGoogle = {
   hasPlayServices: jest.fn(async () => true),
   signIn: jest.fn(),
   signInSilently: jest.fn(),
-  getTokens: jest.fn(async () => ({ accessToken: 'token-1', idToken: '' })),
-  clearCachedAccessToken: jest.fn(async () => null),
+  getTokens: jest.fn(),
   revokeAccess: jest.fn(async () => null),
   signOut: jest.fn(async () => null),
 };
+const mockTokens = {
+  getToken: jest.fn(async (_scope: string) => 'token-1'),
+  clearToken: jest.fn(async (_token: string) => {}),
+};
+jest.mock('expo', () => ({ requireNativeModule: () => mockTokens }));
 jest.mock('@react-native-google-signin/google-signin', () => ({
   get GoogleSignin() {
     return mockGoogle;
@@ -84,8 +88,6 @@ it('tells no connection from other failures', async () => {
   await expect(connectGoogle()).rejects.toMatchObject({ problem: 'offline' });
   mockGoogle.signIn.mockRejectedValueOnce(Object.assign(new Error(), { code: '10' }));
   await expect(connectGoogle()).rejects.toMatchObject({ problem: 'failed' });
-  mockGoogle.signInSilently.mockRejectedValueOnce(Object.assign(new Error(), { code: '7' }));
-  await expect(googleAccess.accessToken()).rejects.toMatchObject({ problem: 'offline' });
 });
 
 it('knows when the phone has no Google services, without a dialog', async () => {
@@ -95,25 +97,31 @@ it('knows when the phone has no Google services, without a dialog', async () => 
   expect(mockGoogle.hasPlayServices).toHaveBeenCalledWith({ showPlayServicesUpdateDialog: false });
 });
 
-it('gets a token without asking the owner', async () => {
-  mockGoogle.signInSilently.mockResolvedValue(signedIn());
-  expect(await googleAccess.accessToken()).toBe('token-1');
-  expect(mockGoogle.signIn).not.toHaveBeenCalled();
+it('gets a token without asking the owner, two at once too', async () => {
+  const both = Promise.all([googleAccess.accessToken(), googleAccess.accessToken()]);
+  expect(await both).toEqual(['token-1', 'token-1']);
+  expect(mockTokens.getToken).toHaveBeenCalledWith(SCOPE);
 });
 
 it.each([
-  ['nobody is signed in', { type: 'noSavedCredentialFound', data: null }],
-  ['the folder is no longer allowed', signedIn(['email'])],
-])('reports lost access when %s, without asking for a token', async (_, account) => {
-  mockGoogle.signInSilently.mockResolvedValue(account);
-  await expect(googleAccess.accessToken()).rejects.toMatchObject({ problem: 'accessLost' });
-  // It could open a Google screen in the middle of an automatic backup.
-  expect(mockGoogle.getTokens).not.toHaveBeenCalled();
+  ['ERR_NEEDS_SIGN_IN', 'accessLost'],
+  ['ERR_OFFLINE', 'offline'],
+  ['ERR_UNEXPECTED', 'failed'],
+])('says what %s means, and opens nothing', async (code, problem) => {
+  const error = Object.assign(new Error('ana@example.com'), { code });
+  mockTokens.getToken.mockRejectedValueOnce(error);
+  const failure = await googleAccess.accessToken().catch((thrown) => thrown);
+  expect(failure).toMatchObject({ problem });
+  expect(String(failure)).not.toContain('ana@');
+  // Any of these could open a Google screen in the middle of an automatic backup.
+  for (const opens of [mockGoogle.signIn, mockGoogle.getTokens, mockGoogle.signInSilently]) {
+    expect(opens).not.toHaveBeenCalled();
+  }
 });
 
 it('drops a refused token, and forgets the account', async () => {
   await googleAccess.forgetToken('token-1');
-  expect(mockGoogle.clearCachedAccessToken).toHaveBeenCalledWith('token-1');
+  expect(mockTokens.clearToken).toHaveBeenCalledWith('token-1');
   await disconnectGoogle();
   expect(mockGoogle.signOut).toHaveBeenCalled();
   expect(mockGoogle.revokeAccess).not.toHaveBeenCalled();

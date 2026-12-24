@@ -6,7 +6,7 @@ import { CloudError, type CloudProblem } from '../cloudError';
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 
-/** Backups run one at a time, so a request that never ends would stop all later ones. */
+/** Backups run one at a time, so a request that never ends would stop all later ones. For all of it. */
 const TIMEOUT_MS = 60_000;
 
 export interface DriveAccess {
@@ -39,7 +39,7 @@ export function driveBackupTarget(access: DriveAccess, fetch = globalThis.fetch)
       init.signal?.addEventListener('abort', stop);
       const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
       try {
-        const token = await access.accessToken();
+        const token = await unlessAborted(access.accessToken(), abort.signal);
         const response = await fetch(url, {
           ...init,
           headers: { ...init.headers, Authorization: `Bearer ${token}` },
@@ -49,7 +49,7 @@ export function driveBackupTarget(access: DriveAccess, fetch = globalThis.fetch)
         });
         if (response.ok) return await read(response);
         if (response.status !== 401) throw await refusal(response);
-        await access.forgetToken(token);
+        await unlessAborted(access.forgetToken(token), abort.signal);
         if (attempt === 2) throw new CloudError('accessLost', 'two tokens were refused');
       } catch (error) {
         if (error instanceof CloudError) throw error;
@@ -154,4 +154,14 @@ function multipart(details: object, file: Uint8Array) {
   body.set(file, start.length);
   body.set(end, start.length + file.length);
   return { body, contentType: `multipart/related; boundary=${boundary}` };
+}
+
+/** For work that can't be stopped itself, such as asking Google for a token. */
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(new CloudError('failed', 'took too long, or stopped'));
+    if (signal.aborted) stop();
+    signal.addEventListener('abort', stop);
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
 }

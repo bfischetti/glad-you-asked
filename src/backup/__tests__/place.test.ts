@@ -256,6 +256,27 @@ describe('accounts', () => {
     expect(await getArrivedCopy(db)).toEqual(arrived);
   });
 
+  it('takes a file back only from the account it went to', async () => {
+    await turnOnPlainBackups(db, phone.target);
+    await connectCloud(db);
+    const stray = cloudFileName(snapshotFileName(new Date()), 'aaaaaaaa', 'plain');
+    drive.files.set(stray, new Uint8Array());
+    await setUnsettledFile(db, stray);
+    await setBackupPlace(db, 'cloud');
+    connect.mockResolvedValue({ result: 'connected', email: 'other@example.com' });
+    await connectCloud(db);
+    await settled();
+    expect(drive.target.delete).not.toHaveBeenCalled();
+    connect.mockResolvedValue({ result: 'connected', email: 'ana@example.com' });
+    await connectCloud(db);
+    await settled();
+    expect(drive.target.delete).toHaveBeenCalledWith(stray);
+    // Only something that recognises the account is kept, not the address.
+    await saveToPhoneOnly(db, phone.target);
+    const stored = await db.getAllAsync<{ value: string }>('SELECT value FROM setting', []);
+    expect(JSON.stringify(stored)).not.toContain('@');
+  });
+
   it('claims nothing if it cannot look, or for one still to be taken back', async () => {
     await turnOnPlainBackups(db, phone.target);
     await savingToCloud();

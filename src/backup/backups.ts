@@ -132,8 +132,7 @@ function turnOn(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promis
 
 /**
  * No more automatic Snapshots, and none is copied any more. Those taken and the Recovery phrase are
- * kept. In turn, so that a
- * switch of mode still going on can't turn backups on again.
+ * kept. In turn, so that a switch of mode still going on can't turn backups on again.
  */
 export function turnOffBackups(db: SqlDatabase, target: BackupTarget): Promise<void> {
   return inTurn(async () => {

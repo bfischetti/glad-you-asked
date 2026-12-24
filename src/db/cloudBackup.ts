@@ -1,3 +1,6 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+
 import type { CloudProblem } from '@/backup/cloudError';
 import { snapshotTimeFromName } from '@/domain/snapshotSchedule';
 
@@ -117,9 +120,9 @@ export async function setArrivedCopy(
   { name, ...arrived }: ArrivedCopy & { readonly name: string },
 ): Promise<void> {
   const waiting = await getWaitingCopy(db);
+  await setUnsettledFile(db, null);
   await writeTx(db, async (tx) => {
     await put(tx, KEYS.arrived, JSON.stringify(arrived));
-    await remove(tx, KEYS.unsettled);
     await remove(tx, KEYS.problem);
     if (waiting?.name === name) await remove(tx, KEYS.waiting);
     else if (waiting) {
@@ -143,17 +146,27 @@ export async function setCloudProblem(db: SqlDatabase, problem: CloudProblem): P
 
 /**
  * A file that may be in the cloud although nobody knows yet whether it should. Noted before it is
- * sent, so that it can still be taken back if the app is killed on the way.
+ * sent, so that it can still be taken back if the app is killed on the way. One for each account,
+ * as it can only be taken back while signed in to the one it went to.
  */
 export async function getUnsettledFile(db: SqlDatabase): Promise<string | null> {
-  return (await read(db, KEYS.unsettled)) ?? null;
+  return (await getUnsettledFiles(db))[accountKey(await getCloudAccount(db))] ?? null;
 }
 
 export async function setUnsettledFile(db: SqlDatabase, cloudName: string | null): Promise<void> {
-  await writeTx(db, (tx) =>
-    cloudName === null ? remove(tx, KEYS.unsettled) : put(tx, KEYS.unsettled, cloudName),
-  );
+  const files = await getUnsettledFiles(db);
+  const key = accountKey(await getCloudAccount(db));
+  if (cloudName === null) delete files[key];
+  else files[key] = cloudName;
+  await writeTx(db, (tx) => put(tx, KEYS.unsettled, JSON.stringify(files)));
 }
+
+const getUnsettledFiles = async (db: SqlDatabase) =>
+  (await readJson<Record<string, string>>(db, KEYS.unsettled)) ?? {};
+
+/** The account itself is forgotten when signing out, so this only recognises it. */
+const accountKey = (email: string | null) =>
+  email === null ? '' : bytesToHex(sha256(utf8ToBytes(email.toLowerCase()))).slice(0, 16);
 
 async function put(tx: Tx, key: string, value: string): Promise<void> {
   await tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [key, value]);

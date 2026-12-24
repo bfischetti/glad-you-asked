@@ -121,3 +121,28 @@ it('stops an upload that is no longer wanted', async () => {
     problem: 'offline',
   });
 });
+
+it.each(['the token', 'forgetting a refused one'])('gives up when %s never comes', async (what) => {
+  jest.useFakeTimers();
+  if (what === 'the token') accessToken.mockReturnValueOnce(new Promise(() => {}));
+  else {
+    drive.next = async () => new Response('', { status: 401 });
+    forgetToken.mockReturnValueOnce(new Promise(() => {}));
+  }
+  const listing = target()
+    .listBackups()
+    .catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(await listing).toMatchObject({ problem: 'failed' });
+  // The next one works.
+  drive.next = null;
+  expect(await target().listBackups()).toEqual([]);
+});
+
+it('says that access is lost when it was taken away while the old token still worked', async () => {
+  drive.next = async () => new Response('', { status: 401 });
+  accessToken
+    .mockResolvedValueOnce('token-1')
+    .mockRejectedValueOnce(new CloudError('accessLost', 'no token'));
+  await expect(target().listBackups()).rejects.toMatchObject({ problem: 'accessLost' });
+});

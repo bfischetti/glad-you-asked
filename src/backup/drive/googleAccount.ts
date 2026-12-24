@@ -1,8 +1,9 @@
+import { requireNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import type { DriveAccess } from './driveBackupTarget';
-import { CloudError } from '../cloudError';
+import { CloudError, type CloudProblem } from '../cloudError';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
@@ -67,18 +68,32 @@ function rethrow(error: unknown): never {
   throw new CloudError(offline ? 'offline' : 'failed', 'signing in did not work');
 }
 
-export const googleAccess: DriveAccess = {
-  async accessToken() {
-    const signin = google();
-    // First, because `getTokens` can open a Google screen when access was taken away.
-    const account = await signin.signInSilently().catch(rethrow);
-    if (account.type !== 'success' || !account.data.scopes.includes(SCOPE)) {
-      throw new CloudError('accessLost', 'not signed in');
-    }
-    return (await signin.getTokens().catch(rethrow)).accessToken;
-  },
+/** `modules/google-token`. */
+interface GoogleToken {
+  /** For the account that is signed in. Never opens a screen: it rejects instead. */
+  getToken(scope: string): Promise<string>;
+  clearToken(token: string): Promise<void>;
+}
 
-  async forgetToken(token) {
-    await google().clearCachedAccessToken(token);
-  },
+const PROBLEMS: Record<string, CloudProblem> = {
+  ERR_NEEDS_SIGN_IN: 'accessLost',
+  ERR_OFFLINE: 'offline',
+};
+
+/**
+ * Tokens for automatic backups. Not with the sign-in library: its `getTokens` opens Google's screen
+ * when access was taken away, and there is no way to turn that off.
+ */
+async function withTokens<T>(work: (tokens: GoogleToken) => Promise<T>): Promise<T> {
+  try {
+    return await work(requireNativeModule<GoogleToken>('GoogleToken'));
+  } catch (error) {
+    const code = String((error as { code?: unknown } | null)?.code);
+    throw new CloudError(PROBLEMS[code] ?? 'failed', 'no token');
+  }
+}
+
+export const googleAccess: DriveAccess = {
+  accessToken: () => withTokens((tokens) => tokens.getToken(SCOPE)),
+  forgetToken: (token) => withTokens((tokens) => tokens.clearToken(token)),
 };
