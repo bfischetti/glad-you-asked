@@ -427,3 +427,65 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `a11y.sensitive` | Sensitive |
 | `a11y.place` | Place |
 | `a11y.back` | Back |
+
+## Where backups are saved (M3)
+
+`{{place}}` is `backup.place.icloud` or `backup.place.google`. The three `plainConfirm.body…` texts replace `backup.plainConfirm.body` when the build has a cloud configured. See [15](./screens/15-cloud-backup.md).
+
+| Key | English |
+| --- | --- |
+| `backup.place` | Save to |
+| `backup.placeTitle` | Save to |
+| `backup.place.phone` | This phone only |
+| `backup.place.phoneBody` | If you lose the phone or delete the app, your backups go too. |
+| `backup.place.icloud` | iCloud Drive |
+| `backup.place.google` | Google Drive |
+| `backup.place.recommended` | {{place}} (recommended) |
+| `backup.place.icloudBody` | And on this phone. If you lose it, you can restore on another iPhone. |
+| `backup.place.googleBody` | And on this phone. If you lose it, you can restore on another Android phone. You'll sign in with Google. |
+| `backup.place.googleFooter` | Glad You Asked can only see its own files in your Google Drive. |
+| `backup.place.icloudOff` | Turn on iCloud Drive in the phone's settings to use it. |
+| `backup.place.noPlayServices` | This phone doesn't have the Google services it needs. |
+| `backup.cloudLast` | In {{place}} |
+| `backup.cloudCopying` | Copying… |
+| `backup.cloudOffline` | Waiting for internet |
+| `backup.cloudNone` | Not yet |
+| `backup.keptCloud` | The last {{count}} are kept, on this phone and in {{place}}. |
+| `backup.keptCloudEncrypted.ios` | To restore them on another iPhone you'll need your 12 words. |
+| `backup.keptCloudEncrypted.android` | To restore them on another Android phone you'll need your 12 words. |
+| `backup.keptCloudPlain.ios` | You can restore them on another iPhone. |
+| `backup.keptCloudPlain.android` | You can restore them on another Android phone. |
+| `backup.offFooterCloud` | New notes are only on this phone. The backups in {{place}} are kept. |
+| `backup.plainConfirm.bodyIcloud` | Anyone with access to your iCloud account can read these notes. |
+| `backup.plainConfirm.bodyGoogle` | Anyone with access to your Google account can read these notes. |
+| `backup.plainConfirm.bodyPhone` | Anyone who gets one of these backups can read your notes. |
+| `backup.placeConfirm.title` | Save to {{place}} without encryption? |
+| `backup.placeConfirm.save` | Save there |
+| `backup.account` | Account |
+| `backup.disconnect` | Disconnect Google Drive |
+| `backup.reconnect` | Reconnect |
+| `snackbar.placeCloud` | New backups will be saved to {{place}} too |
+| `snackbar.placePhone` | New backups are saved on this phone only. The ones in iCloud Drive are kept. |
+| `snackbar.disconnected` | Disconnected. New backups are saved on this phone only. The ones in Google Drive are kept. |
+| `backup.google.noPermission` | Glad You Asked needs your permission to keep backups in Google Drive. Try again and allow it. |
+| `backup.google.offline` | You're offline. Connect to the internet, then try again. |
+| `backup.google.failed` | Couldn't connect to Google Drive. Try again. |
+| `backup.banner.icloudOff` | iCloud Drive is off on this phone, so backups are saved on this phone only. Turn it on in the phone's settings, under your name. |
+| `backup.banner.googleDisconnected` | Google Drive is disconnected, so backups are saved on this phone only. |
+| `backup.banner.icloudFull` | Your iCloud is full, so new backups are saved on this phone only. |
+| `backup.banner.googleFull` | Your Google storage is full, so new backups are saved on this phone only. |
+| `backup.banner.behind` | Your newest backups haven't reached {{place}}. They're on this phone. |
+| `backup.value.googleReconnect` | Reconnect Google Drive |
+| `backup.value.icloudOff` | iCloud Drive is off |
+| `backup.value.icloudFull` | iCloud is full |
+| `backup.value.googleFull` | Google storage is full |
+| `restore.cloudLooking` | Looking in {{place}}… |
+| `restore.cloudConnect` | Look in Google Drive |
+| `restore.cloudNone` | No backups in {{place}}. |
+| `restore.cloudNoOthers` | No others in {{place}}. |
+| `restore.cloudIcloudOff` | iCloud Drive is off on this phone. Turn it on in the phone's settings, then come back. |
+| `restore.cloudFailed` | Couldn't look in {{place}}. |
+| `restore.cloudRetry` | Try again |
+| `restore.error.download` | Couldn't download that backup. Check your connection, then try again. Nothing was changed. |
+| `restore.confirm.cloud` | New backups will be saved to {{place}} too. |
+| `settings.aboutFooterCloud` | Your notes stay on this phone, and in your backups in {{place}}. |
