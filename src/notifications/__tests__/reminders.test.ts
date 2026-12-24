@@ -7,6 +7,7 @@ import type { RepoDeps } from '@/db/deps';
 import { onFollowUpsChanged } from '@/db/followUpChanges';
 import { addFriend, deleteFriend, renameFriend } from '@/db/friends';
 import { createMeetup, deleteMeetup, updateMeetup } from '@/db/meetups';
+import { exportNotebook, restoreNotebook } from '@/db/notebook';
 import { saveStandaloneNote } from '@/db/notes';
 import { setNotificationTiming } from '@/db/settings';
 import { openTestDatabase } from '@/db/testing/node-sqlite';
@@ -15,6 +16,7 @@ import { getReminderPermission } from '../permission';
 import {
   cancelReminders,
   friendDeleted,
+  notebookRestored,
   notifySoonForTesting,
   reconcileReminders,
   refreshBeforeNotificationsForFriend,
@@ -569,6 +571,84 @@ describe('reconcileReminders', () => {
     await reconcileReminders(db);
     expect(phone()).toEqual({});
     expect(rows()).toEqual([]);
+  });
+});
+
+describe('notebookRestored', () => {
+  /** A Snapshot with a past, a running and an upcoming Meetup, and a chosen timing. */
+  async function snapshot() {
+    jest.setSystemTime(at(19, 15));
+    const { db, ana, ben, plan } = await notebook();
+    await setNotificationTiming(db, 'before', '1h');
+    const past = await plan(at(20, 20), ana);
+    const running = await plan(at(23, 14), ben);
+    const upcoming = await plan(at(28, 20), ana, ben);
+    jest.setSystemTime(at(23, 15));
+    return { payload: await exportNotebook(db), past, running, upcoming };
+  }
+
+  it('schedules what is still to come, and nothing for past Meetups', async () => {
+    const { payload, running, upcoming } = await snapshot();
+    const { db } = await notebook();
+    await restoreNotebook(db, payload);
+    await notebookRestored(db);
+    expect(phone()).toEqual({
+      [`${running}:after`]: { body: 'What do you remember about Ben?', at: at(23, 17) },
+      [`${upcoming}:before`]: {
+        body: 'Seeing Ana and Ben at 20:00 · nothing to follow up',
+        at: at(28, 19),
+      },
+      [`${upcoming}:after`]: { body: 'What do you remember about Ana and Ben?', at: at(28, 23) },
+    });
+  });
+
+  it('cancels those of the notebook it replaced, also for a Meetup in both', async () => {
+    const { db, ana, plan } = await notebook();
+    const id = await plan(at(23, 16), ana);
+    const old = await exportNotebook(db);
+    await updateMeetup(db, id, { startsAt: at(29, 20), place: null, friendIds: [ana] });
+    await scheduleReminders(db, id);
+    const gone = await plan(at(30, 20), ana);
+    await scheduleReminders(db, gone);
+    mockPhone.scheduled.set('something-else', { body: 'Hi', at: at(29, 9) });
+
+    await restoreNotebook(db, old);
+    await notebookRestored(db);
+    // Too soon for a before notification, so the old one must not stay.
+    expect(phone()).toEqual({
+      [`${id}:after`]: { body: 'What do you remember about Ana?', at: at(23, 19) },
+      'something-else': { body: 'Hi', at: at(29, 9) },
+    });
+  });
+
+  it('schedules the restored ones even if the phone keeps refusing to cancel an old one', async () => {
+    const { payload, upcoming } = await snapshot();
+    const { db } = await notebook();
+    mockPhone.scheduled.set('replaced-meetup:after', { body: 'Old', at: at(30, 23) });
+    const refuse = jest
+      .mocked(Notifications.cancelScheduledNotificationAsync)
+      .mockRejectedValue(new Error('no'));
+    await restoreNotebook(db, payload);
+    await notebookRestored(db);
+    expect(Object.keys(phone())).toEqual(
+      expect.arrayContaining([`${upcoming}:before`, `${upcoming}:after`]),
+    );
+    refuse.mockImplementation(async (id) => void mockPhone.scheduled.delete(id));
+  });
+
+  it('does not ask, and schedules once notifications are allowed', async () => {
+    const { payload, running, upcoming } = await snapshot();
+    const { db } = await notebook();
+    mockPhone.permission = neverAsked;
+    await restoreNotebook(db, payload);
+    await notebookRestored(db);
+    expect(phone()).toEqual({});
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    mockPhone.permission = on;
+    await reconcileReminders(db);
+    expect(Object.keys(phone()).sort()).toEqual(
+      [`${running}:after`, `${upcoming}:after`, `${upcoming}:before`].sort(),
+    );
   });
 });
 
