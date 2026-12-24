@@ -41,10 +41,11 @@
       "expo-status-bar",
       "expo-localization",
       "@react-native-community/datetimepicker",
+      "./plugins/withAndroidAccent",
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/android-icon-monochrome.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#A84B24",
           "defaultChannel": "meetups",
           "enableRemoteNotifications": false
