@@ -55,7 +55,8 @@ appId: com.bfischetti.gladyouasked
     when:
       platform: iOS
     commands:
-      - tapOn: (?i)Close
+      # The share sheet has no Close button on iOS 27; this is the area around it.
+      - tapOn: dismiss popup
 - extendedWaitUntil:
     visible: Backups kept, 2
     timeout: 10000

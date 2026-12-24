@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { AppState, type NativeEventSubscription } from 'react-native';
+import { AppState, type NativeEventSubscription, Platform } from 'react-native';
 
 import { onFollowUpsChanged } from '@/db/followUpChanges';
 import type { MeetupsAfterDelete } from '@/db/friends';
@@ -302,7 +302,14 @@ async function schedule(
   const osId = await Notifications.scheduleNotificationAsync({
     identifier: osIdOf(meetup.id, kind),
     // No title: the phone shows the app's name.
-    content: { body, data: { ...data }, sound: true, threadIdentifier: meetup.id },
+    content: {
+      body,
+      data: { ...data },
+      sound: true,
+      // Never two in one group on Android: tapping a stack there opens neither of them. Not
+      // without a group either, or Android stacks them itself.
+      threadIdentifier: Platform.OS === 'ios' ? meetup.id : osIdOf(meetup.id, kind),
+    },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: firesAt,

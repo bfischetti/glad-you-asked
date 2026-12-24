@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 import { initDatabase } from '@/db';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
@@ -139,6 +140,28 @@ describe('scheduleReminders', () => {
     const sent = JSON.stringify(jest.mocked(Notifications.scheduleNotificationAsync).mock.calls);
     expect(sent).not.toMatch(/IVF|results|Secret/);
   });
+
+  it.each(['ios', 'android'] as const)(
+    'stacks those of a Meetup on iPhone only: %s',
+    async (os) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      const { db, ana, ben, plan } = await notebook();
+      const first = await plan(at(24, 19), ana);
+      const second = await plan(at(25, 19), ben);
+      await scheduleReminders(db, first);
+      await scheduleReminders(db, second);
+      platform.restore();
+      const threads = jest
+        .mocked(Notifications.scheduleNotificationAsync)
+        .mock.calls.map(([{ content }]) => content.threadIdentifier);
+      if (os === 'ios') expect(threads).toEqual([first, first, second, second]);
+      else {
+        // Each has one: Android stacks those without.
+        expect(threads).not.toContain(undefined);
+        expect(new Set(threads).size).toBe(4);
+      }
+    },
+  );
 
   it('uses the timings from Settings', async () => {
     const { db, ana, plan } = await notebook();
