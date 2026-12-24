@@ -1,5 +1,7 @@
 import type { FormatContext } from '../format';
 import {
+  attendeeNames,
+  upcomingDayLabel,
   doneLabel,
   friendDetail,
   noteHeading,
@@ -79,4 +81,30 @@ describe('Brief labels', () => {
     expect(openItemDetail({ spokeOn: '2026-12-12', faded: false }, ctx)).toBe('12 Dec');
     expect(openItemDetail({ spokeOn: '2026-07-04', faded: true }, ctx)).toBe('from 4 Jul');
   });
+});
+
+describe('upcomingDayLabel', () => {
+  // Local dates on both sides, so the test holds in any time zone.
+  const now = new Date(2026, 11, 23, 15);
+  const local: FormatContext = { locale: 'en-GB', uses24hourClock: true };
+  const label = (month: number, day: number, year = 2026) =>
+    upcomingDayLabel(new Date(year, month, day, 20), now, local);
+
+  it('says Today and Tomorrow, then the weekday for the rest of a week', () => {
+    expect(label(11, 23)).toBe('Today');
+    expect(label(11, 24)).toBe('Tomorrow');
+    expect(label(11, 25)).toBe('Fri 25');
+    expect(label(11, 29)).toBe('Tue 29');
+  });
+
+  it('is a short date from a week on, when the weekday would be ambiguous', () => {
+    expect(label(11, 30)).toBe('30 Dec');
+    expect(label(0, 3, 2027)).toBe('3 Jan 2027');
+  });
+});
+
+it('attendeeNames names at most two Friends and counts the rest', () => {
+  expect(attendeeNames(['Martín'])).toBe('Martín');
+  expect(attendeeNames(['Martín', 'Lucía'])).toBe('Martín and Lucía');
+  expect(attendeeNames(['Martín', 'Lucía', 'Ana', 'Ben'])).toBe('Martín, Lucía +2');
 });

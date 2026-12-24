@@ -6,24 +6,30 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listFriends, type FriendListItem } from '@/db/friends';
+import { listUpcomingMeetups, type Meetup } from '@/db/meetups';
 import { orderFriendsForHome } from '@/domain/lastInTouch';
 import { toLocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
+import { everyMinute } from '@/ui/everyMinute';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
+import { UpcomingSection } from '@/ui/meetup/UpcomingSection';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
+import { TextButton } from '@/ui/TextButton';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
 type Load =
-  { status: 'loading' } | { status: 'failed' } | { status: 'ready'; friends: FriendListItem[] };
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'ready'; friends: FriendListItem[]; meetups: Meetup[]; now: Date };
 
 /**
- * Home (docs/design/screens/01): Friends by Last in touch, and "Write about…".
- * Upcoming (#18) and Show archived (#23) come later.
+ * Home (docs/design/screens/01): upcoming Meetups, Friends by Last in touch, and "Write about…".
+ * Show archived (#23) comes later.
  */
 export default function HomeScreen() {
   const db = useSQLiteContext();
@@ -33,20 +39,38 @@ export default function HomeScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
 
   const refresh = useCallback(() => {
-    listFriends(db).then(
-      (friends) => setLoad({ status: 'ready', friends }),
+    const now = new Date();
+    Promise.all([listFriends(db), listUpcomingMeetups(db)]).then(
+      ([friends, meetups]) => setLoad({ status: 'ready', friends, meetups, now }),
       () => setLoad({ status: 'failed' }),
     );
   }, [db]);
 
-  // Reload whenever Home is shown, e.g. after saving a Note in Capture.
-  useFocusEffect(refresh);
+  // Reload whenever Home is shown, e.g. after saving a Note in Capture, and then as time
+  // passes: a Meetup starts, or midnight turns "in touch today" into "yesterday".
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+      return everyMinute(refresh);
+    }, [refresh]),
+  );
 
-  const today = toLocalDate(new Date());
   const friends = useMemo(
     () => (load.status === 'ready' ? orderFriendsForHome(load.friends) : []),
     [load],
   );
+
+  const planMeetup = () => router.push('/meetup/new');
+  const editMeetup = ({ id }: Meetup) =>
+    router.push({ pathname: '/meetup/[id]/edit', params: { id } });
+  const openFriend = ({ id, name }: { id: string; name: string }) =>
+    router.push({ pathname: '/friend/[id]', params: { id, name } });
+  /** One Friend: their Brief. Several: the Meetup, until the Combined brief exists (#25). */
+  const openMeetup = (meetup: Meetup) => {
+    const [first, ...others] = meetup.friends;
+    if (first && others.length === 0) openFriend(first);
+    else editMeetup(meetup);
+  };
 
   return (
     <SafeAreaView
@@ -70,39 +94,61 @@ export default function HomeScreen() {
           body={t('home.error.body')}
           action={{ label: t('common.tryAgain'), onPress: refresh }}
         />
-      ) : friends.length === 0 ? (
-        <ScreenMessage title={t('home.empty.title')} body={t('home.empty.body')} />
+      ) : friends.length === 0 && load.meetups.length === 0 ? (
+        <ScreenMessage
+          title={t('home.empty.title')}
+          body={t('home.empty.body')}
+          action={{ label: t('home.empty.planInstead'), onPress: planMeetup }}
+        />
       ) : (
         <FlatList
           data={friends}
           contentInsetAdjustmentBehavior="automatic"
           keyExtractor={(friend) => friend.id}
           ListHeaderComponent={
-            <AppText
-              variant="heading"
-              accessibilityRole="header"
-              style={{
-                paddingHorizontal: theme.size.screenPadding,
-                paddingTop: theme.space.xl,
-                paddingBottom: theme.space.sm,
-              }}
-            >
-              {t('home.friends')}
-            </AppText>
+            <>
+              {load.meetups.length > 0 ? (
+                <UpcomingSection
+                  meetups={load.meetups}
+                  now={load.now}
+                  onPlan={planMeetup}
+                  onOpen={openMeetup}
+                  onEdit={editMeetup}
+                />
+              ) : null}
+              {friends.length > 0 ? (
+                <AppText
+                  variant="heading"
+                  accessibilityRole="header"
+                  style={{
+                    paddingHorizontal: theme.size.screenPadding,
+                    paddingTop: theme.space.xl,
+                    paddingBottom: theme.space.sm,
+                  }}
+                >
+                  {t('home.friends')}
+                </AppText>
+              ) : null}
+            </>
+          }
+          ListFooterComponent={
+            load.meetups.length === 0 ? (
+              <TextButton
+                testID="plan-meetup"
+                icon="calendar-outline"
+                label={t('home.planMeetup')}
+                onPress={planMeetup}
+              />
+            ) : undefined
           }
           ItemSeparatorComponent={RowSeparator}
           renderItem={({ item }) => (
             <FriendRow
               testID={`friend-row-${item.id}`}
               name={item.name}
-              detail={friendDetail(item, today)}
+              detail={friendDetail(item, toLocalDate(load.now))}
               chevron
-              onPress={() =>
-                router.push({
-                  pathname: '/friend/[id]',
-                  params: { id: item.id, name: item.name },
-                })
-              }
+              onPress={() => openFriend(item)}
             />
           )}
         />

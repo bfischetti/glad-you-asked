@@ -1,7 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 
 import HomeScreen from '../../app/index';
 import { listFriends, type FriendListItem } from '@/db/friends';
+import { listUpcomingMeetups, type Meetup } from '@/db/meetups';
 import { toLocalDate } from '@/domain/localDate';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -19,8 +21,8 @@ jest.mock('expo-router', () => {
     },
     useRouter: () => mockRouter,
     // Runs on mount like a first focus; tests call mockRefocus() to return to Home.
-    useFocusEffect: (effect: () => void) => {
-      mockRefocus = effect;
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      mockRefocus = () => void effect();
       useEffect(() => effect(), [effect]);
     },
   };
@@ -28,6 +30,10 @@ jest.mock('expo-router', () => {
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@/db/friends', () => ({ listFriends: jest.fn() }));
+jest.mock('@/db/meetups', () => ({ listUpcomingMeetups: jest.fn() }));
+jest.mock('@/i18n/device', () => ({
+  deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),
+}));
 
 const daysAgo = (n: number) => toLocalDate(new Date(Date.now() - n * 24 * 60 * 60 * 1000));
 
@@ -51,6 +57,7 @@ function friendRows() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(listUpcomingMeetups).mockResolvedValue([]);
 });
 
 describe('Home', () => {
@@ -150,5 +157,134 @@ describe('Home', () => {
     jest.mocked(listFriends).mockResolvedValueOnce([friend('Ana', daysAgo(0))]);
     await fireEvent.press(screen.getByText('Try again'));
     expect(await screen.findByText('Ana')).toBeOnTheScreen();
+  });
+});
+
+describe('Upcoming', () => {
+  const now = new Date(2026, 11, 23, 15, 0, 30);
+  const meetup = (id: string, startsAt: Date, names: string[], place: string | null = null) =>
+    ({
+      id,
+      startsAt,
+      place,
+      friends: names.map((name) => ({ id: `f-${name}`, name })),
+    }) satisfies Meetup;
+  const tonight = meetup('m-1', new Date(2026, 11, 23, 20), ['Martín'], 'Bar Lucía');
+  const group = meetup('m-2', new Date(2026, 11, 26, 13, 30), ['Martín', 'Lucía', 'Ana']);
+
+  const rows = () => screen.getAllByTestId(/^upcoming-/).map((row) => row.props.accessibilityLabel);
+  const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now });
+    jest.mocked(listFriends).mockResolvedValue([friend('Martín', '2026-12-23')]);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('lists Meetups above Friends with their day, time, Friends and place', async () => {
+    jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight, group]);
+    await render(<HomeScreen />);
+    await screen.findByText('Upcoming');
+    expect(rows()).toEqual(['Today, 20:00, Martín, Bar Lucía', 'Sat 26, 13:30, Martín, Lucía +1']);
+    expect(within(screen.getByTestId('upcoming-m-2')).getByText('+1')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a meetup' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/meetup/new');
+  });
+
+  it("opens the Friend's Brief for one Friend, and the Meetup for several", async () => {
+    jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight, group]);
+    await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByTestId('upcoming-m-1'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({
+      pathname: '/friend/[id]',
+      params: { id: 'f-Martín', name: 'Martín' },
+    });
+    await fireEvent.press(screen.getByTestId('upcoming-m-2'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({
+      pathname: '/meetup/[id]/edit',
+      params: { id: 'm-2' },
+    });
+  });
+
+  it('edits from a long-press, or the screen reader action', async () => {
+    jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight]);
+    await render(<HomeScreen />);
+    const row = await screen.findByTestId('upcoming-m-1');
+    const edit = { pathname: '/meetup/[id]/edit', params: { id: 'm-1' } };
+    await fireEvent(row, 'longPress');
+    expect(mockRouter.push).toHaveBeenLastCalledWith(edit);
+    mockRouter.push.mockClear();
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'edit' } });
+    expect(mockRouter.push).toHaveBeenLastCalledWith(edit);
+  });
+
+  it('folds more than five behind "Show all"', async () => {
+    jest
+      .mocked(listUpcomingMeetups)
+      .mockResolvedValue(
+        [0, 1, 2, 3, 4, 5].map((n) => meetup(`m-${n}`, new Date(2026, 11, 24 + n, 20), ['Ana'])),
+      );
+    await render(<HomeScreen />);
+    await screen.findByText('Upcoming');
+    expect(rows()).toHaveLength(5);
+    await fireEvent.press(screen.getByText('Show all (6)'));
+    expect(rows()).toHaveLength(6);
+  });
+
+  it('has no Upcoming section without Meetups; planning moves below Friends', async () => {
+    await render(<HomeScreen />);
+    await screen.findByText('Friends');
+    expect(screen.queryByText('Upcoming')).toBeNull();
+    await fireEvent.press(screen.getByText('Plan a meetup'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/meetup/new');
+  });
+
+  it('offers a Meetup instead of a Note in an empty notebook', async () => {
+    jest.mocked(listFriends).mockResolvedValue([]);
+    await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByText('Plan a meetup instead'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/meetup/new');
+  });
+
+  it('drops a Meetup within a minute of its start, while Home stays open', async () => {
+    jest
+      .mocked(listUpcomingMeetups)
+      .mockResolvedValue([meetup('m-1', new Date(2026, 11, 23, 15, 1), ['Ana'])]);
+    await render(<HomeScreen />);
+    await screen.findByText('Upcoming');
+    jest.mocked(listUpcomingMeetups).mockResolvedValue([]);
+    await advance(31_000);
+    expect(screen.queryByText('Upcoming')).toBeNull();
+  });
+
+  it('turns "in touch today" into yesterday at midnight, while Home stays open', async () => {
+    jest.setSystemTime(new Date(2026, 11, 23, 23, 59, 30));
+    await render(<HomeScreen />);
+    expect(await screen.findByText('in touch today')).toBeOnTheScreen();
+    await advance(31_000);
+    expect(screen.getByText('in touch yesterday')).toBeOnTheScreen();
+  });
+
+  it('refreshes when the app comes back to the foreground, and stops once closed', async () => {
+    const remove = jest.fn();
+    const listen = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockReturnValue({ remove } as unknown as ReturnType<typeof AppState.addEventListener>);
+    const { unmount } = await render(<HomeScreen />);
+    expect(await screen.findByText('in touch today')).toBeOnTheScreen();
+    const onChange = listen.mock.lastCall![1];
+
+    jest.setSystemTime(new Date(2026, 11, 25, 9));
+    await act(async () => onChange('background'));
+    expect(screen.getByText('in touch today')).toBeOnTheScreen();
+    await act(async () => onChange('active'));
+    expect(screen.getByText('in touch 2 days ago')).toBeOnTheScreen();
+
+    await unmount();
+    expect(remove).toHaveBeenCalled();
+    jest.mocked(listFriends).mockClear();
+    await advance(120_000);
+    expect(listFriends).not.toHaveBeenCalled();
+    listen.mockRestore();
   });
 });

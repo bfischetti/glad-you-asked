@@ -1,0 +1,66 @@
+# Plan a Meetup from an empty notebook with two new Friends and a place, see it under
+# Upcoming, change its place, then plan one with a single Friend and open their Brief.
+# Run: maestro test -e METRO_PORT=<port> e2e/meetup-create.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- tapOn: Plan a meetup instead
+- extendedWaitUntil:
+    visible:
+      id: meetup-search
+    timeout: 10000
+- assertVisible:
+    id: meetup-save
+    enabled: false
+- tapOn:
+    id: meetup-search
+- inputText: Ana
+- tapOn: Add “Ana”
+- assertVisible: Remove Ana
+- tapOn:
+    id: meetup-search
+- inputText: Ben
+- tapOn: Add “Ben”
+- assertVisible: Remove Ben
+- tapOn:
+    id: meetup-place
+- inputText: Bar Lucia
+- takeScreenshot: meetup-form
+- tapOn:
+    id: meetup-save
+
+# The default time is later today or tomorrow, never in the past.
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Ana and Ben, Bar Lucia'
+    timeout: 10000
+- assertVisible: Upcoming
+- takeScreenshot: meetup-upcoming
+
+# A Meetup with several Friends opens for editing until the Combined brief exists.
+- tapOn: '(Today|Tomorrow), .*, Ana and Ben, Bar Lucia'
+- extendedWaitUntil:
+    visible: Edit meetup
+    timeout: 10000
+- tapOn: Remove Ben
+- tapOn:
+    id: meetup-place
+- eraseText
+- inputText: Park
+- tapOn:
+    id: meetup-save
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Ana, Park'
+    timeout: 10000
+- takeScreenshot: meetup-edited
+
+# With one Friend it opens their Brief.
+- tapOn: '(Today|Tomorrow), .*, Ana, Park'
+- extendedWaitUntil:
+    visible:
+      id: brief-screen
+    timeout: 10000

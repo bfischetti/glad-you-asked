@@ -112,3 +112,24 @@ export function formattingLocale(uiLanguage: string, region: string | null): str
     return international;
   }
 }
+
+/** The local weekday and day of the month of an instant, e.g. "Sat 28" / "28 Sat". */
+export function formatWeekdayDay(instant: Date, ctx: FormatContext): string {
+  return new Intl.DateTimeFormat(ctx.locale, {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: ctx.timeZone,
+  }).format(instant);
+}
+
+/** The local day of an instant with its weekday, e.g. "Sat 28 Dec", year only if not this year. */
+export function formatWeekdayDate(instant: Date, ctx: FormatContext): string {
+  const withYear = yearIn(instant, ctx.timeZone) !== yearIn(ctx.now ?? new Date(), ctx.timeZone);
+  return new Intl.DateTimeFormat(ctx.locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(withYear ? { year: 'numeric' } : {}),
+    timeZone: ctx.timeZone,
+  }).format(instant);
+}
