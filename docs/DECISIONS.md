@@ -89,7 +89,9 @@ Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-
 - **Every Snapshot is made on this phone first**, then copied to the chosen cloud. Backups are still on once the first one is written on the phone.
 - **Cancelling Google's sign-in** stays on that choice. It doesn't turn backups on.
 - **The Not encrypted warning names the actual place**: the iCloud account, the Google account, or this phone. Builds with no cloud configured keep the text they have.
-- **The last 10 are kept per phone, not per account.** A phone deletes only its own Snapshots from the cloud, so a new phone can't push out the old one's. Restore lists them all.
+- **A restore that would send Not encrypted backups to a cloud asks first**, naming the account, also when the notebook is empty. The alternative is this phone only.
+- **Google's sign-in opens only from a tap**: when choosing Google Drive, reconnecting, or looking for backups to restore there (this widens ADR-0003, which has it only for turning on Drive backups).
+- **The last 10 are kept per phone, not per account.** A phone deletes only its own Snapshots from the cloud, so a new phone can't push out the old one's. Restore lists them all. Deleting the ones from other phones or earlier installs is out of scope (#118).
 - **Disconnecting Google Drive signs out but never revokes access**, because that could delete the Snapshots there.
 
 ## App lock (M2)

@@ -40,10 +40,10 @@ When the build has no iCloud container ID (iOS) or Google client ID (Android), *
 │ ├─────────────────────────────────────┤ │
 │ │ Backups kept                     10 │ │  on this phone
 │ └─────────────────────────────────────┘ │
-│ The last 10 are kept, on this phone and │
-│ in Google Drive. To restore them on     │
-│ another Android phone you'll need your  │
-│ 12 words.                               │
+│ The last 10 are kept on this phone, and │
+│ new ones are copied to Google Drive. To │
+│ restore from there on another Android   │
+│ phone you'll need your 12 words.        │
 │                                         │
 │ GOOGLE DRIVE                            │  Android, while signed in
 │ ┌─────────────────────────────────────┐ │
@@ -64,7 +64,16 @@ When the build has no iCloud container ID (iOS) or Google client ID (Android), *
 | "Waiting for internet" | Offline, and nothing has arrived yet |
 | "Not yet" | Nothing has arrived yet, for any other reason |
 
-**The footer** depends on place and mode. In Not encrypted mode the last sentence is "You can restore them on another iPhone." / "…another Android phone." With This phone only, the footer is today's.
+**The footer** says what would survive losing the phone, so it depends on what has arrived, not on what was chosen:
+
+| Case | Footer |
+| --- | --- |
+| This phone only | Today's |
+| A cloud, nothing arrived yet | "Nothing is in Google Drive yet. The last 10 are kept on this phone. If you lose it or delete the app, they go too." |
+| A cloud, newest arrived one is Encrypted | "The last 10 are kept on this phone, and new ones are copied to Google Drive. To restore from there on another Android phone you'll need your 12 words." |
+| A cloud, newest arrived one is Not encrypted | The same, ending "You can restore from there on another Android phone." |
+
+On iOS, "iCloud Drive" and "another iPhone". The footer never says how many are in the cloud. The mode is that of the newest one **that arrived**, which can differ from the current mode.
 
 ## Save to screen
 
@@ -126,11 +135,11 @@ On the Mode screen, the dialog's body becomes:
 | Google Drive | "Anyone with access to your Google account can read these notes." |
 | This phone only | "Anyone who gets one of these backups can read your notes." |
 
-Switching mode keeps the place. A Not encrypted backup still waiting to be copied is not sent after switching to Encrypted.
+Switching mode keeps the place. A Not encrypted backup still waiting to be copied must not reach the cloud after switching to Encrypted (see [For the developer](#for-the-developer)).
 
 ## Google sign-in
 
-Google's own sheet, opened only by a tap on Continue, Reconnect, or "Look in Google Drive" (Restore). Never on launch or by itself (ADR-0003). It asks only for `drive.appdata`. Continue shows a spinner meanwhile.
+Google's own sheet, opened only by a tap on Continue, Reconnect, or "Look in Google Drive" (Restore). Never on launch or by itself. It asks only for `drive.appdata`. Continue shows a spinner meanwhile.
 
 | Result | What shows |
 | --- | --- |
@@ -145,12 +154,12 @@ A renewed token is silent. Nobody is told about it.
 
 ## Disconnect Google Drive (sign-out)
 
-- At once, no dialog: nothing is lost. Same as choosing This phone only. Snackbar: "Disconnected. New backups are saved on this phone only. The ones in Google Drive are kept."
+- At once, no dialog: nothing is lost. Same as choosing This phone only. Snackbar: "Disconnected. New backups are saved on this phone only. The ones in Google Drive are kept." The last sentence is left out if none had arrived.
 - Backups stay on. To use another account: disconnect, then choose Google Drive again. Google shows its account list.
 - The Google Drive section stays while signed in, even with backups off, so there is always a way out. Turning backups off doesn't sign out.
 - **Sign out, don't revoke access.** Google deletes an app's hidden folder when the app is removed from the account, and revoking may count as that. It would delete every backup there.
 
-iCloud has no sign-out in the app: choosing This phone only stops the copies. Snackbar: "New backups are saved on this phone only. The ones in iCloud Drive are kept."
+iCloud has no sign-out in the app: choosing This phone only stops the copies. Snackbar: "New backups are saved on this phone only. The ones in iCloud Drive are kept." The last sentence is left out if none had arrived.
 
 ## When the cloud can't be used
 
@@ -195,24 +204,44 @@ The choose screen gets a section for the cloud, under On this phone:
 - **Tapping a cloud backup** downloads it first; the row shows a spinner. Then as in 13. Failure banner: "Couldn't download that backup. Check your connection, then try again. Nothing was changed."
 - **After restoring from the cloud**, new backups go there too. If the notebook wasn't empty and the place was This phone only, the Replace dialog adds "New backups will be saved to Google Drive too."
 - **After restoring from the phone or a file**, the place stays as it was.
+- **If new backups would then be Not encrypted and go to a cloud**, ask first; see below.
 - **Signed in only to look**, then restored something else or closed: sign out again. Looking isn't choosing.
+
+### Not encrypted, to a cloud: ask first
+
+A restore takes on the backup's mode, so it can end with Not encrypted backups going to a cloud: a Not encrypted file restored while the place is Google Drive, or a Not encrypted backup restored from there. Nobody has agreed to that yet, so ask, **also when the notebook is empty**. Native dialog, after Replace if there was one, and before anything changes:
+
+> **Save new backups to Google Drive without encryption?**
+> Anyone with access to your Google account can read these notes.
+> [Save there] [This phone only]
+
+- **Save there:** restores, and new backups go to the cloud.
+- **This phone only:** restores, and the place becomes This phone only (on Android, also signs out). What is already in the cloud stays there.
+- Android's Back cancels the restore. Nothing was changed.
+- Not asked if backups were already on, Not encrypted, and going to that same cloud: that was agreed before.
+- When this follows, the Replace dialog leaves out "New backups will be saved to Google Drive too."
 
 ## Other copy that stops being true
 
-- **Settings, About footer:** with a cloud chosen and backups on, "Your notes stay on this phone, and in your backups in Google Drive."
+- **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive."
 - **Backups off, with some in the cloud:** the off footer becomes "New notes are only on this phone. The backups in Google Drive are kept." The phrase sentence from 11 follows it when a phrase is stored.
 - **First launch** keeps "Your notes stay on this phone. There's no account.": true until the owner chooses otherwise.
 
 ## For the developer
 
 - **Copy when:** right after a backup, on opening the app, and when the connection comes back while the app is open. Only the newest one waiting is sent. No promise of copying in the background.
-- **Keep 10 per phone, not per account.** Put a random ID for this install in the cloud file's name or metadata, and delete only files with that ID. Otherwise a new phone where the owner tapped Start fresh would push out the old phone's backups, just when they're needed. Restore lists all of them.
+- **Waiting copies must be taken back**, not just skipped, when the owner switches to Encrypted or to This phone only. On iOS a file written to the container is sent by the system later, so delete the ones that haven't arrived from the container (ADR-0005). On Android, drop them from the queue and stop one in progress.
+- **Keep 10 per phone, not per account.** Put a random ID for this install in the cloud file's name (iOS has nowhere else to keep it), and delete only files with that ID. `FILE_NAME` in `src/domain/snapshotSchedule.ts` must accept such names, and older ones without an ID. To list a backup once, compare the names without the ID, and only for this install's own files. Otherwise a new phone where the owner tapped Start fresh would push out the old phone's backups, just when they're needed. Restore lists all of them.
 - **iCloud "arrived"** means iOS reports the file as uploaded, not that it was written to the container. If the module from #44 can't tell, say so on #45: the "In iCloud Drive" row must then go, not guess.
 - **iCloud files may not be on the phone yet** when listed; download before reading.
 - Keep the iCloud folder out of the Files app, so nobody deletes a backup by mistake. Export is the way to get a file.
 - Never log the account email. Store it only to show it, and drop it on disconnect.
 - `testID`s: `backup-place`, `backup-cloud-last`, `backup-account`, `backup-disconnect`, `backup-reconnect`, `place-cloud`, `place-phone`, `place-continue`, `restore-cloud-0`…, `restore-cloud-connect`, `restore-cloud-retry`.
 - **Without the owner's accounts**, a fake target must be able to produce every state in the tables above, so design and QA can check them before #42 and #43.
+
+## Out of scope
+
+- **Backups from other phones or earlier installs** are never deleted, so they stay in the owner's account. Deleting them from the app is [#118](https://github.com/bfischetti/glad-you-asked/issues/118). It matters most for Not encrypted ones.
 
 ## Accessibility
 

@@ -430,12 +430,11 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 
 ## Where backups are saved (M3)
 
-`{{place}}` is `backup.place.icloud` or `backup.place.google`. The three `plainConfirm.body…` texts replace `backup.plainConfirm.body` when the build has a cloud configured. See [15](./screens/15-cloud-backup.md).
+`{{place}}` is `backup.place.icloud` or `backup.place.google`. The three `plainConfirm.body…` texts replace `backup.plainConfirm.body` when the build has a cloud configured. The `restore.plainCloud` dialog reuses those bodies, `backup.placeConfirm.save` and `backup.place.phone`. `snackbar.cloudKept` follows the two snackbars above it when something had arrived. See [15](./screens/15-cloud-backup.md).
 
 | Key | English |
 | --- | --- |
-| `backup.place` | Save to |
-| `backup.placeTitle` | Save to |
+| `backup.placeLabel` | Save to |
 | `backup.place.phone` | This phone only |
 | `backup.place.phoneBody` | If you lose the phone or delete the app, your backups go too. |
 | `backup.place.icloud` | iCloud Drive |
@@ -450,11 +449,12 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `backup.cloudCopying` | Copying… |
 | `backup.cloudOffline` | Waiting for internet |
 | `backup.cloudNone` | Not yet |
-| `backup.keptCloud` | The last {{count}} are kept, on this phone and in {{place}}. |
-| `backup.keptCloudEncrypted.ios` | To restore them on another iPhone you'll need your 12 words. |
-| `backup.keptCloudEncrypted.android` | To restore them on another Android phone you'll need your 12 words. |
-| `backup.keptCloudPlain.ios` | You can restore them on another iPhone. |
-| `backup.keptCloudPlain.android` | You can restore them on another Android phone. |
+| `backup.keptCloudNone` | Nothing is in {{place}} yet. The last {{count}} are kept on this phone. If you lose it or delete the app, they go too. |
+| `backup.keptCloud` | The last {{count}} are kept on this phone, and new ones are copied to {{place}}. |
+| `backup.keptCloudEncrypted.ios` | To restore from there on another iPhone you'll need your 12 words. |
+| `backup.keptCloudEncrypted.android` | To restore from there on another Android phone you'll need your 12 words. |
+| `backup.keptCloudPlain.ios` | You can restore from there on another iPhone. |
+| `backup.keptCloudPlain.android` | You can restore from there on another Android phone. |
 | `backup.offFooterCloud` | New notes are only on this phone. The backups in {{place}} are kept. |
 | `backup.plainConfirm.bodyIcloud` | Anyone with access to your iCloud account can read these notes. |
 | `backup.plainConfirm.bodyGoogle` | Anyone with access to your Google account can read these notes. |
@@ -465,8 +465,9 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `backup.disconnect` | Disconnect Google Drive |
 | `backup.reconnect` | Reconnect |
 | `snackbar.placeCloud` | New backups will be saved to {{place}} too |
-| `snackbar.placePhone` | New backups are saved on this phone only. The ones in iCloud Drive are kept. |
-| `snackbar.disconnected` | Disconnected. New backups are saved on this phone only. The ones in Google Drive are kept. |
+| `snackbar.placePhone` | New backups are saved on this phone only. |
+| `snackbar.disconnected` | Disconnected. New backups are saved on this phone only. |
+| `snackbar.cloudKept` | The ones in {{place}} are kept. |
 | `backup.google.noPermission` | Glad You Asked needs your permission to keep backups in Google Drive. Try again and allow it. |
 | `backup.google.offline` | You're offline. Connect to the internet, then try again. |
 | `backup.google.failed` | Couldn't connect to Google Drive. Try again. |
@@ -488,4 +489,5 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `restore.cloudRetry` | Try again |
 | `restore.error.download` | Couldn't download that backup. Check your connection, then try again. Nothing was changed. |
 | `restore.confirm.cloud` | New backups will be saved to {{place}} too. |
+| `restore.plainCloud.title` | Save new backups to {{place}} without encryption? |
 | `settings.aboutFooterCloud` | Your notes stay on this phone, and in your backups in {{place}}. |
