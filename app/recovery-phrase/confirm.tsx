@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Platform, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
+import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { startWithNewPhrase } from '@/backup/backups';
@@ -12,6 +12,7 @@ import { useTurnOnBackups } from '@/settings/useTurnOnBackups';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
+import { FormScrollView } from '@/ui/FormScrollView';
 import { haptic } from '@/ui/haptics';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
@@ -67,15 +68,7 @@ export default function ConfirmPhraseScreen() {
         ) : null}
       </View>
       <KeyboardFrame>
-        <ScrollView
-          style={styles.fill}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingHorizontal: theme.size.screenPadding,
-            paddingVertical: theme.space.lg,
-            gap: theme.space.lg,
-          }}
-        >
+        <FormScrollView>
           <AppText variant="title" accessibilityRole="header">
             {t('phrase.checkTitle')}
           </AppText>
@@ -116,7 +109,7 @@ export default function ConfirmPhraseScreen() {
               />
             );
           })}
-        </ScrollView>
+        </FormScrollView>
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
           <PrimaryButton
             testID="phrase-confirm"
