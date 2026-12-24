@@ -1,5 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState, BackHandler, Platform, TextInput } from 'react-native';
+import {
+  Alert,
+  Animated,
+  AppState,
+  BackHandler,
+  Platform,
+  StyleSheet,
+  TextInput,
+} from 'react-native';
 
 import type { SqlDatabase } from '@/db/tx';
 import { confirm } from '@/ui/dialogs';
@@ -56,6 +64,8 @@ const leaveFor = async (ms: number) => {
 };
 const note = () => screen.queryByTestId('note');
 const hiddenNote = () => screen.queryByTestId('note', { includeHiddenElements: true });
+/** What the eye sees. `toBeVisible` also fails for what is only hidden from screen readers. */
+const opacity = () => StyleSheet.flatten(hiddenNote()!.parent!.props.style).opacity ?? 1;
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -112,6 +122,48 @@ describe.each(['ios', 'android'] as const)('App lock on %s', (os) => {
     expect(note()).toBeNull();
     expect(hiddenNote()).toBe(before);
     expect(authenticate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the lock screen again after the last one faded out', async () => {
+    const timing = jest.spyOn(Animated, 'timing');
+    await open();
+    // What a phone does, and Jest doesn't: the value the fade ended at arrives late, once the
+    // cover is gone. The next cover started out invisible, over a notebook anyone could read.
+    const faded = timing.mock.calls.map(([value]) => value as Animated.Value);
+    expect(faded).not.toHaveLength(0);
+    await act(async () => faded.forEach((value) => value.setValue(0)));
+    phoneSays('refused');
+    await leaveFor(60_001);
+    expect(authenticate).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('lock-screen')).toBeVisible();
+    expect(screen.getByTestId('lock-unlock')).toBeVisible();
+  });
+
+  it('hides the notebook itself too, in case nothing covers it', async () => {
+    await start();
+    expect(opacity()).toBe(0);
+    phoneSays('allowed');
+    await fireEvent.press(screen.getByTestId('lock-unlock'));
+    await later(1000);
+    expect(opacity()).toBe(1);
+    await phoneState('inactive');
+    expect(opacity()).toBe(0);
+    await phoneState('active');
+    await later(1000);
+    expect(opacity()).toBe(1);
+  });
+
+  it('covers at once when the app is left while the lock screen fades out', async () => {
+    await start();
+    await act(async () => unlock());
+    await later(10);
+    await phoneState('inactive');
+    await later(1000);
+    expect(note()).toBeNull();
+    expect(opacity()).toBe(0);
+    expect(
+      screen.getAllByTestId('privacy-cover', { includeHiddenElements: true }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('locks in the same step as it comes back, so that nothing opens in between', async () => {
