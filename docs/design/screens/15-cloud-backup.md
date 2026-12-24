@@ -60,20 +60,23 @@ When the build has no iCloud container ID (iOS) or Google client ID (Android), *
 | Value | When |
 | --- | --- |
 | "Today at 14:32" | The newest one that arrived. It can be older than "Last backup" |
-| "Copying…" | A copy is on its way |
+| "Copying…" | A copy is on its way, or we are still looking at what is there after signing in |
 | "Waiting for internet" | Offline, and nothing has arrived yet |
 | "Not yet" | Nothing has arrived yet, for any other reason |
 
-**The footer** says what would survive losing the phone, so it depends on what has arrived, not on what was chosen:
+**The footer** says what would survive losing the phone, so it depends on what has arrived, not on what was chosen. The first row that fits wins:
 
 | Case | Footer |
 | --- | --- |
 | This phone only | Today's |
-| A cloud, nothing arrived yet | "Nothing is in Google Drive yet. The last 10 are kept on this phone. If you lose it or delete the app, they go too." |
+| Google access lost, or iCloud Drive off or signed out, whatever had arrived | "The last 10 are kept on this phone. If you lose it or delete the app, they go too." Nothing about the cloud: the app can't check it, and Google may have deleted the backups along with the access |
+| Account full, or nothing has arrived for 3 days, with earlier ones there | "The last 10 are kept on this phone. New ones aren't reaching Google Drive, but the earlier ones are still there." Then the ending about restoring from the last two rows, by the mode of the newest one there |
+| A cloud, nothing known to be there, while looking or copying | "The last 10 are kept on this phone. If you lose it or delete the app, they go too." |
+| A cloud, nothing arrived yet, otherwise | "Nothing is in Google Drive yet. The last 10 are kept on this phone. If you lose it or delete the app, they go too." |
 | A cloud, newest arrived one is Encrypted | "The last 10 are kept on this phone, and new ones are copied to Google Drive. To restore from there on another Android phone you'll need your 12 words." |
 | A cloud, newest arrived one is Not encrypted | The same, ending "You can restore from there on another Android phone." |
 
-On iOS, "iCloud Drive" and "another iPhone". The footer never says how many are in the cloud. The mode is that of the newest one **that arrived**, which can differ from the current mode.
+On iOS, "iCloud Drive" and "another iPhone". The footer never says how many are in the cloud. The mode is that of the newest one **that arrived**, which can differ from the current mode. The footer goes by the cloud's trouble, even while "Last backup failed" takes the banner's place.
 
 ## Save to screen
 
