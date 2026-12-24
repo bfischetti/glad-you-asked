@@ -15,6 +15,7 @@ import { getReminderPermission } from '../permission';
 import {
   cancelReminders,
   friendDeleted,
+  notifySoonForTesting,
   reconcileReminders,
   refreshBeforeNotificationsForFriend,
   refreshNotificationsForFriend,
@@ -552,6 +553,24 @@ describe('reconcileReminders', () => {
     await reconcileReminders(db);
     expect(phone()).toEqual({});
     expect(rows()).toEqual([]);
+  });
+});
+
+it('brings the earliest notification forward for QA, otherwise unchanged', async () => {
+  const { db, ana, ben, plan } = await notebook();
+  await expect(notifySoonForTesting(db, 'before', 10)).rejects.toThrow('Plan a Meetup');
+  const later = await plan(at(29, 20), ben);
+  const id = await plan(at(28, 20), ana);
+  await scheduleReminders(db, later);
+  await scheduleReminders(db, id);
+  const before = phone();
+  await notifySoonForTesting(db, 'after', 10);
+  expect(phone()).toEqual({
+    ...before,
+    [`${id}:after`]: {
+      body: 'What do you remember about Ana?',
+      at: new Date(2026, 11, 23, 15, 0, 10),
+    },
   });
 });
 

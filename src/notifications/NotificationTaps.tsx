@@ -1,0 +1,77 @@
+import { useLastNotificationResponse, clearLastNotificationResponse } from 'expo-notifications';
+import { usePathname, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useRef } from 'react';
+
+import { getMeetup } from '@/db/meetups';
+import {
+  notificationRoute,
+  readNotificationData,
+  type NotificationRoute,
+} from '@/domain/notificationRoute';
+
+/** Screens where something may be typed and not saved yet. */
+const isWriting = (pathname: string) =>
+  /^\/(capture|write|relation|meetup\/new)$|\/(edit|rename)$/.test(pathname);
+
+/**
+ * Opens the right screen when a notification is tapped, also if the tap started the app. While
+ * the owner is writing, the tap waits until that form closes: nothing may open on top of it.
+ * Goes inside the root layout, next to the navigator. The app lock (M2) will gate it here.
+ */
+export function NotificationTaps() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const pathname = usePathname();
+  const writing = isWriting(pathname);
+  /** Stays until it is cleared below, so it is also what holds a waiting tap. */
+  const response = useLastNotificationResponse();
+  /** The screen on show by the time the Meetup has been read. */
+  const current = useRef(pathname);
+  /** The phone can report one tap twice: when the app starts, and to the listener. */
+  const lastTap = useRef<string | null>(null);
+
+  useEffect(() => {
+    current.current = pathname;
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!response || writing) return;
+    const { date, request } = response.notification;
+    const tap = `${request.identifier}@${date}`;
+    const data = readNotificationData(request.content.data);
+    if (lastTap.current === tap || !data) {
+      clearLastNotificationResponse();
+      return;
+    }
+
+    let cancelled = false;
+    const open = (route: NotificationRoute) => {
+      // A form opened, or another notification was tapped, while the Meetup was being read.
+      if (cancelled) return;
+      lastTap.current = tap;
+      // Otherwise reloading the app would open it again.
+      clearLastNotificationResponse();
+      if (route.screen === 'home') {
+        router.dismissTo('/');
+      } else if (route.screen === 'brief') {
+        const { friendId: id, name } = route;
+        if (current.current === `/friend/${id}`) return;
+        router.push({ pathname: '/friend/[id]', params: { id, name } });
+      } else {
+        const { meetupId: id } = route;
+        if (current.current === `/meetup/${id}/brief`) return;
+        router.push({ pathname: '/meetup/[id]/brief', params: { id } });
+      }
+    };
+    getMeetup(db, data.meetupId).then(
+      (meetup) => open(notificationRoute(data, meetup?.friends ?? [])),
+      () => open({ screen: 'home' }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [db, response, router, writing]);
+
+  return null;
+}

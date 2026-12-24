@@ -39,3 +39,14 @@ passes `-e METRO_PORT=${METRO_PORT:-8090}` for you.
 The smoke flow opens the dev build through its `exp+glad-you-asked://expo-development-client`
 link so it connects to Metro on `localhost:<METRO_PORT>`. On Android, forward the port first:
 `adb reverse tcp:<port> tcp:<port>`. With more than one device booted, pass `--device <id>`.
+
+### Testing notifications without waiting
+
+In a dev build, this link makes the real notification of the earliest planned Meetup fire after
+some seconds. Use `kind=before` or `kind=after`. Then leave the app open, send it to the
+background or kill it, and tap the notification. Release builds just go Home.
+
+```sh
+xcrun simctl openurl booted 'gladyouasked://dev/notify?kind=before&seconds=10'
+adb shell "am start -a android.intent.action.VIEW -d 'gladyouasked://dev/notify?kind=before&seconds=10'"
+```
