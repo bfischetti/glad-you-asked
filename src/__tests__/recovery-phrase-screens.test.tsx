@@ -105,6 +105,16 @@ describe('Step 1', () => {
     expect(columns().size).toBe(1);
     await act(async () => Dimensions.set({ window }));
   });
+
+  it('starts every word at the same place with large text, after one digit or two', async () => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, fontScale: 2 } });
+    await render(<RecoveryPhraseLayout />);
+    for (const position of ['9', '10']) {
+      expect(screen.getByText(position)).toHaveStyle({ minWidth: 48 });
+    }
+    await act(async () => Dimensions.set({ window }));
+  });
 });
 
 describe('Step 2', () => {

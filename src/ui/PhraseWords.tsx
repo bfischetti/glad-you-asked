@@ -5,6 +5,9 @@ import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
 
+/** Fits two digits at the default text size, so that every word starts at the same place. */
+const NUMBER_WIDTH = 24;
+
 /** Above this, two columns could break a word. */
 const MAX_TWO_COLUMN_SCALE = 1.3;
 
@@ -13,7 +16,8 @@ export function PhraseWords({ phrase }: { phrase: string }) {
   const theme = useTheme();
   const words = phrase.split(' ').map((word, index) => ({ word, position: index + 1 }));
   const half = words.length / 2;
-  const twoColumns = useWindowDimensions().fontScale <= MAX_TWO_COLUMN_SCALE;
+  const { fontScale } = useWindowDimensions();
+  const twoColumns = fontScale <= MAX_TWO_COLUMN_SCALE;
   const columns = twoColumns ? [words.slice(0, half), words.slice(half)] : [words];
   return (
     <View
@@ -38,7 +42,10 @@ export function PhraseWords({ phrase }: { phrase: string }) {
               accessibilityLabel={t('phrase.wordA11y', { position, word })}
               style={[styles.word, { gap: theme.space.md }]}
             >
-              <AppText color="textSecondary" style={styles.number}>
+              <AppText
+                color="textSecondary"
+                style={[styles.number, { minWidth: NUMBER_WIDTH * fontScale }]}
+              >
                 {position}
               </AppText>
               <AppText variant="bodyStrong">{word}</AppText>
@@ -54,5 +61,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   columns: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth },
   word: { flexDirection: 'row' },
-  number: { minWidth: 24, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  number: { textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
