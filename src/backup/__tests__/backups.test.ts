@@ -27,6 +27,7 @@ import {
   startWithNewPhrase,
   takeAutomaticSnapshot,
   takePlainSnapshot,
+  takeSnapshotToExport,
   turnOffBackups,
   turnOnEncryptedBackups,
   turnOnPlainBackups,
@@ -436,5 +437,29 @@ describe('switching mode and turning off', () => {
     await startWithNewPhrase(db, memoryTarget().target, phrase);
     jest.mocked(getItemAsync).mockRejectedValueOnce(new Error('keychain'));
     expect(await hasRecoveryPhrase(db)).toBe(false);
+  });
+});
+
+describe('takeSnapshotToExport', () => {
+  it('takes one in the current mode even right after the last, and it counts like any other', async () => {
+    const db = await emptyNotebook();
+    const { target, files, names } = memoryTarget();
+    await turnOnPlainBackups(db, target);
+    jest.setSystemTime(minutes(1));
+    expect(await takeSnapshotToExport(db, target)).toBe(nameAt(1));
+    expect(names()).toEqual([nameAt(0), nameAt(1)]);
+    expect(await getLastSnapshotAt(db)).toEqual(minutes(1));
+
+    const phrase = generateRecoveryPhrase((length) => new Uint8Array(length).fill(1));
+    await startWithNewPhrase(db, target, phrase);
+    jest.setSystemTime(minutes(2));
+    const name = await takeSnapshotToExport(db, target);
+    decodeSnapshot(files.get(name)!, deriveSnapshotKey(phrase));
+  });
+
+  it('takes none while backups are off', async () => {
+    const { target, names } = memoryTarget();
+    await expect(takeSnapshotToExport(await emptyNotebook(), target)).rejects.toThrow('off');
+    expect(names()).toEqual([]);
   });
 });

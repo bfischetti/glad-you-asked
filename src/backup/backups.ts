@@ -41,8 +41,20 @@ let queue: Promise<unknown> = Promise.resolve();
  * Takes a Not encrypted Snapshot of the notebook, then deletes the oldest beyond the 10 kept.
  * One at a time. Rejects if the Snapshot wasn't stored; the older ones are then untouched.
  */
-export function takePlainSnapshot(db: SqlDatabase, target: BackupTarget): Promise<void> {
+export function takePlainSnapshot(db: SqlDatabase, target: BackupTarget): Promise<string> {
   return inTurn(() => snapshot(db, target, 'plain'));
+}
+
+/**
+ * Takes a Snapshot in the current mode, however new the last one is, and returns its name. It
+ * counts like any other. Rejects if backups are off or it wasn't stored.
+ */
+export function takeSnapshotToExport(db: SqlDatabase, target: BackupTarget): Promise<string> {
+  return inTurn(async () => {
+    const mode = await getBackupMode(db);
+    if (mode === null) throw new Error('Backups are off');
+    return snapshot(db, target, mode);
+  });
 }
 
 /**
@@ -154,13 +166,14 @@ export async function hasRecoveryPhrase(db: SqlDatabase): Promise<boolean> {
   return (await getRecoveryPhrase(db).catch(() => null)) !== null;
 }
 
-function inTurn(task: () => Promise<void>): Promise<void> {
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
   const run = queue.then(task);
   queue = run.catch(() => {});
   return run;
 }
 
-async function snapshot(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<void> {
+/** Returns its name. */
+async function snapshot(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<string> {
   const key = mode === 'encrypted' ? await currentKey(db) : null;
   const { name, createdAt, file } = await makeSnapshot(db, target, key);
   await target.upload(name, file);
@@ -168,6 +181,7 @@ async function snapshot(db: SqlDatabase, target: BackupTarget, mode: BackupMode)
   // The Snapshot is safe by now. Any left over are deleted after the next one.
   await deleteOld(target, name).catch(() => {});
   changed();
+  return name;
 }
 
 /** Throws without a phrase: better no Snapshot than one that anybody can read. */

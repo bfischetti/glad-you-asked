@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { notebookDirectory } from '@/db/notebookDirectory';
 
-import { localBackupTarget } from '../localBackupTarget';
+import { localBackupTarget, localBackupUri } from '../localBackupTarget';
 
 jest.mock('@/db/notebookDirectory', () => ({ notebookDirectory: jest.fn() }));
 
@@ -115,6 +115,7 @@ it("keeps them beside the notebook on iOS, out of the phone's own backups", asyn
   const notebook = join(mockPhone.documents, 'Application Support', 'Notebook');
   jest.mocked(notebookDirectory).mockReturnValue(notebook);
   await localBackupTarget.upload(name, Uint8Array.of(1));
+  expect(localBackupUri(name)).toBe(join(notebook, 'Backups', name));
   jest.mocked(notebookDirectory).mockReturnValue(undefined);
   expect(readdirSync(join(notebook, 'Backups'))).toEqual([name]);
   expect(readdirSync(mockPhone.documents)).toEqual(['Application Support']);

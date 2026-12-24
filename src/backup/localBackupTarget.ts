@@ -17,6 +17,9 @@ function folder(): Directory {
   return new Directory(parent, 'Backups');
 }
 
+/** Where a stored Snapshot is on this phone. */
+export const localBackupUri = (name: string): string => new File(folder(), name).uri;
+
 /** Snapshots in the app's own files on this phone. They go when the app is deleted. */
 export const localBackupTarget: BackupTarget = {
   async upload(name, file) {
