@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { isPhraseInUse, restoreSnapshot } from '@/backup/backups';
+import { offeredCloud, type CloudPlace } from '@/backup/cloud';
 import { localBackupTarget } from '@/backup/localBackupTarget';
 import {
   checkSnapshot,
@@ -12,8 +13,11 @@ import {
   type RestoreProblem,
 } from '@/backup/openSnapshot';
 import { pickBackupFile } from '@/backup/pickBackupFile';
+import { signOutIfUnused } from '@/backup/place';
+import { getBackupPlace, type BackupPlace } from '@/db/cloudBackup';
 import { isEmptyNotebook } from '@/db/notebook';
 import { getBackupMode } from '@/db/settings';
+import { asksBeforePlainCloud } from '@/domain/cloudStatus';
 import type { NotebookPayload } from '@/domain/notebookPayload';
 import {
   parseRecoveryPhrase,
@@ -26,7 +30,9 @@ import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { backupWhen } from '@/i18n/labels';
 import { notebookRestored } from '@/notifications/reminders';
-import { confirm } from '@/ui/dialogs';
+import { placeName, plainCloudBody } from '@/settings/cloudLabels';
+import { connectOrExplain } from '@/settings/connectOrExplain';
+import { chooseBetween, confirm } from '@/ui/dialogs';
 import { haptic } from '@/ui/haptics';
 import { useSnackbar } from '@/ui/SnackbarHost';
 
@@ -35,7 +41,8 @@ export type PhraseProblem = RecoveryPhraseProblem | { readonly kind: 'wrongPhras
 
 /** What is being opened or restored: a Snapshot on this phone by its name, a file, or by words. */
 type Working =
-  { readonly from: 'phone'; readonly name: string } | { readonly from: 'file' | 'phrase' };
+  | { readonly from: 'phone' | 'cloud'; readonly name: string }
+  | { readonly from: 'file' | 'phrase' | 'connect' };
 
 const NOW_INLINE = { inline: true } as const;
 
@@ -49,20 +56,26 @@ export function useRestore() {
   const showSnackbar = useSnackbar();
   const isFirstLaunch = useIsFirstLaunch();
   const [working, setWorking] = useState<Working | null>(null);
-  const [problem, setProblem] = useState<RestoreProblem | null>(null);
-  const [encrypted, setEncrypted] = useState<{ file: Uint8Array; header: SnapshotHeader } | null>(
-    null,
-  );
+  const [problem, setProblem] = useState<string | null>(null);
+  const [encrypted, setEncrypted] = useState<{
+    file: Uint8Array;
+    header: SnapshotHeader;
+    fromCloud: boolean;
+  } | null>(null);
   /**
    * While a file is opened, a dialog is up or the notebook is replaced, and for good after that.
    * A ref, not state: a second tap can arrive before the spinner shows.
    */
   const locked = useRef(false);
 
-  const fail = (next: RestoreProblem) => {
+  // Looking isn't choosing: signed in only to look, it signs out again, however this closes.
+  useEffect(() => () => void signOutIfUnused(db, localBackupTarget), [db]);
+
+  const explain = (message: string) => {
     haptic('error');
-    setProblem(next);
+    setProblem(message);
   };
+  const fail = (next: RestoreProblem | 'download') => explain(t(`restore.error.${next}`));
 
   /** `work` resolves to whether it restored, which closes everything. */
   const once = async (work: () => Promise<boolean>) => {
@@ -86,10 +99,32 @@ export function useRestore() {
     payload: NotebookPayload,
     { createdAt }: SnapshotHeader,
     phrase: string | null,
+    fromCloud: boolean,
   ): Promise<boolean> => {
-    if (!(await isEmptyNotebook(db)) && !(await agrees(createdAt, phrase))) return false;
+    const cloud = offeredCloud()?.place;
+    const before = {
+      mode: await getBackupMode(db),
+      toCloud: cloud !== undefined && (await getBackupPlace(db)) === 'cloud',
+    };
+    // Backups go on where this one came from.
+    const toCloud = before.toCloud || fromCloud;
+    const restoredMode = phrase === null ? 'plain' : 'encrypted';
+    const asks = asksBeforePlainCloud({ restoredMode, toCloud, before });
+    const newPlace = cloud && toCloud && !before.toCloud && !asks ? cloud : null;
+    if (!(await isEmptyNotebook(db)) && !(await agrees(createdAt, phrase, newPlace))) return false;
+    let place: BackupPlace | null = toCloud ? 'cloud' : null;
+    if (cloud && asks) {
+      const answer = await chooseBetween({
+        title: t('restore.plainCloud.title', { place: placeName(cloud) }),
+        message: plainCloudBody(cloud),
+        first: t('backup.placeConfirm.save'),
+        second: t('backup.place.phone'),
+      });
+      if (answer === null) return false;
+      place = answer === 'first' ? 'cloud' : 'phone';
+    }
     AccessibilityInfo.announceForAccessibility(t('restore.restoring'));
-    const backedUp = await restoreSnapshot(db, localBackupTarget, { payload, phrase });
+    const backedUp = await restoreSnapshot(db, localBackupTarget, { payload, phrase, place });
     // The notebook is restored from here on, so nothing below may report a failure.
     await finishFirstLaunch(db).catch(() => {});
     router.dismissTo('/');
@@ -108,7 +143,8 @@ export function useRestore() {
     return true;
   };
 
-  const agrees = async (createdAt: Date, phrase: string | null) => {
+  /** `newPlace` is a cloud that backups would go to from now on. */
+  const agrees = async (createdAt: Date, phrase: string | null, newPlace: CloudPlace | null) => {
     const when = backupWhen(createdAt, new Date(), deviceFormatContext(), NOW_INLINE);
     const message = [t('restore.confirm.body', { when })];
     if (phrase === null) {
@@ -116,6 +152,7 @@ export function useRestore() {
     } else if (!(await isPhraseInUse(db, phrase))) {
       message.push(t('restore.confirm.newPhrase'));
     }
+    if (newPlace) message.push(t('restore.confirm.cloud', { place: placeName(newPlace) }));
     return confirm({
       title: t('restore.confirm.title'),
       message: message.join(' '),
@@ -124,13 +161,13 @@ export function useRestore() {
     });
   };
 
-  const open = async (file: Uint8Array): Promise<boolean> => {
+  const open = async (file: Uint8Array, fromCloud = false): Promise<boolean> => {
     let header: SnapshotHeader;
     let payload: NotebookPayload;
     try {
       header = checkSnapshot(file);
       if (header.mode === 'encrypted') {
-        setEncrypted({ file, header });
+        setEncrypted({ file, header, fromCloud });
         router.navigate('/restore/phrase');
         return false;
       }
@@ -139,7 +176,7 @@ export function useRestore() {
       fail(restoreProblem(error));
       return false;
     }
-    return replace(payload, header, null);
+    return replace(payload, header, null, fromCloud);
   };
 
   /** Null when the owner cancelled or it couldn't be read. */
@@ -160,6 +197,31 @@ export function useRestore() {
       return file !== null && open(file);
     });
 
+  const chooseInCloud = (name: string) =>
+    void once(async () => {
+      setProblem(null);
+      setWorking({ from: 'cloud', name });
+      let file: Uint8Array;
+      try {
+        file = await offeredCloud()!.target.download(name);
+      } catch {
+        fail('download');
+        return false;
+      }
+      return open(file, true);
+    });
+
+  /** Signs in, to look for backups there. Calls back once that has worked. */
+  const connect = (onConnected: () => void) =>
+    void once(async () => {
+      setProblem(null);
+      setWorking({ from: 'connect' });
+      const { connected, problem: why } = await connectOrExplain(db);
+      if (why !== null) explain(why);
+      if (connected) onConnected();
+      return false;
+    });
+
   const chooseFile = () =>
     void once(async () => {
       setProblem(null);
@@ -173,7 +235,7 @@ export function useRestore() {
   const submitPhrase = (typed: string, onProblem: (next: PhraseProblem) => void) =>
     void once(async () => {
       if (!encrypted) return false;
-      const { file, header } = encrypted;
+      const { file, header, fromCloud } = encrypted;
       setWorking({ from: 'phrase' });
       let phrase: string;
       let payload: NotebookPayload;
@@ -193,7 +255,7 @@ export function useRestore() {
         return false;
       }
       try {
-        if (await replace(payload, header, phrase)) return true;
+        if (await replace(payload, header, phrase, fromCloud)) return true;
       } catch {
         fail('failed');
       }
@@ -211,5 +273,16 @@ export function useRestore() {
     if (!locked.current) router.dismissTo(isFirstLaunch ? '/' : '/settings/backup');
   };
 
-  return { working, problem, encrypted, chooseStored, chooseFile, submitPhrase, back, close };
+  return {
+    working,
+    problem,
+    encrypted,
+    chooseStored,
+    chooseInCloud,
+    connect,
+    chooseFile,
+    submitPhrase,
+    back,
+    close,
+  };
 }

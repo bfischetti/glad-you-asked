@@ -1,0 +1,96 @@
+import { AppState, type NativeEventSubscription } from 'react-native';
+
+import {
+  getArrivedCopy,
+  getBackupPlace,
+  getCloudAccount,
+  getCloudProblem,
+  setBackupPlace,
+  setCloudAccount,
+} from '@/db/cloudBackup';
+import type { SqlDatabase } from '@/db/tx';
+
+import { backupsChanged } from './changes';
+import { offeredCloud, type CloudConnection } from './cloud';
+import { copyToCloud, isCopying } from './cloudCopy';
+import { CloudError } from './cloudError';
+import type { BackupTarget } from './target';
+
+/**
+ * Connects to the owner's cloud, which may open a sign-in: only after a tap that asks for it.
+ * Rejects with a `CloudError`. Doesn't choose it for backups.
+ */
+export async function connectCloud(db: SqlDatabase): Promise<CloudConnection['result']> {
+  const cloud = offeredCloud();
+  if (!cloud) throw new CloudError('failed', 'not in this build');
+  const connection = await cloud.connect();
+  if (connection.result === 'connected') {
+    await setCloudAccount(db, connection.email);
+    backupsChanged();
+  }
+  return connection.result;
+}
+
+/**
+ * From now on backups are saved on this phone only, and it signs out. Those in the cloud are kept.
+ * Resolves to whether there are any.
+ */
+export async function saveToPhoneOnly(db: SqlDatabase, phone: BackupTarget): Promise<boolean> {
+  await setBackupPlace(db, 'phone');
+  backupsChanged();
+  // Also where there is no account to sign out of.
+  void copyToCloud(db, phone);
+  await signOutIfUnused(db, phone);
+  return (await getArrivedCopy(db)) !== null;
+}
+
+/** Signing out needs no connection, so a slow one may hold it up only this long. */
+const TAKE_BACK_MS = 5000;
+
+/** Signs out of a cloud that isn't chosen for backups, as after only looking there. Never rejects. */
+export async function signOutIfUnused(db: SqlDatabase, phone: BackupTarget): Promise<void> {
+  try {
+    if (!offeredCloud() || !(await isUnused(db))) return;
+    // While still signed in: takes back a copy that was on its way.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      copyToCloud(db, phone),
+      new Promise((resolve) => (timer = setTimeout(resolve, TAKE_BACK_MS))),
+    ]);
+    clearTimeout(timer);
+    // It may have been chosen meanwhile.
+    if (!(await isUnused(db))) return;
+    await offeredCloud()?.disconnect();
+    await setCloudAccount(db, null);
+    backupsChanged();
+  } catch {
+    // Still signed in, and Settings → Backup says so. Tried again when the app starts.
+  }
+}
+
+const isUnused = async (db: SqlDatabase) =>
+  (await getCloudAccount(db)) !== null && (await getBackupPlace(db)) !== 'cloud';
+
+const RETRY_MS = 60_000;
+let foreground: NativeEventSubscription | null = null;
+let retry: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * Called when the notebook opens. Copies what is waiting now and each time the app comes back.
+ * While it is open, tries again every minute if there was no connection.
+ */
+export function startCopying(db: SqlDatabase, phone: BackupTarget): void {
+  foreground?.remove();
+  clearInterval(retry);
+  if (!offeredCloud()) return;
+  void signOutIfUnused(db, phone).then(() => copyToCloud(db, phone));
+  foreground = AppState.addEventListener('change', (state) => {
+    if (state === 'active') void copyToCloud(db, phone);
+  });
+  const tryAgain = async () => {
+    if (AppState.currentState !== 'active' || isCopying()) return;
+    const problem = await getCloudProblem(db);
+    if (problem === 'offline' || problem === 'failed') await copyToCloud(db, phone);
+  };
+  retry = setInterval(() => void tryAgain().catch(() => {}), RETRY_MS);
+}

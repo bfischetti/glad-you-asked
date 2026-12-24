@@ -21,6 +21,7 @@ export interface ArrivedCopy {
 // About this phone, so not in NOTEBOOK_SETTINGS: a restore must not start sending backups away.
 const KEYS = {
   place: 'backup_place',
+  account: 'backup_cloud_account',
   phone: 'backup_phone_id',
   waiting: 'backup_cloud_waiting',
   arrived: 'backup_cloud_arrived',
@@ -28,19 +29,42 @@ const KEYS = {
   unsettled: 'backup_cloud_unsettled',
 } as const;
 
-/** Whether the owner chose to copy backups to their cloud. Never true until they did. */
-export async function copiesToCloud(db: SqlDatabase): Promise<boolean> {
-  return (await read(db, KEYS.place)) === 'cloud';
+/** Where backups are saved: always on this phone, and with `cloud` also there. */
+export type BackupPlace = 'cloud' | 'phone';
+
+/** Null until the owner has chosen; until then backups stay on this phone. */
+export async function getBackupPlace(db: SqlDatabase): Promise<BackupPlace | null> {
+  return ((await read(db, KEYS.place)) as BackupPlace | undefined) ?? null;
 }
 
-export async function chooseCloud(db: SqlDatabase): Promise<void> {
-  await writeTx(db, (tx) => put(tx, KEYS.place, 'cloud'));
+export async function setBackupPlace(db: SqlDatabase, place: BackupPlace): Promise<void> {
+  await writeTx(db, (tx) => putBackupPlace(tx, place));
 }
 
-/** Nothing waits any more either. What has arrived is still there, so that stays known. */
-export async function choosePhoneOnly(db: SqlDatabase): Promise<void> {
+export async function putBackupPlace(tx: Tx, place: BackupPlace): Promise<void> {
+  await put(tx, KEYS.place, place);
+  if (place === 'cloud') return;
+  // Nothing waits any more. What has arrived is still there, so that stays known.
+  await remove(tx, KEYS.waiting);
+  await remove(tx, KEYS.problem);
+}
+
+/** The account to show, while signed in to one. Never log it. */
+export async function getCloudAccount(db: SqlDatabase): Promise<string | null> {
+  return (await read(db, KEYS.account)) ?? null;
+}
+
+/**
+ * Signed in, or out with null. After signing in to another account than before, it isn't known what
+ * has arrived there. That includes after signing out, as the old account is then forgotten.
+ */
+export async function setCloudAccount(db: SqlDatabase, email: string | null): Promise<void> {
+  const before = await getCloudAccount(db);
   await writeTx(db, async (tx) => {
-    for (const key of [KEYS.place, KEYS.waiting, KEYS.problem]) await remove(tx, key);
+    if (email === null) return remove(tx, KEYS.account);
+    await put(tx, KEYS.account, email);
+    await remove(tx, KEYS.problem);
+    if (email !== before) await remove(tx, KEYS.arrived);
   });
 }
 
@@ -52,6 +76,7 @@ export async function getPhoneId(db: SqlDatabase, random: () => string): Promise
   return (await read(db, KEYS.phone))!;
 }
 
+/** The Snapshot to copy; null when none is to go. */
 export async function getWaitingCopy(db: SqlDatabase): Promise<WaitingCopy | null> {
   const stored = await readJson<{ name: string; mode: BackupMode; since: string }>(
     db,

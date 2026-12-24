@@ -5,9 +5,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getRecoveryPhrase, turnOnEncryptedBackups, turnOnPlainBackups } from '@/backup/backups';
+import { offeredCloud } from '@/backup/cloud';
 import { localBackupTarget } from '@/backup/localBackupTarget';
+import { getBackupPlace } from '@/db/cloudBackup';
 import { getBackupMode, getLastBackupMode, type BackupMode } from '@/db/settings';
+import type { SqlDatabase } from '@/db/tx';
 import { t } from '@/i18n';
+import { plainCloudBody } from '@/settings/cloudLabels';
 import { backupsOnMessage, useTurnOnBackups } from '@/settings/useTurnOnBackups';
 import { useTheme } from '@/theme/useTheme';
 import { confirm } from '@/ui/dialogs';
@@ -15,6 +19,15 @@ import { ErrorBanner } from '@/ui/ErrorBanner';
 import { ChoiceRow, Section } from '@/ui/GroupedList';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
+
+/** Names where they will be saved. */
+async function plainBody(db: SqlDatabase): Promise<string> {
+  const cloud = offeredCloud();
+  if (!cloud) return t('backup.plainConfirm.body');
+  return (await getBackupPlace(db)) === 'cloud'
+    ? plainCloudBody(cloud.place)
+    : t('backup.plainConfirm.bodyPhone');
+}
 
 const MODES: readonly BackupMode[] = ['encrypted', 'plain'];
 
@@ -41,13 +54,14 @@ export default function BackupModeScreen() {
   const switching = loaded && current !== null;
   const { state, start, retry } = useTurnOnBackups({
     message: backupsOnMessage(loaded ? current : null, mode),
-    onDone: () => router.back(),
+    // Not one step back: when turning them on, Save to is in between.
+    onDone: () => router.dismissTo('/settings/backup'),
   });
 
   const turnOnPlain = async () => {
     const accepted = await confirm({
       title: t(switching ? 'backup.plainConfirm.switchTitle' : 'backup.plainConfirm.title'),
-      message: t('backup.plainConfirm.body'),
+      message: await plainBody(db),
       confirmLabel: t(switching ? 'backup.plainConfirm.switch' : 'backup.plainConfirm.turnOn'),
     });
     return accepted ? () => turnOnPlainBackups(db, localBackupTarget) : null;

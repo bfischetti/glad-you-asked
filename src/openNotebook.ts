@@ -1,4 +1,5 @@
 import { dropUnfinishedPhrase } from '@/backup/backups';
+import { startCopying } from '@/backup/place';
 import { localBackupTarget } from '@/backup/localBackupTarget';
 import { deleteAllPhrases } from '@/backup/phraseStore';
 import { initDatabase } from '@/db';
@@ -21,4 +22,5 @@ export async function openNotebook(db: SqlDatabase): Promise<void> {
   await checkFirstLaunch(db).catch(() => {});
   startReminders(db);
   void dropUnfinishedPhrase(db, localBackupTarget);
+  startCopying(db, localBackupTarget);
 }

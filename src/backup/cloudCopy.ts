@@ -1,34 +1,30 @@
 import { getRandomBytes } from 'expo-crypto';
 
 import {
-  choosePhoneOnly,
-  copiesToCloud,
   forgetWaitingCopy,
+  getBackupPlace,
   getPhoneId,
   getUnsettledFile,
   getWaitingCopy,
   setArrivedCopy,
   setCloudProblem,
   setUnsettledFile,
+  setWaitingCopy,
   type WaitingCopy,
 } from '@/db/cloudBackup';
-import { getBackupMode } from '@/db/settings';
+import { getBackupMode, type BackupMode } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
 import {
   cloudFileName,
-  phoneOfCloudFile,
+  readCloudFileName,
   snapshotsToDelete,
   snapshotTimeFromName,
 } from '@/domain/snapshotSchedule';
 
+import { backupsChanged } from './changes';
+import { offeredCloud } from './cloud';
 import { CloudError } from './cloudError';
 import type { BackupTarget } from './target';
-
-/** Snapshots are made on this phone; the copies go here. */
-export interface CopyBetween {
-  readonly phone: BackupTarget;
-  readonly cloud: BackupTarget;
-}
 
 /** Not the queue of backups: a slow connection must not hold those up. */
 let queue: Promise<void> = Promise.resolve();
@@ -37,36 +33,58 @@ let sending: { readonly copy: WaitingCopy; readonly abort: AbortController } | n
 /** Whether a copy is on its way right now. */
 export const isCopying = (): boolean => sending !== null;
 
-/**
- * Copies the Snapshot that is waiting, if there is one, to the cloud. Never rejects: the notebook
- * is safe on this phone, and what went wrong is kept for Settings → Backup.
- */
-export function copyToCloud(db: SqlDatabase, between: CopyBetween): Promise<void> {
-  queue = queue.then(async () => {
-    try {
-      await copyWaiting(db, between);
-    } catch (error) {
-      const problem = error instanceof CloudError ? error.problem : 'failed';
-      // One that was stopped on purpose, or that nobody wants any more, isn't a problem.
-      const copy = await getWaitingCopy(db);
-      if (copy && (await isAllowed(db, copy))) await setCloudProblem(db, problem);
-    }
-  });
-  queue = queue.catch(() => {});
-  return queue;
+/** Call with each new Snapshot, once the mode it was made in counts. It goes only if the owner chose that. */
+export async function copyNewSnapshot(
+  db: SqlDatabase,
+  phone: BackupTarget,
+  snapshot: { readonly name: string; readonly mode: BackupMode; readonly at: Date },
+): Promise<void> {
+  if (offeredCloud() && (await getBackupPlace(db)) === 'cloud') await setWaitingCopy(db, snapshot);
+  void copyToCloud(db, phone);
 }
 
-async function copyWaiting(db: SqlDatabase, { phone, cloud }: CopyBetween): Promise<void> {
+/**
+ * Copies the Snapshot that is waiting, if there is one, from this phone to the owner's cloud. Also
+ * stops and takes back one that may no longer go, so call it after the mode or place changed. Never
+ * rejects: the notebook is safe on this phone, and what went wrong is kept for Settings → Backup.
+ */
+export async function copyToCloud(db: SqlDatabase, phone: BackupTarget): Promise<void> {
+  const cloud = offeredCloud()?.target;
+  if (!cloud) return;
+  const current = sending;
+  if (current && !(await isAllowed(db, current.copy).catch(() => false))) current.abort.abort();
+  queue = queue
+    .then(async () => {
+      try {
+        await copyWaiting(db, phone, cloud);
+      } catch (error) {
+        const problem = error instanceof CloudError ? error.problem : 'failed';
+        // One that was stopped on purpose, or that nobody wants any more, isn't a problem.
+        const copy = await getWaitingCopy(db);
+        if (copy && (await isAllowed(db, copy))) await setCloudProblem(db, problem);
+      }
+    })
+    .catch(() => {})
+    .then(backupsChanged);
+  await queue;
+}
+
+async function copyWaiting(
+  db: SqlDatabase,
+  phone: BackupTarget,
+  cloud: BackupTarget,
+): Promise<void> {
   await takeBackUnsettled(db, cloud);
   const copy = await getWaitingCopy(db);
   if (!copy) return;
   if (!(await isAllowed(db, copy))) return forgetWaitingCopy(db, copy.name);
 
   const file = await phone.download(copy.name);
-  const phoneId = await getPhoneId(db, randomPhoneId);
-  const cloudName = cloudFileName(copy.name, phoneId);
+  const phoneId = await thisPhoneId(db);
+  const cloudName = cloudFileName(copy.name, phoneId, copy.mode);
   const abort = new AbortController();
   sending = { copy, abort };
+  backupsChanged();
   try {
     await setUnsettledFile(db, cloudName);
     // The owner may have changed their mind meanwhile.
@@ -82,10 +100,11 @@ async function copyWaiting(db: SqlDatabase, { phone, cloud }: CopyBetween): Prom
   await deleteOld(cloud, cloudName, phoneId).catch(() => {});
 }
 
-/** Not encrypted Snapshots may only go while that is still what the owner wants. */
+/** Only while backups are on and go there. Not encrypted ones only while that is the mode. */
 async function isAllowed(db: SqlDatabase, { mode }: WaitingCopy): Promise<boolean> {
-  if (!(await copiesToCloud(db))) return false;
-  return mode === 'encrypted' || (await getBackupMode(db)) !== 'encrypted';
+  if ((await getBackupPlace(db)) !== 'cloud') return false;
+  const now = await getBackupMode(db);
+  return now !== null && (mode === 'encrypted' || now === 'plain');
 }
 
 /** Deletes a file that was being sent when something stopped it. Nothing else goes before. */
@@ -99,28 +118,15 @@ async function takeBackUnsettled(db: SqlDatabase, cloud: BackupTarget): Promise<
 /** Only this phone's own: another's may be the last copy of its notebook. */
 async function deleteOld(cloud: BackupTarget, justSent: string, phoneId: string): Promise<void> {
   const own = (await cloud.listBackups()).filter(
-    ({ name }) => phoneOfCloudFile(name)?.phone === phoneId,
+    ({ name }) => readCloudFileName(name)?.phone === phoneId,
   );
   const newest = own.find(({ name }) => name === justSent);
   if (!newest) return;
   for (const { name } of snapshotsToDelete(own, newest)) await cloud.delete(name).catch(() => {});
 }
 
-/** Call once backups are Encrypted: a Not encrypted copy still on its way is stopped and taken back. */
-export async function stopPlainCopy(db: SqlDatabase, between: CopyBetween): Promise<void> {
-  if (sending?.copy.mode === 'plain') sending.abort.abort();
-  await copyToCloud(db, between);
-}
-
-/**
- * From now on backups stay on this phone. Stops a copy on its way and tries to take it back, so
- * call it before signing out. Those that have arrived are kept.
- */
-export async function stopCopying(db: SqlDatabase, between: CopyBetween): Promise<void> {
-  await choosePhoneOnly(db);
-  sending?.abort.abort();
-  await copyToCloud(db, between);
-}
+/** What tells this install's files in the cloud from those of the owner's other phones. */
+export const thisPhoneId = (db: SqlDatabase): Promise<string> => getPhoneId(db, randomPhoneId);
 
 const randomPhoneId = () =>
   Array.from(getRandomBytes(4), (byte) => byte.toString(16).padStart(2, '0')).join('');

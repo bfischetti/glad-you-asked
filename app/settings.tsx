@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import { useReminderPermission } from '@/notifications/useReminderPermission';
+import { placeName, warningValue } from '@/settings/cloudLabels';
 import type { TimingKind } from '@/settings/TimingChoices';
 import { TimingDialog } from '@/settings/TimingDialog';
 import { useAppLockSwitch } from '@/settings/useAppLockSwitch';
@@ -25,6 +26,13 @@ export default function SettingsScreen() {
   const permission = useReminderPermission();
   const { value: backup } = useBackupState();
   const appLock = useAppLockSwitch();
+  const inCloud =
+    backup && backup !== 'failed' && backup.mode !== null && backup.cloud?.arrivedMode
+      ? backup.cloud.place
+      : null;
+  const aboutFooter = inCloud
+    ? t('settings.aboutFooterCloud', { place: placeName(inCloud) })
+    : t('settings.aboutFooter');
   const [dialog, setDialog] = useState<TimingKind | null>(null);
 
   const openPicker = (kind: TimingKind) => {
@@ -83,7 +91,10 @@ export default function SettingsScreen() {
             value={
               backup === undefined || backup === 'failed'
                 ? null
-                : t(`backup.value.${backup.failedAt ? 'failed' : (backup.mode ?? 'off')}`)
+                : backup.failedAt
+                  ? t('backup.value.failed')
+                  : ((backup.cloud && warningValue(backup.cloud)) ??
+                    t(`backup.value.${backup.mode ?? 'off'}`))
             }
             onPress={() => router.push('/settings/backup')}
           />
@@ -96,7 +107,7 @@ export default function SettingsScreen() {
             onToggle={() => void appLock.toggle()}
           />
         </Section>
-        <Section title={t('settings.about')} footers={[t('settings.aboutFooter')]}>
+        <Section title={t('settings.about')} footers={[aboutFooter]}>
           <SettingRow
             label={t('settings.version')}
             value={t('settings.versionValue', {

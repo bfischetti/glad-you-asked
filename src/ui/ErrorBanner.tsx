@@ -9,10 +9,13 @@ import { AppText } from './AppText';
 interface ErrorBannerProps {
   message: string;
   onRetry?: () => void;
+  /** "Try again" when left out. */
+  retryLabel?: string;
+  retryTestID?: string;
 }
 
 /** Inline error under the header: what happened, and "Try again" when there's a retry. */
-export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
+export function ErrorBanner({ message, onRetry, retryLabel, retryTestID }: ErrorBannerProps) {
   const theme = useTheme();
   return (
     <View
@@ -36,9 +39,14 @@ export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
         {message}
       </AppText>
       {onRetry ? (
-        <Pressable accessibilityRole="button" onPress={onRetry} hitSlop={theme.space.md}>
+        <Pressable
+          testID={retryTestID}
+          accessibilityRole="button"
+          onPress={onRetry}
+          hitSlop={theme.space.md}
+        >
           <AppText variant="label" color="accentText">
-            {t('common.tryAgain')}
+            {retryLabel ?? t('common.tryAgain')}
           </AppText>
         </Pressable>
       ) : null}

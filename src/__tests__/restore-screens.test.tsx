@@ -154,6 +154,7 @@ describe('Choosing', () => {
     expect(restoreSnapshot).toHaveBeenCalledWith(mockDb, localBackupTarget, {
       payload,
       phrase: null,
+      place: null,
     });
   });
 
@@ -231,7 +232,11 @@ describe('The words', () => {
     // As someone might paste it.
     await fireEvent.changeText(phraseField(), ` ${phrase.toUpperCase().replaceAll(' ', '\n')} `);
     await fireEvent.press(next());
-    expect(restoreSnapshot).toHaveBeenCalledWith(mockDb, localBackupTarget, { payload, phrase });
+    expect(restoreSnapshot).toHaveBeenCalledWith(mockDb, localBackupTarget, {
+      payload,
+      phrase,
+      place: null,
+    });
     expect(mockShowSnackbar).toHaveBeenCalledWith('Notebook restored. Backups are on, encrypted.');
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   });

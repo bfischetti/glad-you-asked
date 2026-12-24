@@ -27,7 +27,7 @@ import { getPhraseToShow, setPhraseToShow } from '@/settings/phraseToShow';
 import { haptic } from '@/ui/haptics';
 
 const mockNavigation = { isFocused: jest.fn() };
-const mockRouter = { push: jest.fn(), navigate: jest.fn(), back: jest.fn() };
+const mockRouter = { push: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -202,7 +202,7 @@ describe('Turning backups off', () => {
     stored('plain', 3);
     await render(<BackupScreen />);
     await fireEvent.press(await toggle());
-    expect(turnOffBackups).toHaveBeenCalledWith(mockDb);
+    expect(turnOffBackups).toHaveBeenCalledWith(mockDb, localBackupTarget);
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(mockRouter.navigate).not.toHaveBeenCalled();
     expect(mockShowSnackbar).toHaveBeenCalledWith('Backups are off. The ones you have are kept.');
@@ -441,7 +441,8 @@ describe('Backup mode', () => {
     await fireEvent.press(next());
     expect(turnOnEncryptedBackups).toHaveBeenCalledWith(mockDb, localBackupTarget);
     expect(mockRouter.navigate).not.toHaveBeenCalled();
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/settings/backup');
+    expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
   });
 
   it('warns who can read them, then turns on and goes back', async () => {
@@ -456,7 +457,8 @@ describe('Backup mode', () => {
     expect(turnOnPlainBackups).toHaveBeenCalledWith(mockDb, localBackupTarget);
     expect(mockShowSnackbar).toHaveBeenCalledWith('Backups are on');
     expect(haptic).toHaveBeenCalledWith('success');
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/settings/backup');
+    expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
   });
 
   it('stays, with nothing changed, on Cancel, and can be asked again', async () => {
@@ -464,7 +466,7 @@ describe('Backup mode', () => {
     await choosePlain();
     await answer('Cancel');
     expect(turnOnPlainBackups).not.toHaveBeenCalled();
-    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     await fireEvent.press(next());
     expect(Alert.alert).toHaveBeenCalledTimes(2);
   });
@@ -482,7 +484,7 @@ describe('Backup mode', () => {
     await unmount();
     await act(async () => finish());
     expect(mockShowSnackbar).toHaveBeenCalledWith('Backups are on');
-    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 
   it('stays and says so when the first backup fails, and tries again without the warning', async () => {
@@ -492,10 +494,11 @@ describe('Backup mode', () => {
     await answer('Turn on');
     expect(screen.getByText("Couldn't make a backup. Try again.")).toBeOnTheScreen();
     expect(haptic).toHaveBeenCalledWith('error');
-    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(Alert.alert).toHaveBeenCalledTimes(1);
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/settings/backup');
+    expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
   });
 
   it('tries again once on a double tap', async () => {
@@ -510,7 +513,8 @@ describe('Backup mode', () => {
       void fireEvent.press(retry);
     });
     expect(turnOnPlainBackups).toHaveBeenCalledTimes(2);
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/settings/backup');
+    expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
   });
 
   it('suggests the mode used before backups were turned off', async () => {

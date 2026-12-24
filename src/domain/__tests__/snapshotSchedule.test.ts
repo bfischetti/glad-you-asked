@@ -1,6 +1,6 @@
 import {
   cloudFileName,
-  phoneOfCloudFile,
+  readCloudFileName,
   shouldSnapshot,
   snapshotFileName,
   snapshotsToDelete,
@@ -117,16 +117,20 @@ describe('snapshotTimeFromName', () => {
 
 describe('names in the cloud', () => {
   it.each(['glad-you-asked-20261224-091500.gyasnap', 'glad-you-asked-20261224-091500-2.gyasnap'])(
-    'say which phone made %s, and when',
+    'say which phone made %s, when, and in which mode',
     (name) => {
-      const cloudName = cloudFileName(name, '0a1b2c3d');
-      expect(phoneOfCloudFile(cloudName)).toEqual({ phone: '0a1b2c3d', name });
+      const cloudName = cloudFileName(name, '0a1b2c3d', 'plain');
+      expect(readCloudFileName(cloudName)).toEqual({ phone: '0a1b2c3d', name, mode: 'plain' });
+      expect(readCloudFileName(cloudFileName(name, '0a1b2c3d', 'encrypted'))).toMatchObject({
+        name,
+        mode: 'encrypted',
+      });
       expect(snapshotTimeFromName(cloudName)).toEqual(new Date('2026-12-24T09:15:00Z'));
     },
   );
 
   it('belong to nobody known without an ID', () => {
-    expect(phoneOfCloudFile('glad-you-asked-20261224-091500.gyasnap')).toBeNull();
-    expect(phoneOfCloudFile('notes-p0a1b2c3d.gyasnap')).toBeNull();
+    expect(readCloudFileName('glad-you-asked-20261224-091500.gyasnap')).toBeNull();
+    expect(readCloudFileName('notes-p0a1b2c3dn.gyasnap')).toBeNull();
   });
 });

@@ -45,6 +45,7 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async (name: string, value: string) => void mockSecrets.set(name, value)),
   deleteItemAsync: jest.fn(async (name: string) => void mockSecrets.delete(name)),
 }));
+jest.mock('../cloud', () => ({ offeredCloud: () => null }));
 jest.mock('expo-crypto', () => ({
   getRandomBytes: (length: number) => jest.requireActual('node:crypto').randomBytes(length),
 }));
@@ -410,7 +411,7 @@ describe('switching mode and turning off', () => {
     expect(await getLastBackupMode(db)).toBeNull();
     const listener = jest.fn();
     const stop = onBackupsChanged(listener);
-    await turnOffBackups(db);
+    await turnOffBackups(db, target);
     stop();
     expect(listener).toHaveBeenCalledTimes(1);
     jest.setSystemTime(minutes(120));
@@ -430,7 +431,7 @@ describe('switching mode and turning off', () => {
     const { target } = memoryTarget();
     await startWithNewPhrase(db, target, phrase);
     const switching = turnOnPlainBackups(db, target);
-    await turnOffBackups(db);
+    await turnOffBackups(db, target);
     await switching;
     expect(await getBackupMode(db)).toBeNull();
   });
@@ -570,7 +571,7 @@ describe('restoreSnapshot', () => {
     const { db, payload, target, names } = await twoNotebooks(turnOnPlainBackups);
     // As far as `restoreSnapshot` gets.
     await restoreNotebook(db, payload, (tx) =>
-      putRestoredBackups(tx, { mode: 'plain', slot: null }),
+      putRestoredBackups(tx, { mode: 'plain', slot: null, place: null }),
     );
     expect(await getBackupMode(db)).toBe('plain');
     await takeAutomaticSnapshot(db, target);

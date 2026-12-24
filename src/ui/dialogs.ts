@@ -50,6 +50,37 @@ function ask({
   );
 }
 
+/**
+ * Asks which of two ways to go on, as `confirm` does. Null for neither: dismissed with Android's
+ * Back, or locked meanwhile.
+ */
+export async function chooseBetween({
+  title,
+  message,
+  first,
+  second,
+}: {
+  title: string;
+  message: string;
+  /** The buttons. */
+  first: string;
+  second: string;
+}): Promise<'first' | 'second' | null> {
+  await whenUncovered();
+  const answer = await new Promise<'first' | 'second' | null>((resolve) =>
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: second, onPress: () => resolve('second') },
+        { text: first, onPress: () => resolve('first') },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    ),
+  );
+  return isLocked() ? null : answer;
+}
+
 export interface MenuItem {
   label: string;
   destructive?: boolean;

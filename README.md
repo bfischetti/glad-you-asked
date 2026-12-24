@@ -40,6 +40,27 @@ The smoke flow opens the dev build through its `exp+glad-you-asked://expo-develo
 link so it connects to Metro on `localhost:<METRO_PORT>`. On Android, forward the port first:
 `adb reverse tcp:<port> tcp:<port>`. With more than one device booted, pass `--device <id>`.
 
+### Google Drive backups without a Google account
+
+Until `extra.googleClientId` is set in `app.json`, the app doesn't mention Google Drive. In a dev
+build on Android, start Metro with `EXPO_PUBLIC_PRETEND_CLOUD` to use a pretend one, which is a
+folder on the phone. To change the value, restart Metro with `--clear` and reload the app; what was
+saved stays.
+
+```sh
+EXPO_PUBLIC_PRETEND_CLOUD=ok npx expo start --port <port> --clear
+```
+
+| Value | What happens |
+| --- | --- |
+| `ok` | Everything works, as `pretend@example.com` |
+| `slow` | Works, but each step takes 8 seconds ("Copying…", "Looking in Google Drive…") |
+| `offline`, `failed` | Signing in, copying and looking fail |
+| `accessLost`, `full` | Signing in works; copying fails with that reason |
+| `noDownload` | Only opening a backup from there fails |
+| `cancelled`, `notAllowed` | Signing in ends that way |
+| `noServices` | The phone has no Google services |
+
 ### Testing notifications without waiting
 
 In a dev build, this link makes the real notification of the earliest planned Meetup fire after

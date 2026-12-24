@@ -1,6 +1,7 @@
 import { nativeApplicationVersion } from 'expo-application';
 import { getRandomBytes } from 'expo-crypto';
 
+import { setBackupPlace, type BackupPlace } from '@/db/cloudBackup';
 import { exportNotebook, restoreNotebook } from '@/db/notebook';
 import {
   clearBackupMode,
@@ -24,18 +25,12 @@ import { deriveSnapshotKey } from '@/domain/recoveryPhrase';
 import { encodeSnapshot } from '@/domain/snapshot';
 import { shouldSnapshot, snapshotFileName, snapshotsToDelete } from '@/domain/snapshotSchedule';
 
+import { backupsChanged } from './changes';
+import { copyNewSnapshot, copyToCloud } from './cloudCopy';
 import { deletePhrase, readPhrase, storePhrase } from './phraseStore';
 import type { BackupTarget } from './target';
 
-const listeners = new Set<() => void>();
-
-/** Calls back when a Snapshot was taken or failed, and when backups are turned on or off. Returns the unsubscribe. */
-export function onBackupsChanged(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
-
-const changed = () => listeners.forEach((listener) => listener());
+export { onBackupsChanged } from './changes';
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -44,7 +39,7 @@ let queue: Promise<unknown> = Promise.resolve();
  * One at a time. Rejects if the Snapshot wasn't stored; the older ones are then untouched.
  */
 export function takePlainSnapshot(db: SqlDatabase, target: BackupTarget): Promise<string> {
-  return inTurn(() => snapshot(db, target, 'plain'));
+  return inTurn(async () => (await snapshot(db, target, 'plain')).name);
 }
 
 /**
@@ -55,7 +50,9 @@ export function takeSnapshotToExport(db: SqlDatabase, target: BackupTarget): Pro
   return inTurn(async () => {
     const mode = await getBackupMode(db);
     if (mode === null) throw new Error('Backups are off');
-    return snapshot(db, target, mode);
+    const taken = await snapshot(db, target, mode);
+    await copy(db, target, taken);
+    return taken.name;
   });
 }
 
@@ -70,12 +67,7 @@ export async function takeAutomaticSnapshot(db: SqlDatabase, target: BackupTarge
     if (mode === null) return;
     const now = new Date();
     if (!shouldSnapshot({ lastSnapshotAt: await getLastSnapshotAt(db), now })) return;
-    try {
-      await snapshot(db, target, mode);
-    } catch {
-      await setSnapshotFailedAt(db, now);
-      changed();
-    }
+    await snapshotOrNote(db, target, mode, now);
   }).catch(() => {});
 }
 
@@ -92,22 +84,62 @@ export function turnOnEncryptedBackups(db: SqlDatabase, target: BackupTarget): P
   return turnOn(db, target, 'encrypted');
 }
 
+/**
+ * From now on Snapshots are copied to the owner's cloud too. Takes a fresh one to start with, if
+ * backups are on: older ones stay here, as nobody agreed to send those. Never rejects because of
+ * that Snapshot; a failure is kept, as for an automatic one.
+ */
+export function saveToCloudToo(db: SqlDatabase, target: BackupTarget): Promise<void> {
+  return inTurn(async () => {
+    await setBackupPlace(db, 'cloud');
+    const mode = await getBackupMode(db);
+    if (mode !== null) await snapshotOrNote(db, target, mode, new Date());
+    backupsChanged();
+  });
+}
+
+/** A failure is kept for Settings → Backup. */
+async function snapshotOrNote(
+  db: SqlDatabase,
+  target: BackupTarget,
+  mode: BackupMode,
+  now: Date,
+): Promise<void> {
+  let taken: Taken;
+  try {
+    taken = await snapshot(db, target, mode);
+  } catch {
+    await setSnapshotFailedAt(db, now);
+    backupsChanged();
+    return;
+  }
+  await copy(db, target, taken);
+}
+
+/** The Snapshot is safe on this phone, so this never rejects. */
+async function copy(db: SqlDatabase, target: BackupTarget, taken: Taken): Promise<void> {
+  await copyNewSnapshot(db, target, taken).catch(() => {});
+}
+
 function turnOn(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<void> {
   return inTurn(async () => {
-    await snapshot(db, target, mode);
+    const taken = await snapshot(db, target, mode);
     await setBackupMode(db, mode);
-    changed();
+    await copy(db, target, taken);
+    backupsChanged();
   });
 }
 
 /**
- * No more automatic Snapshots. Those taken and the Recovery phrase are kept. In turn, so that a
+ * No more automatic Snapshots, and none is copied any more. Those taken and the Recovery phrase are
+ * kept. In turn, so that a
  * switch of mode still going on can't turn backups on again.
  */
-export function turnOffBackups(db: SqlDatabase): Promise<void> {
+export function turnOffBackups(db: SqlDatabase, target: BackupTarget): Promise<void> {
   return inTurn(async () => {
     await clearBackupMode(db);
-    changed();
+    void copyToCloud(db, target);
+    backupsChanged();
   });
 }
 
@@ -138,7 +170,8 @@ export function startWithNewPhrase(
     }
     if (previous) await deletePhrase(previous).catch(() => {});
     await deleteOld(target, name).catch(() => {});
-    changed();
+    await copy(db, target, { name, mode: 'encrypted', at: createdAt });
+    backupsChanged();
   });
 }
 
@@ -151,7 +184,16 @@ export function startWithNewPhrase(
 export function restoreSnapshot(
   db: SqlDatabase,
   target: BackupTarget,
-  { payload, phrase }: { readonly payload: NotebookPayload; readonly phrase: string | null },
+  {
+    payload,
+    phrase,
+    place = null,
+  }: {
+    readonly payload: NotebookPayload;
+    readonly phrase: string | null;
+    /** Where backups are saved from then on; null for as it was. */
+    readonly place?: BackupPlace | null;
+  },
 ): Promise<boolean> {
   return inTurn(async () => {
     await dropUnfinished(db, target);
@@ -163,21 +205,23 @@ export function restoreSnapshot(
         await setUnfinishedPhrase(db, { slot, snapshotName: null });
         await storePhrase(slot, phrase);
       }
-      await restoreNotebook(db, payload, (tx) => putRestoredBackups(tx, { mode, slot }));
+      await restoreNotebook(db, payload, (tx) => putRestoredBackups(tx, { mode, slot, place }));
     } catch (error) {
       await dropUnfinished(db, target).catch(() => {});
       throw error;
     }
     if (slot && previous) await deletePhrase(previous).catch(() => {});
     try {
-      await snapshot(db, target, mode);
+      const taken = await snapshot(db, target, mode);
+      await copy(db, target, taken);
       return true;
     } catch {
       // The notebook is restored, so this may not reject any more.
       await clearBackupMode(db).catch(() => {});
+      void copyToCloud(db, target);
       return false;
     } finally {
-      changed();
+      backupsChanged();
     }
   });
 }
@@ -223,16 +267,22 @@ function inTurn<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Returns its name. */
-async function snapshot(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<string> {
+interface Taken {
+  readonly name: string;
+  readonly mode: BackupMode;
+  readonly at: Date;
+}
+
+/** On this phone only: `copy` it once its mode is the one in use. */
+async function snapshot(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<Taken> {
   const key = mode === 'encrypted' ? await currentKey(db) : null;
   const { name, createdAt, file } = await makeSnapshot(db, target, key);
   await target.upload(name, file);
   await setLastSnapshotAt(db, createdAt);
   // The Snapshot is safe by now. Any left over are deleted after the next one.
   await deleteOld(target, name).catch(() => {});
-  changed();
-  return name;
+  backupsChanged();
+  return { name, mode, at: createdAt };
 }
 
 /** Throws without a phrase: better no Snapshot than one that anybody can read. */

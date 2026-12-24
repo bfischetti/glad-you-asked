@@ -10,6 +10,7 @@ import { openNotebook } from '@/openNotebook';
 
 jest.mock('@/backup/backups', () => ({ dropUnfinishedPhrase: jest.fn(async () => {}) }));
 jest.mock('@/backup/localBackupTarget', () => ({ localBackupTarget: {} }));
+jest.mock('@/backup/place', () => ({ startCopying: jest.fn() }));
 jest.mock('@/backup/phraseStore', () => ({ deleteAllPhrases: jest.fn(async () => {}) }));
 jest.mock('@/firstLaunch', () => ({ checkFirstLaunch: jest.fn(async () => {}) }));
 jest.mock('@/notifications/reminders', () => ({ startReminders: jest.fn() }));
