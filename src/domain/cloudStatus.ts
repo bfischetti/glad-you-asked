@@ -3,6 +3,8 @@ export type CloudTrouble = 'accessLost' | 'full' | 'offline' | 'failed' | null;
 
 export interface CloudProgress {
   readonly copying: boolean;
+  /** Finding out what is there, after signing in. */
+  readonly looking: boolean;
   readonly trouble: CloudTrouble;
   /** When the newest Snapshot that has arrived was made; null if none has. */
   readonly arrivedAt: Date | null;
@@ -15,10 +17,11 @@ const BEHIND_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 /** What Settings → Backup says is in the cloud. Only what has arrived counts. */
 export function cloudLast({
   copying,
+  looking,
   trouble,
   arrivedAt,
 }: CloudProgress): Date | 'copying' | 'offline' | 'none' {
-  if (copying) return 'copying';
+  if (copying || (looking && arrivedAt === null)) return 'copying';
   return arrivedAt ?? (trouble === 'offline' ? 'offline' : 'none');
 }
 
@@ -30,6 +33,21 @@ export function cloudWarning(
   if (trouble === 'accessLost' || trouble === 'full') return trouble;
   const behind = waitingSince !== null && now.getTime() - waitingSince.getTime() >= BEHIND_AFTER_MS;
   return behind ? 'behind' : null;
+}
+
+/**
+ * What would survive losing the phone. `phoneOnly` is all that can be said while it isn't known
+ * what is there; `stuck` is when earlier Snapshots are there but new ones don't arrive.
+ */
+export function cloudKept(
+  progress: CloudProgress,
+  now: Date,
+): 'phoneOnly' | 'nothing' | 'stuck' | 'copied' {
+  const { copying, looking, trouble, arrivedAt } = progress;
+  // Google may delete them along with the access, so not even what had arrived counts.
+  if (trouble === 'accessLost') return 'phoneOnly';
+  if (arrivedAt === null) return copying || looking ? 'phoneOnly' : 'nothing';
+  return cloudWarning(progress, now) === null ? 'copied' : 'stuck';
 }
 
 /**

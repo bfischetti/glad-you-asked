@@ -1,7 +1,13 @@
-import { asksBeforePlainCloud, cloudLast, cloudWarning } from '../cloudStatus';
+import { asksBeforePlainCloud, cloudKept, cloudLast, cloudWarning } from '../cloudStatus';
 
 const at = new Date('2026-12-24T09:00:00Z');
-const idle = { copying: false, trouble: null, arrivedAt: null, waitingSince: null } as const;
+const idle = {
+  copying: false,
+  looking: false,
+  trouble: null,
+  arrivedAt: null,
+  waitingSince: null,
+} as const;
 
 describe('cloudLast', () => {
   it.each([
@@ -11,8 +17,33 @@ describe('cloudLast', () => {
     [{ ...idle, arrivedAt: at }, at],
     [{ ...idle, arrivedAt: at, trouble: 'offline' }, at],
     [{ ...idle, arrivedAt: at, copying: true }, 'copying'],
+    [{ ...idle, looking: true, trouble: 'offline' }, 'copying'],
+    // Known already, so looking again changes nothing on the screen.
+    [{ ...idle, arrivedAt: at, looking: true }, at],
   ] as const)('of %j is %s', (progress, expected) => {
     expect(cloudLast(progress)).toEqual(expected);
+  });
+});
+
+describe('cloudKept', () => {
+  const old = new Date(at.getTime() - 3 * 24 * 60 * 60 * 1000);
+  it.each([
+    [idle, 'nothing'],
+    [{ ...idle, trouble: 'offline' }, 'nothing'],
+    [{ ...idle, trouble: 'full' }, 'nothing'],
+    [{ ...idle, waitingSince: old }, 'nothing'],
+    [{ ...idle, copying: true }, 'phoneOnly'],
+    [{ ...idle, looking: true }, 'phoneOnly'],
+    [{ ...idle, trouble: 'accessLost' }, 'phoneOnly'],
+    // It can't be checked, and Google may have deleted them along with the access.
+    [{ ...idle, trouble: 'accessLost', arrivedAt: at }, 'phoneOnly'],
+    [{ ...idle, arrivedAt: at }, 'copied'],
+    [{ ...idle, arrivedAt: at, copying: true, looking: true }, 'copied'],
+    [{ ...idle, arrivedAt: at, trouble: 'offline', waitingSince: at }, 'copied'],
+    [{ ...idle, arrivedAt: at, trouble: 'full' }, 'stuck'],
+    [{ ...idle, arrivedAt: at, trouble: 'offline', waitingSince: old }, 'stuck'],
+  ] as const)('of %j is %s', (progress, expected) => {
+    expect(cloudKept(progress, at)).toBe(expected);
   });
 });
 

@@ -306,6 +306,10 @@ export const en = {
     cloudNone: 'Not yet',
     keptCloudNone:
       'Nothing is in {{place}} yet. The last {{count}} are kept on this phone. If you lose it or delete the app, they go too.',
+    keptPhone:
+      'The last {{count}} are kept on this phone. If you lose it or delete the app, they go too.',
+    keptCloudStuck:
+      "The last {{count}} are kept on this phone. New ones aren't reaching {{place}}, but the earlier ones are still there.",
     keptCloud: 'The last {{count}} are kept on this phone, and new ones are copied to {{place}}.',
     keptCloudEncrypted: {
       ios: "To restore from there on another iPhone you'll need your 12 words.",

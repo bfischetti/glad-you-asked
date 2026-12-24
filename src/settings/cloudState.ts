@@ -1,5 +1,6 @@
 import { offeredCloud } from '@/backup/cloud';
 import { isCopying } from '@/backup/cloudCopy';
+import { isLooking } from '@/backup/place';
 import {
   getArrivedCopy,
   getBackupPlace,
@@ -9,7 +10,7 @@ import {
 } from '@/db/cloudBackup';
 import type { BackupMode } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
-import { cloudLast, cloudWarning } from '@/domain/cloudStatus';
+import { cloudKept, cloudLast, cloudWarning } from '@/domain/cloudStatus';
 
 export type CloudState = NonNullable<Awaited<ReturnType<typeof readCloudState>>>;
 
@@ -28,10 +29,12 @@ export async function readCloudState(db: SqlDatabase, mode: BackupMode | null) {
   const isOff = cloud.place === 'icloud' && saved === 'cloud' && !(await cloud.isUsable());
   const progress = {
     copying: isCopying(),
+    looking: isLooking(),
     trouble: isOff ? 'accessLost' : trouble,
     arrivedAt: arrived?.at ?? null,
     waitingSince: waiting?.since ?? null,
   } as const;
+  const now = new Date();
   const inUse = saved === 'cloud' && mode !== null;
   return {
     place: cloud.place,
@@ -43,6 +46,7 @@ export async function readCloudState(db: SqlDatabase, mode: BackupMode | null) {
     /** The mode of the newest one there; null if none has arrived. */
     arrivedMode: arrived?.mode ?? null,
     last: cloudLast(progress),
-    warning: inUse ? cloudWarning(progress, new Date()) : null,
+    kept: cloudKept(progress, now),
+    warning: inUse ? cloudWarning(progress, now) : null,
   };
 }
