@@ -20,6 +20,8 @@ export interface BriefNote {
   readonly spokeOn: LocalDate;
   /** ISO-8601 UTC timestamp; only settles the order of Notes with the same Spoke on date. */
   readonly writtenAt: string;
+  /** Where the Meetup was, for a Note written for one that has a place. */
+  readonly place?: string | null;
   readonly bullets: readonly BriefBullet[];
 }
 

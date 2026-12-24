@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import HomeScreen from '../../app/index';
 import { listFriends, type FriendListItem } from '@/db/friends';
@@ -44,12 +44,9 @@ const friend = (
   ...extra,
 });
 
-/** Each Friend row's name and second line, top to bottom. */
+/** Each Friend row as read out, "name, second line", top to bottom. */
 function friendRows() {
-  return screen.getAllByTestId(/^friend-row-/).map((row) => {
-    const texts = within(row).getAllByText(/.+/);
-    return texts.map((t) => t.props.children).join(' / ');
-  });
+  return screen.getAllByTestId(/^friend-row-/).map((row) => row.props.accessibilityLabel);
 }
 
 beforeEach(() => {
@@ -78,10 +75,10 @@ describe('Home', () => {
     await screen.findByText('Friends');
 
     expect(friendRows()).toEqual([
-      'Martín / in touch yesterday',
-      'Lucía / in touch 3 weeks ago',
-      'Old / in touch over a year ago',
-      'Sam / no notes yet',
+      'Martín, in touch yesterday',
+      'Lucía, in touch 3 weeks ago',
+      'Old, in touch over a year ago',
+      'Sam, no notes yet',
     ]);
   });
 
@@ -89,6 +86,16 @@ describe('Home', () => {
     jest.mocked(listFriends).mockResolvedValue([friend('Ben', daysAgo(0), { hasNotes: false })]);
     await render(<HomeScreen />);
     expect(await screen.findByText('in touch today · no notes yet')).toBeOnTheScreen();
+  });
+
+  it("opens a Friend's Brief from their row", async () => {
+    jest.mocked(listFriends).mockResolvedValue([friend('Ana', daysAgo(1))]);
+    await render(<HomeScreen />);
+    await fireEvent.press(await screen.findByText('Ana'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/friend/[id]',
+      params: { id: 'f-Ana', name: 'Ana' },
+    });
   });
 
   it('leaves Archived friends out', async () => {

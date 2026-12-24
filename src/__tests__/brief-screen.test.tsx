@@ -1,0 +1,348 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Text } from 'react-native';
+
+import BriefScreen from '../../app/friend/[id]';
+import { listBriefNotes, setBulletDone } from '@/db/brief';
+import { getFriend, unarchiveFriend, type FriendListItem } from '@/db/friends';
+import type { BriefBullet, BriefNote } from '@/domain/brief';
+import { haptic } from '@/ui/haptics';
+import { SnackbarHost, useSnackbar } from '@/ui/SnackbarHost';
+
+const mockRouter = { push: jest.fn(), dismissTo: jest.fn() };
+let mockParams: Record<string, string> = {};
+const mockFocusEffects = new Set<() => void>();
+const refocus = () => mockFocusEffects.forEach((effect) => effect());
+
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    Stack: { Screen: () => null },
+    useRouter: () => mockRouter,
+    useLocalSearchParams: () => mockParams,
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      useEffect(() => {
+        mockFocusEffects.add(effect);
+        const blur = effect();
+        return () => {
+          mockFocusEffects.delete(effect);
+          blur?.();
+        };
+      }, [effect]);
+    },
+  };
+});
+jest.mock('react-native-safe-area-context', () => {
+  const { default: mock } = jest.requireActual('react-native-safe-area-context/jest/mock');
+  return mock;
+});
+const mockDb = {};
+jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+jest.mock('@/i18n/device', () => ({
+  deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true, timeZone: 'UTC' }),
+}));
+jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
+jest.mock('@/db/friends', () => ({ getFriend: jest.fn(), unarchiveFriend: jest.fn() }));
+jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
+
+const martin: FriendListItem = {
+  id: 'f-1',
+  name: 'Martín',
+  archived: false,
+  lastInTouch: '2026-12-22',
+  hasNotes: true,
+};
+
+const plain = (id: string, text: string): BriefBullet => ({
+  id,
+  position: 0,
+  text,
+  kind: null,
+  state: null,
+  doneAt: null,
+});
+const open = (id: string, text: string, kind: 'followup' | 'situation' = 'followup') =>
+  ({ id, position: 0, text, kind, state: 'open', doneAt: null }) satisfies BriefBullet;
+const done = (id: string, text: string, doneAt: string) =>
+  ({ id, position: 0, text, kind: 'followup', state: 'done', doneAt }) satisfies BriefBullet;
+
+const note = (id: string, spokeOn: string, ...bullets: BriefBullet[]): BriefNote => ({
+  id,
+  spokeOn,
+  writtenAt: `${spokeOn}T12:00:00.000Z`,
+  place: null,
+  bullets: bullets.map((bullet, position) => ({ ...bullet, position })),
+});
+
+async function openBrief(notes: BriefNote[], friend: FriendListItem = martin) {
+  jest.mocked(getFriend).mockResolvedValue(friend);
+  jest.mocked(listBriefNotes).mockResolvedValue(notes);
+  await render(<BriefScreen />, { wrapper: SnackbarHost });
+  await screen.findByTestId('brief-followups');
+}
+
+const openItem = (id: string) => screen.queryByTestId(`open-item-${id}`);
+const noteItem = (id: string) => screen.getByTestId(`note-item-${id}`);
+const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-12-23T15:00:00Z') });
+  jest.clearAllMocks();
+  mockParams = { id: 'f-1', name: 'Martín' };
+  jest.mocked(setBulletDone).mockResolvedValue(undefined);
+});
+afterEach(() => jest.useRealTimers());
+
+describe('Brief', () => {
+  it('shows the name and Last in touch, then Follow-ups, Situations and Notes in order', async () => {
+    await openBrief([
+      note('n-1', '2026-12-12', open('b-1', 'Ask about Rome #followup'), plain('b-2', 'New job')),
+      note('n-2', '2026-12-02', open('b-3', "Mum's surgery #situation", 'situation')),
+    ]);
+    expect(screen.getByText('Martín')).toBeOnTheScreen();
+    expect(screen.getByText('in touch yesterday')).toBeOnTheScreen();
+    expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
+      'Martín',
+      'Follow-ups',
+      'Situations',
+      'Notes',
+    ]);
+    expect(within(screen.getByTestId('brief-followups')).getByText('12 Dec')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('brief-situations')).getByText('2 Dec')).toBeOnTheScreen();
+    expect(screen.getByText('Spoke on 12 Dec')).toBeOnTheScreen();
+    expect(openItem('b-1')).toHaveAccessibleName('Ask about Rome');
+  });
+
+  it('lists a Bullet tagged both ways only under Follow-ups', async () => {
+    await openBrief([note('n-1', '2026-12-12', open('b-1', 'Visa #followup #situation'))]);
+    expect(within(screen.getByTestId('brief-followups')).getByTestId('open-item-b-1')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('brief-situations')).queryByTestId('open-item-b-1'),
+    ).toBeNull();
+  });
+
+  it('fades a Follow-up from a Note more than 90 days old, but not a Situation', async () => {
+    await openBrief([
+      note(
+        'n-1',
+        '2026-07-04',
+        open('b-1', 'Novel? #followup'),
+        open('b-2', 'Moving #situation', 'situation'),
+      ),
+    ]);
+    expect(within(openItem('b-1')!).getByText('from 4 Jul')).toBeOnTheScreen();
+    expect(openItem('b-1')).toHaveAccessibleName('Novel?, from 4 Jul');
+    expect(within(openItem('b-2')!).getByText('4 Jul')).toBeOnTheScreen();
+  });
+
+  it('marks a Sensitive Bullet in the open list and in its Note', async () => {
+    await openBrief([note('n-1', '2026-12-12', open('b-1', 'IVF results #followup #sensitive'))]);
+    for (const row of [openItem('b-1')!, noteItem('b-1')]) {
+      expect(row).toHaveAccessibleName('Sensitive: IVF results');
+      expect(
+        within(row).getByTestId('sensitive-marker', { includeHiddenElements: true }),
+      ).toBeTruthy();
+    }
+  });
+
+  it('says so when there is nothing to follow up, nothing ongoing and no Notes', async () => {
+    await openBrief([], { ...martin, lastInTouch: null, hasNotes: false });
+    expect(screen.getByText('no notes yet')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing to follow up.')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing ongoing.')).toBeOnTheScreen();
+    expect(screen.getByText('No notes about Martín yet.')).toBeOnTheScreen();
+  });
+
+  it("puts a Meetup's place in its Note's heading", async () => {
+    await openBrief([{ ...note('n-1', '2026-12-02', plain('b-1', 'Hi')), place: 'Bar Lucía' }]);
+    expect(screen.getByText('Spoke on 2 Dec · Bar Lucía')).toBeOnTheScreen();
+  });
+
+  describe('ticking', () => {
+    const notes = [note('n-1', '2026-12-12', open('b-1', 'Ask about Rome #followup'))];
+
+    it('strikes the item, lets it linger, then takes it off the open list', async () => {
+      await openBrief(notes);
+      await fireEvent.press(openItem('b-1')!);
+
+      expect(setBulletDone).toHaveBeenCalledWith(mockDb, 'b-1', new Date('2026-12-23T15:00:00Z'));
+      expect(openItem('b-1')).toBeChecked();
+      expect(noteItem('b-1')).toBeChecked();
+      expect(within(noteItem('b-1')).getByText('done 23 Dec')).toBeOnTheScreen();
+      expect(screen.getByText('Follow-up done')).toBeOnTheScreen();
+      expect(jest.mocked(haptic).mock.calls).toEqual([['selection']]);
+
+      await advance(600);
+      expect(openItem('b-1')).toBeNull();
+      expect(screen.getByText('Nothing to follow up.')).toBeOnTheScreen();
+      expect(noteItem('b-1')).toBeChecked();
+    });
+
+    it('goes back on the list with Undo', async () => {
+      await openBrief(notes);
+      await fireEvent.press(openItem('b-1')!);
+      await advance(600);
+      await fireEvent.press(screen.getByText('Undo'));
+      expect(setBulletDone).toHaveBeenLastCalledWith(mockDb, 'b-1', null);
+      expect(openItem('b-1')).not.toBeChecked();
+      expect(screen.queryByTestId('snackbar')).toBeNull();
+    });
+
+    it('stays on the list when unticked while it lingers', async () => {
+      await openBrief(notes);
+      await fireEvent.press(openItem('b-1')!);
+      await fireEvent.press(openItem('b-1')!);
+      await advance(1000);
+      expect(openItem('b-1')).not.toBeChecked();
+    });
+
+    it('opens a Done item again from its Note', async () => {
+      await openBrief([
+        note('n-1', '2026-12-12', done('b-1', 'Ask about Rome #followup', '2026-12-20T10:00:00Z')),
+      ]);
+      expect(openItem('b-1')).toBeNull();
+      expect(within(noteItem('b-1')).getByText('done 20 Dec')).toBeOnTheScreen();
+      await fireEvent.press(noteItem('b-1'));
+      expect(setBulletDone).toHaveBeenCalledWith(mockDb, 'b-1', null);
+      expect(openItem('b-1')).not.toBeChecked();
+    });
+
+    it('replaces "Note saved", so Undo is never underneath it', async () => {
+      function Saved() {
+        const showSnackbar = useSnackbar();
+        return <Text onPress={() => showSnackbar('Note saved')}>save</Text>;
+      }
+      jest.mocked(getFriend).mockResolvedValue(martin);
+      jest.mocked(listBriefNotes).mockResolvedValue(notes);
+      await render(
+        <>
+          <BriefScreen />
+          <Saved />
+        </>,
+        { wrapper: SnackbarHost },
+      );
+      await screen.findByTestId('brief-followups');
+      await fireEvent.press(screen.getByText('save'));
+      expect(screen.getByText('Note saved')).toBeOnTheScreen();
+
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getAllByTestId('snackbar')).toHaveLength(1);
+      expect(screen.queryByText('Note saved')).toBeNull();
+      expect(screen.getByText('Undo')).toBeOnTheScreen();
+
+      // Unticking takes back only "Follow-up done", not a message that came after it.
+      await fireEvent.press(screen.getByText('save'));
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getByText('Note saved')).toBeOnTheScreen();
+    });
+
+    it('takes Undo away when the Brief closes', async () => {
+      jest.mocked(getFriend).mockResolvedValue(martin);
+      jest.mocked(listBriefNotes).mockResolvedValue(notes);
+      const { rerender } = await render(<BriefScreen />, { wrapper: SnackbarHost });
+      await screen.findByTestId('brief-followups');
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getByText('Undo')).toBeOnTheScreen();
+      await rerender(<Text>Home</Text>);
+      expect(screen.getByText('Home')).toBeOnTheScreen();
+      expect(screen.queryByTestId('snackbar')).toBeNull();
+    });
+
+    it('calls a ticked Situation over', async () => {
+      await openBrief([note('n-1', '2026-12-12', open('b-1', 'Move #situation', 'situation'))]);
+      await fireEvent.press(openItem('b-1')!);
+      expect(screen.getByText('Situation marked over')).toBeOnTheScreen();
+    });
+
+    it('reverts and says so when it could not be saved', async () => {
+      await openBrief(notes);
+      jest.mocked(setBulletDone).mockRejectedValueOnce(new Error('disk'));
+      await fireEvent.press(openItem('b-1')!);
+      await advance(1000);
+      expect(openItem('b-1')).not.toBeChecked();
+      expect(noteItem('b-1')).not.toBeChecked();
+      expect(screen.getByText("Couldn't update. Try again.")).toBeOnTheScreen();
+      expect(screen.queryByText('Undo')).toBeNull();
+    });
+  });
+
+  it('shows 3 Notes in full, then 10 older ones at a time', async () => {
+    const notes = Array.from({ length: 15 }, (_, i) =>
+      note(`n-${i}`, `2026-11-${String(30 - i)}`, plain(`b-${i}`, `Bullet ${i}`)),
+    );
+    await openBrief(notes);
+    const cards = () => screen.getAllByTestId('note-card').length;
+    expect(cards()).toBe(3);
+    await fireEvent.press(screen.getByText('Show more notes'));
+    expect(cards()).toBe(13);
+    expect(screen.getByText('Bullet 12')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Show more notes'));
+    expect(cards()).toBe(15);
+    expect(screen.queryByText('Show more notes')).toBeNull();
+  });
+
+  it('long-press loads and highlights the source Note, even behind "Show more notes"', async () => {
+    const recent = [1, 2, 3].map((i) => note(`n-${i}`, `2026-12-1${i}`, plain(`p-${i}`, 'Hi')));
+    await openBrief([...recent, note('n-old', '2026-12-01', open('b-1', 'Rome #followup'))]);
+    expect(screen.getAllByTestId('note-card')).toHaveLength(3);
+    await fireEvent(openItem('b-1')!, 'longPress');
+    expect(
+      within(screen.getByTestId('note-card-highlighted')).getByText('Spoke on 1 Dec'),
+    ).toBeOnTheScreen();
+    expect(setBulletDone).not.toHaveBeenCalled();
+    await advance(3000);
+    expect(screen.queryByTestId('note-card-highlighted')).toBeNull();
+  });
+
+  it('opens Capture for this Friend from "Add note" and shows the new Note on return', async () => {
+    await openBrief([]);
+    await fireEvent.press(screen.getByText('Add note'));
+    // What Capture does with the route is tested in brief-add-note.test.tsx.
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    jest
+      .mocked(listBriefNotes)
+      .mockResolvedValue([note('n-1', '2026-12-23', plain('b-1', 'Got the job'))]);
+    await act(async () => refocus());
+    expect(screen.getByText('Got the job')).toBeOnTheScreen();
+  });
+
+  it('shows the name at once while the Brief loads', async () => {
+    jest.mocked(getFriend).mockReturnValue(new Promise(() => {}));
+    jest.mocked(listBriefNotes).mockReturnValue(new Promise(() => {}));
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
+    expect(screen.getByText('Martín')).toBeOnTheScreen();
+    expect(screen.queryByTestId('brief-followups')).toBeNull();
+  });
+
+  it('says when the Friend is gone and leads Home', async () => {
+    jest.mocked(getFriend).mockResolvedValue(null);
+    jest.mocked(listBriefNotes).mockResolvedValue([]);
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
+    expect(
+      await screen.findByText("This friend isn't in your notebook any more."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Add note')).toBeNull();
+    await fireEvent.press(screen.getByText('Go home'));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+  });
+
+  it('offers to try again when the Brief could not be read', async () => {
+    jest.mocked(getFriend).mockResolvedValue(martin);
+    jest.mocked(listBriefNotes).mockRejectedValueOnce(new Error('disk'));
+    await render(<BriefScreen />, { wrapper: SnackbarHost });
+    expect(await screen.findByText("Couldn't load Martín's brief.")).toBeOnTheScreen();
+    jest.mocked(listBriefNotes).mockResolvedValue([]);
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByText('Nothing to follow up.')).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't load Martín's brief.")).toBeNull();
+  });
+
+  it('says when the Friend is Archived and can unarchive them', async () => {
+    await openBrief([], { ...martin, archived: true });
+    expect(screen.getByText('Martín is archived.')).toBeOnTheScreen();
+    jest.mocked(unarchiveFriend).mockResolvedValue(undefined);
+    jest.mocked(getFriend).mockResolvedValue(martin);
+    await fireEvent.press(screen.getByText('Unarchive'));
+    expect(unarchiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+    expect(screen.queryByText('Martín is archived.')).toBeNull();
+  });
+});

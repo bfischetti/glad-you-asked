@@ -14,6 +14,7 @@ import { t } from '@/i18n';
 import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
+import { captureRoute } from '@/ui/captureRoute';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
 import { haptic } from '@/ui/haptics';
@@ -66,7 +67,7 @@ export default function WriteAboutScreen() {
   const openCapture = (friendIds: readonly string[]) => {
     if (openedRef.current) return;
     openedRef.current = true;
-    router.replace({ pathname: '/capture', params: { friendIds: friendIds.join(','), spokeOn } });
+    router.replace(captureRoute(friendIds, spokeOn));
   };
 
   const toggle = (friendId: string) => {
