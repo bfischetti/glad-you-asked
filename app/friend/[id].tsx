@@ -24,7 +24,7 @@ import { toLocalDate, type LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { formatLocalDate } from '@/i18n/format';
-import { friendDetail, noteHeading, openItemDetail } from '@/i18n/labels';
+import { friendDetail, openItemDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
@@ -34,7 +34,7 @@ import { TagFilter } from '@/ui/brief/TagFilter';
 import { useBrief } from '@/ui/brief/useBrief';
 import { withLingering } from '@/ui/brief/useTickableNotes';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
-import { showMenu, type MenuItem } from '@/ui/dialogs';
+import type { MenuItem } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { HeaderMenu } from '@/ui/HeaderMenu';
 import { PrimaryButton } from '@/ui/PrimaryButton';
@@ -92,16 +92,6 @@ export default function BriefScreen() {
   const onDeleteNote = async (noteId: string) => {
     if (await deleteNote(noteId)) void refresh();
   };
-
-  const onNoteMore = (noteId: string, heading: string) =>
-    showMenu(heading, [
-      { label: t('brief.note.edit'), onPress: () => router.push(editNoteRoute(noteId)) },
-      {
-        label: t('brief.note.delete'),
-        destructive: true,
-        onPress: () => void onDeleteNote(noteId),
-      },
-    ]);
 
   const menuItems: MenuItem[] = [
     {
@@ -175,7 +165,8 @@ export default function BriefScreen() {
           lingering={lingering}
           today={today}
           onSetDone={(bulletId, done) => void setDone(bulletId, done)}
-          onNoteMore={onNoteMore}
+          onEditNote={(noteId) => router.push(editNoteRoute(noteId))}
+          onDeleteNote={(noteId) => void onDeleteNote(noteId)}
         />
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
           <PrimaryButton
@@ -202,7 +193,8 @@ interface BriefBodyProps {
   lingering: ReadonlySet<string>;
   today: LocalDate;
   onSetDone: (bulletId: string, done: boolean) => void;
-  onNoteMore: (noteId: string, heading: string) => void;
+  onEditNote: (noteId: string) => void;
+  onDeleteNote: (noteId: string) => void;
 }
 
 function BriefBody({
@@ -216,7 +208,8 @@ function BriefBody({
   lingering,
   today,
   onSetDone,
-  onNoteMore,
+  onEditNote,
+  onDeleteNote,
 }: BriefBodyProps) {
   const theme = useTheme();
   const formats = deviceFormatContext();
@@ -249,6 +242,8 @@ function BriefBody({
   const { shown, hasMore } = useMemo(() => notesUpTo(notes ?? [], pages, tag), [notes, pages, tag]);
 
   const filterBy = (next: string | null) => {
+    // Already showing: keep the Notes loaded so far.
+    if (next === tag) return;
     setTag(next);
     setPages(1);
   };
@@ -328,6 +323,7 @@ function BriefBody({
           />
           <View testID="brief-relations">
             <SectionHeading
+              testID="heading-relations"
               icon="people-outline"
               title={t('brief.relations')}
               action={
@@ -380,7 +376,8 @@ function BriefBody({
                 formats={formats}
                 highlighted={highlighted === note.id}
                 onSetDone={onSetDone}
-                onMore={() => onNoteMore(note.id, noteHeading(note, formats))}
+                onEdit={() => onEditNote(note.id)}
+                onDelete={() => onDeleteNote(note.id)}
                 onLayout={(e) => {
                   noteTops.current.set(note.id, e.nativeEvent.layout.y);
                   if (scrollTarget.current === note.id) scrollToNote(note.id);
@@ -454,20 +451,26 @@ function SectionHeading({
   title,
   count = 0,
   action,
+  testID,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   title: string;
   count?: number;
   action?: ReactNode;
+  testID?: string;
 }) {
   const theme = useTheme();
-  return (
-    <View style={[styles.heading, { gap: theme.space.sm, paddingBottom: theme.space.xs }]}>
+  const heading = (
+    <View style={[styles.heading, action ? styles.shrink : styles.fill, { gap: theme.space.sm }]}>
       {/* Hidden: a screen reader would try to read the icon font's glyph. */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Ionicons name={icon} size={theme.size.icon} color={theme.colors.textSecondary} />
       </View>
-      <AppText variant="heading" accessibilityRole="header" style={styles.fill}>
+      <AppText
+        variant="heading"
+        accessibilityRole="header"
+        style={action ? styles.shrink : styles.fill}
+      >
         {title}
       </AppText>
       {count > 0 ? (
@@ -475,6 +478,14 @@ function SectionHeading({
           {count}
         </AppText>
       ) : null}
+    </View>
+  );
+  return (
+    <View
+      testID={testID}
+      style={[styles.headingRow, { columnGap: theme.space.sm, paddingBottom: theme.space.xs }]}
+    >
+      {heading}
       {action}
     </View>
   );
@@ -509,5 +520,13 @@ function ArchivedBanner({ name, onUnarchive }: { name: string; onUnarchive: () =
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  // With large text the action goes below the title when they don't fit side by side.
+  headingRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   stacked: { alignItems: 'flex-start' },
 });

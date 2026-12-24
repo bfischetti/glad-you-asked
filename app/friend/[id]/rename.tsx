@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listFriends, renameFriend, type FriendListItem } from '@/db/friends';
@@ -12,6 +12,7 @@ import { refreshNotificationsForFriend } from '@/notifications/reminders';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ErrorBanner } from '@/ui/ErrorBanner';
+import { FormScrollView } from '@/ui/FormScrollView';
 import { haptic } from '@/ui/haptics';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
@@ -106,15 +107,7 @@ export default function RenameFriendScreen() {
       </View>
       {loaded ? (
         <KeyboardFrame>
-          <ScrollView
-            style={styles.fill}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              paddingHorizontal: theme.size.screenPadding,
-              paddingVertical: theme.space.lg,
-              gap: theme.space.sm,
-            }}
-          >
+          <FormScrollView gap="sm">
             <TextField
               testID="rename-name"
               label={t('friend.name')}
@@ -132,7 +125,7 @@ export default function RenameFriendScreen() {
                 {t('friend.renameDuplicate', { name: namesake.name })}
               </AppText>
             ) : null}
-          </ScrollView>
+          </FormScrollView>
         </KeyboardFrame>
       ) : load === 'loading' ? (
         <SkeletonRows />

@@ -8,6 +8,7 @@ import type { FormatContext } from '@/i18n/format';
 import { doneLabel, noteHeading } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
+import { useMenu } from '@/ui/useMenu';
 
 import { BulletText } from './BulletText';
 import { CheckboxRow, SensitiveMarker } from './CheckboxRow';
@@ -18,8 +19,8 @@ interface NoteCardProps {
   /** Set for a moment after a long-press on one of its open items. */
   highlighted: boolean;
   onSetDone: (bulletId: string, done: boolean) => void;
-  /** Opens the Note's menu. */
-  onMore: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
 }
 
@@ -29,11 +30,16 @@ export function NoteCard({
   formats,
   highlighted,
   onSetDone,
-  onMore,
+  onEdit,
+  onDelete,
   onLayout,
 }: NoteCardProps) {
   const theme = useTheme();
   const heading = noteHeading(note, formats);
+  const { open, menu } = useMenu(heading, [
+    { label: t('brief.note.edit'), onPress: onEdit },
+    { label: t('brief.note.delete'), destructive: true, onPress: onDelete },
+  ]);
   return (
     <View
       testID={highlighted ? 'note-card-highlighted' : 'note-card'}
@@ -55,7 +61,7 @@ export function NoteCard({
           testID={`note-more-${note.id}`}
           accessibilityRole="button"
           accessibilityLabel={t('brief.note.moreA11y', { note: heading })}
-          onPress={onMore}
+          onPress={({ nativeEvent }) => open(nativeEvent.pageY)}
           style={[
             styles.more,
             {
@@ -74,6 +80,7 @@ export function NoteCard({
             color={theme.colors.textSecondary}
           />
         </Pressable>
+        {menu}
       </View>
       {note.bullets.map((bullet) =>
         bullet.kind === null ? (

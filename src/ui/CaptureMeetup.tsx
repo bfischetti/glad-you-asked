@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getMeetup, type Meetup } from '@/db/meetups';
 import { listMeetupNotes, saveMeetupNote, updateNote, type NoteToEdit } from '@/db/notes';
@@ -25,20 +25,30 @@ export function CaptureMeetup({ meetupId }: { meetupId: string }) {
   const router = useRouter();
   const [load, setLoad] = useState<'loading' | 'failed' | Loaded>('loading');
 
+  const closed = useRef(false);
+  /** Once: a second tap while the screen closes would close the one underneath too. */
+  const close = useCallback((leave: () => void) => {
+    if (closed.current) return;
+    closed.current = true;
+    leave();
+  }, []);
+
   const read = useCallback(() => {
     Promise.all([getMeetup(db, meetupId), listMeetupNotes(db, meetupId)]).then(
       ([meetup, notes]) => {
+        // Its Capture has a Cancel of its own, which would close the screen underneath.
+        if (closed.current) return;
         if (meetup && meetup.friends.length > 0) setLoad({ meetup, notes });
-        else router.dismissTo('/');
+        else close(() => router.dismissTo('/'));
       },
       () => setLoad('failed'),
     );
-  }, [db, meetupId, router]);
+  }, [close, db, meetupId, router]);
   useEffect(read, [read]);
 
   if (typeof load === 'object') return <AttendeeNotes {...load} />;
   return (
-    <CaptureFrame onClose={() => router.back()}>
+    <CaptureFrame onClose={() => close(() => router.back())}>
       {load === 'loading' ? (
         <SkeletonRows padded={false} />
       ) : (

@@ -14,6 +14,10 @@ import { toLocalDate } from '@/domain/localDate';
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockRefocus: () => void = () => {};
 
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual<object>('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -246,7 +250,7 @@ describe('Upcoming', () => {
     await render(<HomeScreen />);
     const row = await screen.findByTestId('upcoming-m-1');
     const edit = { pathname: '/meetup/[id]/edit', params: { id: 'm-1' } };
-    await fireEvent(row, 'longPress');
+    await fireEvent(row, 'longPress', { nativeEvent: { pageY: 300 } });
     expect(sheet.mock.lastCall![0]).toMatchObject({
       options: ['Edit meetup', 'Delete meetup', 'Cancel'],
       destructiveButtonIndex: [1],
@@ -270,8 +274,10 @@ describe('Upcoming', () => {
     jest.mocked(listMeetupNoteFriends).mockResolvedValue([]);
     jest.mocked(deleteMeetup).mockResolvedValue(undefined);
     await render(<HomeScreen />);
-    await fireEvent(await screen.findByTestId('upcoming-m-1'), 'longPress');
-    await press('Delete meetup');
+    await fireEvent(await screen.findByTestId('upcoming-m-1'), 'longPress', {
+      nativeEvent: { pageY: 300 },
+    });
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Delete meetup' }));
     expect(alert.mock.lastCall![0]).toBe('Delete this meetup?');
     expect(deleteMeetup).not.toHaveBeenCalled();
     jest.mocked(listUpcomingMeetups).mockResolvedValue([]);

@@ -175,6 +175,39 @@ it('goes Home when the Meetup is gone or nobody attends it any more', async () =
   expect(mockRouter.dismissTo).toHaveBeenCalledTimes(2);
 });
 
+it('closes once on a double tap on Cancel, while loading or after an error', async () => {
+  let fail = (_: Error) => {};
+  jest.mocked(getMeetup).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  const { unmount } = await render(<CaptureScreen />);
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  await act(async () => fail(new Error('disk')));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  await unmount();
+});
+
+it('closes once if the Meetup finishes loading between two taps on Cancel', async () => {
+  const meetup = await jest.mocked(getMeetup)(mockDb as never, 'm-1');
+  let finish = (_: typeof meetup) => {};
+  jest.mocked(getMeetup).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await render(<CaptureScreen />);
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  await act(async () => finish(meetup));
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+});
+
+it('does not go Home once closed, if the Meetup turns out to be gone', async () => {
+  let finish = (_: null) => {};
+  jest.mocked(getMeetup).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await render(<CaptureScreen />);
+  await fireEvent.press(screen.getByTestId('modal-close'));
+  await act(async () => finish(null));
+  expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+});
+
 it('can try again when it could not be read', async () => {
   jest.mocked(getMeetup).mockRejectedValueOnce(new Error('disk'));
   await render(<CaptureScreen />);

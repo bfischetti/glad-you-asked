@@ -94,7 +94,8 @@ export function reconcileReminders(db: SqlDatabase): Promise<void> {
     for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
       const meetupId = meetupIdOf(identifier);
       if (meetupId !== undefined && !meetups.has(meetupId)) {
-        await Notifications.cancelScheduledNotificationAsync(identifier);
+        // One the phone refuses must not keep the rest; it is tried again the next time.
+        await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
       }
     }
 

@@ -379,6 +379,19 @@ describe('Brief', () => {
       expect(screen.queryByText('Show more notes')).toBeNull();
     });
 
+    it('keeps the Notes shown so far when the picked chip is tapped again', async () => {
+      await openBrief(
+        Array.from({ length: 20 }, (_, i) => note(`n-${i}`, day(28 - i), plain(`b-${i}`, '#work'))),
+      );
+      await fireEvent.press(screen.getByText('Show more notes'));
+      await fireEvent.press(screen.getByTestId('filter-all'));
+      expect(cards()).toHaveLength(13);
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      await fireEvent.press(screen.getByText('Show more notes'));
+      await fireEvent.press(screen.getByTestId('filter-tag-work'));
+      expect(cards()).toHaveLength(13);
+    });
+
     it('clears when a long-press asks for a Note it hides, and scrolls once it is there', async () => {
       const scrollTo = jest.spyOn(
         (ScrollView as unknown as { prototype: { scrollTo: (to: object) => void } }).prototype,
@@ -631,6 +644,23 @@ describe("a Note's menu", () => {
     });
   });
 
+  it('opens a menu on Android, with Delete last', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await render(<BriefScreen />);
+    await fireEvent.press(await screen.findByTestId('note-more-n-1'));
+    const items = screen.getAllByRole('menuitem');
+    expect(items).toHaveLength(2);
+    expect(items[1]).toHaveTextContent('Delete note');
+    expect(alert).not.toHaveBeenCalled();
+    await fireEvent.press(items[0]!);
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/capture',
+      params: { noteId: 'n-1' },
+    });
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+
   it('deletes it only after asking, and it leaves the Brief', async () => {
     await choose('Delete note');
     const [title, message, buttons] = alert.mock.calls[0]!;
@@ -680,6 +710,11 @@ describe('Relations', () => {
       pathname: '/relation',
       params: { friendId: 'f-1', relationId: 'r-1' },
     });
+  });
+
+  it('has room for "+ Add" below the title when large text needs it', async () => {
+    await openBrief([]);
+    expect(screen.getByTestId('heading-relations')).toHaveStyle({ flexWrap: 'wrap' });
   });
 
   it('suggests nothing from Notes, and offers to add the first', async () => {

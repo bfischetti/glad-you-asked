@@ -545,6 +545,22 @@ describe('reconcileReminders', () => {
     expect(Object.keys(phone())).toEqual(['something-else']);
   });
 
+  it('goes on when the phone refuses a cancel, and tries it again the next time', async () => {
+    const { db, ana, ben, plan } = await notebook();
+    const gone = await plan(at(28, 20), ana);
+    await scheduleReminders(db, gone);
+    await deleteMeetup(db, gone);
+    const missing = await plan(at(29, 20), ben);
+    jest
+      .mocked(Notifications.cancelScheduledNotificationAsync)
+      .mockRejectedValueOnce(new Error('no'));
+    await reconcileReminders(db);
+    const theirs = [`${missing}:after`, `${missing}:before`];
+    expect(Object.keys(phone()).sort()).toEqual([`${gone}:before`, ...theirs].sort());
+    await reconcileReminders(db);
+    expect(Object.keys(phone()).sort()).toEqual(theirs);
+  });
+
   it('drops the records of a past Meetup once both have fired', async () => {
     const { db, ana, plan, rows } = await notebook();
     await scheduleReminders(db, await plan(at(28, 20), ana));

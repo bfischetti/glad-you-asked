@@ -1,5 +1,6 @@
 import type { FormatContext } from '../format';
 import {
+  reminderPreview,
   meetupTitle,
   attendeeNames,
   upcomingDayLabel,
@@ -122,5 +123,38 @@ describe('meetupTitle', () => {
   ])('reads %s as "%s"', (startsAt, title) => {
     // Some engines put a comma after the weekday.
     expect(meetupTitle(startsAt, now, local).replace(/^(\w{3}),/, '$1')).toBe(title);
+  });
+});
+
+describe('reminderPreview', () => {
+  const now = new Date(2026, 11, 23, 15);
+  const local: FormatContext = { locale: 'en-GB', uses24hourClock: true };
+  const preview = (
+    startsAt: Date,
+    timings: Parameters<typeof reminderPreview>[0]['timings'] = { before: '2h', after: '3h' },
+  ) => reminderPreview({ startsAt, timings, now }, local);
+
+  it.each([
+    ['today', new Date(2026, 11, 23, 20), 'Reminder at 18:00 · Note prompt at 23:00'],
+    ['today', new Date(2026, 11, 23, 21), 'Reminder at 19:00 · Note prompt tomorrow at 09:00'],
+    ['tomorrow', new Date(2026, 11, 24, 20), 'Reminder at 18:00 · Note prompt at 23:00'],
+    ['tomorrow', new Date(2026, 11, 24, 21), 'Reminder at 19:00 · Note prompt on 25 Dec at 09:00'],
+    ['later', new Date(2026, 11, 28, 21), 'Reminder at 19:00 · Note prompt on 29 Dec at 09:00'],
+    ['later', new Date(2026, 11, 31, 21), 'Reminder at 19:00 · Note prompt on 1 Jan 2027 at 09:00'],
+  ])('for a Meetup %s at %s', (_, startsAt, text) => expect(preview(startsAt)).toBe(text));
+
+  it('has the same days when it is too soon for a reminder', () => {
+    const next = { before: '3h', after: 'nextMorning' } as const;
+    const late = new Date(2026, 11, 23, 23, 30);
+    const soon = (startsAt: Date) => reminderPreview({ startsAt, timings: next, now: late }, local);
+    expect(preview(new Date(2026, 11, 23, 16))).toBe(
+      'No reminder (too soon) · Note prompt at 19:00',
+    );
+    expect(soon(new Date(2026, 11, 23, 23, 45))).toBe(
+      'No reminder (too soon) · Note prompt tomorrow at 09:00',
+    );
+    expect(soon(new Date(2026, 11, 24, 1))).toBe(
+      'No reminder (too soon) · Note prompt on 25 Dec at 09:00',
+    );
   });
 });

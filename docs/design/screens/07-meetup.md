@@ -49,7 +49,7 @@ Route: `app/meetup/new.tsx` and `app/meetup/[id]/edit.tsx`, both modal. A Meetup
 - Free text, one line, optional. Placeholder "Bar, park, video call…".
 
 ### Reminder preview
-- Footnote computed from the domain notification rules and current Settings, e.g. "Reminder at 18:00 · Note prompt at 23:00", or "Reminder at 09:00 · Note prompt tomorrow at 09:00". If the before time has already passed: "No reminder (too soon) · Note prompt at 23:00".
+- Footnote computed from the domain notification rules and current Settings, e.g. "Reminder at 18:00 · Note prompt at 23:00", or "Reminder at 09:00 · Note prompt tomorrow at 09:00". "Tomorrow" is counted from today; for a Meetup on another day it's the date: "Note prompt on 29 Dec at 09:00". If the before time has already passed: "No reminder (too soon) · Note prompt at 23:00".
 - If notification permission was denied: replace with "🔕 Reminders are off for this app. You can turn them on in your phone's settings." (`notifications-off-outline`).
 
 ### Save

@@ -9,7 +9,7 @@ import { formatTime } from '@/i18n/format';
 import { attendeeNames, upcomingDayLabel } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
-import { showMenu } from '@/ui/dialogs';
+import { useMenu } from '@/ui/useMenu';
 
 /** From this text size on, the day and time go above the names. */
 const STACK_FROM_FONT_SCALE = 1.5;
@@ -31,82 +31,84 @@ export function UpcomingRow({ meetup, now, onPress, onEdit, onDelete }: Upcoming
   const time = formatTime(meetup.startsAt, ctx);
   const names = meetup.friends.map(({ name }) => name);
   const isToday = toLocalDate(meetup.startsAt) === toLocalDate(now);
+  const { open, menu } = useMenu(attendeeNames(names), [
+    { label: t('home.meetupEdit'), onPress: onEdit },
+    { label: t('home.meetupDelete'), destructive: true, onPress: onDelete },
+  ]);
   const background = isToday ? theme.colors.accentSoft : theme.colors.surface;
 
   return (
-    <Pressable
-      testID={`upcoming-${meetup.id}`}
-      accessibilityRole="button"
-      accessibilityLabel={[day, time, attendeeNames(names), meetup.place]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityActions={[
-        { name: 'edit', label: t('home.meetupEdit') },
-        { name: 'delete', label: t('home.meetupDelete') },
-      ]}
-      onAccessibilityAction={({ nativeEvent }) => {
-        if (nativeEvent.actionName === 'edit') onEdit();
-        if (nativeEvent.actionName === 'delete') onDelete();
-      }}
-      onPress={onPress}
-      onLongPress={() =>
-        showMenu(attendeeNames(names), [
-          { label: t('home.meetupEdit'), onPress: onEdit },
-          { label: t('home.meetupDelete'), destructive: true, onPress: onDelete },
-        ])
-      }
-      android_ripple={{ color: theme.colors.surfacePressed }}
-      style={({ pressed }) => [
-        stacked ? null : styles.row,
-        {
-          minHeight: theme.size.rowMinHeight,
-          paddingHorizontal: theme.space.lg,
-          paddingVertical: theme.space.md,
-          gap: stacked ? theme.space.xs : theme.space.md,
-          backgroundColor:
-            Platform.OS === 'ios' && pressed ? theme.colors.surfacePressed : background,
-        },
-      ]}
-    >
-      <View style={stacked ? null : styles.when}>
-        <AppText variant="label">{day}</AppText>
-        <AppText variant="callout" color="textSecondary" style={styles.tabular}>
-          {time}
-        </AppText>
-      </View>
-      <View style={stacked ? null : styles.grow}>
-        <View style={styles.row}>
-          <AppText variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
-            {names.length > 2
-              ? t('home.namesPair', { a: names[0] ?? '', b: names[1] ?? '' })
-              : attendeeNames(names)}
+    <>
+      <Pressable
+        testID={`upcoming-${meetup.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={[day, time, attendeeNames(names), meetup.place]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityActions={[
+          { name: 'edit', label: t('home.meetupEdit') },
+          { name: 'delete', label: t('home.meetupDelete') },
+        ]}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === 'edit') onEdit();
+          if (nativeEvent.actionName === 'delete') onDelete();
+        }}
+        onPress={onPress}
+        onLongPress={({ nativeEvent }) => open(nativeEvent.pageY)}
+        android_ripple={{ color: theme.colors.surfacePressed }}
+        style={({ pressed }) => [
+          stacked ? null : styles.row,
+          {
+            minHeight: theme.size.rowMinHeight,
+            paddingHorizontal: theme.space.lg,
+            paddingVertical: theme.space.md,
+            gap: stacked ? theme.space.xs : theme.space.md,
+            backgroundColor:
+              Platform.OS === 'ios' && pressed ? theme.colors.surfacePressed : background,
+          },
+        ]}
+      >
+        <View style={stacked ? null : styles.when}>
+          <AppText variant="label">{day}</AppText>
+          <AppText variant="callout" color="textSecondary" style={styles.tabular}>
+            {time}
           </AppText>
-          {names.length > 2 ? (
-            // On its own, so long names are cut and the count never is.
-            <AppText variant="bodyStrong" style={{ marginLeft: theme.space.xs }}>
-              {t('home.namesExtra', { count: names.length - 2 })}
+        </View>
+        <View style={stacked ? null : styles.grow}>
+          <View style={styles.row}>
+            <AppText variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
+              {names.length > 2
+                ? t('home.namesPair', { a: names[0] ?? '', b: names[1] ?? '' })
+                : attendeeNames(names)}
             </AppText>
+            {names.length > 2 ? (
+              // On its own, so long names are cut and the count never is.
+              <AppText variant="bodyStrong" style={{ marginLeft: theme.space.xs }}>
+                {t('home.namesExtra', { count: names.length - 2 })}
+              </AppText>
+            ) : null}
+          </View>
+          {meetup.place ? (
+            <View style={[styles.row, { gap: theme.space.xs }]}>
+              <Ionicons
+                name="location-outline"
+                size={theme.size.iconSmall}
+                color={theme.colors.textSecondary}
+              />
+              <AppText
+                variant="callout"
+                color="textSecondary"
+                numberOfLines={1}
+                style={styles.shrink}
+              >
+                {meetup.place}
+              </AppText>
+            </View>
           ) : null}
         </View>
-        {meetup.place ? (
-          <View style={[styles.row, { gap: theme.space.xs }]}>
-            <Ionicons
-              name="location-outline"
-              size={theme.size.iconSmall}
-              color={theme.colors.textSecondary}
-            />
-            <AppText
-              variant="callout"
-              color="textSecondary"
-              numberOfLines={1}
-              style={styles.shrink}
-            >
-              {meetup.place}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-    </Pressable>
+      </Pressable>
+      {menu}
+    </>
   );
 }
 
