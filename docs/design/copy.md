@@ -1,6 +1,6 @@
 # Copy
 
-Every user-facing string in M1, with a suggested i18n key. Feeds `src/i18n/en`. Interpolation is written `{{name}}`; plurals use `_one` / `_other` suffixes (i18next convention; adapt mechanically if the i18n layer differs). Relative and absolute dates/times are **not** strings here: format them with `Intl` in the device locale and pass them in as `{{date}}`, `{{time}}`, `{{relative}}`.
+Every user-facing string in M1, and in M2's Backup and App lock, with a suggested i18n key. Feeds `src/i18n/en`. Interpolation is written `{{name}}`; plurals use `_one` / `_other` suffixes (i18next convention; adapt mechanically if the i18n layer differs). Relative and absolute dates/times are **not** strings here: format them with `Intl` in the device locale and pass them in as `{{date}}`, `{{time}}`, `{{relative}}`.
 
 Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `…` and `“ ”` typographic characters.
 
@@ -236,6 +236,137 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `settings.versionValue` | {{version}} ({{build}}) |
 | `settings.aboutFooter` | Your notes stay on this phone. |
 | `snackbar.settingFailed` | Couldn't save the setting. Try again. |
+
+## Backup (M2)
+
+In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}}` is one of the `backup.when*` patterns.
+
+| Key | English |
+| --- | --- |
+| `common.back` | Back |
+| `common.continue` | Continue |
+| `backup.title` | Backup |
+| `backup.switch` | Back up this notebook |
+| `backup.offFooter` | Your notes are only on this phone. If you lose it, they're gone. |
+| `backup.offPhraseKept` | Your recovery phrase is kept, for when you turn on encrypted backups again. |
+| `backup.value.off` | Off |
+| `backup.value.encrypted` | Encrypted |
+| `backup.value.plain` | Not encrypted |
+| `backup.value.failed` | Last backup failed |
+| `backup.mode` | Mode |
+| `backup.autoFooter` | A backup is made after you write a note, at most once an hour. |
+| `backup.last` | Last backup |
+| `backup.count` | Backups kept |
+| `backup.keptFooter` | The last {{count}} are kept, on this phone only. If you lose the phone or delete the app, they go too. |
+| `backup.keptFooterExport` | Export one to keep a copy somewhere else. |
+| `backup.failed` | Last backup failed, {{when}}. It'll try again after your next note. |
+| `backup.whenToday` | Today at {{time}} |
+| `backup.whenYesterday` | Yesterday at {{time}} |
+| `backup.whenDate` | {{date}} at {{time}} |
+| `backup.whenTodayInline` | today at {{time}} |
+| `backup.whenYesterdayInline` | yesterday at {{time}} |
+| `backup.modeTitle` | Backup mode |
+| `backup.encrypted.title` | Encrypted (recommended) |
+| `backup.encrypted.body` | Only someone with your 12-word recovery phrase can read them. If you lose the phrase, nobody can. |
+| `backup.plain.title` | Not encrypted |
+| `backup.plain.body` | No words to keep safe. Anyone who gets a backup can read your notes. |
+| `backup.modeFooter` | Backups you already have stay as they are. |
+| `backup.plainConfirm.title` | Turn on backups without encryption? |
+| `backup.plainConfirm.switchTitle` | Switch to not encrypted? |
+| `backup.plainConfirm.body` | Anyone with access to your iCloud/Google account can read these notes. |
+| `backup.plainConfirm.turnOn` | Turn on |
+| `backup.plainConfirm.switch` | Switch |
+| `backup.export` | Export backup |
+| `backup.exportPreparing` | Preparing… |
+| `backup.exportPlainFooter` | This backup isn't encrypted. Anyone who gets it can read your notes. |
+| `backup.restore` | Restore from backup |
+| `backup.error.make` | Couldn't make a backup. Try again. |
+| `snackbar.backupsOn` | Backups are on |
+| `snackbar.backupsOff` | Backups are off. The ones you have are kept. |
+| `snackbar.backupsNowEncrypted` | New backups will be encrypted |
+| `snackbar.backupsNowPlain` | New backups won't be encrypted |
+
+## Recovery phrase (M2)
+
+| Key | English |
+| --- | --- |
+| `phrase.section` | Recovery phrase |
+| `phrase.view` | View recovery phrase |
+| `phrase.reset` | Reset recovery phrase |
+| `phrase.title` | Your recovery phrase |
+| `phrase.body` | These 12 words are the only way to read your encrypted backups. If you lose them, nobody can get them back. |
+| `phrase.advice` | Write them on paper, in this order, and keep them somewhere other than this phone. |
+| `phrase.wordA11y` | Word {{position}}, {{word}} |
+| `phrase.written` | I've written them down |
+| `phrase.checkTitle` | Check your words |
+| `phrase.checkBody` | Type these three from what you wrote down. |
+| `phrase.word` | Word {{position}} |
+| `phrase.wordFieldA11y` | Word {{position}} of your recovery phrase |
+| `phrase.wrongWord` | That isn't word {{position}}. |
+| `phrase.confirmTurnOn` | Turn on backups |
+| `phrase.confirmSwitch` | Encrypt new backups |
+| `phrase.confirmReset` | Use new phrase |
+| `phrase.stop.title` | Stop setting this up? |
+| `phrase.stop.body` | The words you've seen won't work. You'll get new ones next time. |
+| `phrase.stop.confirm` | Stop |
+| `phrase.stop.keep` | Keep going |
+| `phrase.resetConfirm.title` | Reset your recovery phrase? |
+| `phrase.resetConfirm.body` | Encrypted backups made until now can only be read with the old words. Without them, they can't be read at all. |
+| `phrase.resetConfirm.confirm` | Reset |
+| `snackbar.phraseReset` | Your new recovery phrase is in use. |
+
+## First launch and Restore (M2)
+
+| Key | English |
+| --- | --- |
+| `welcome.body` | Write down what your friends tell you, and read it before you see them again. |
+| `welcome.privacy` | Your notes stay on this phone. There's no account. |
+| `welcome.start` | Start fresh |
+| `welcome.restore` | Restore from backup |
+| `restore.title` | Restore from backup |
+| `restore.onPhone` | On this phone |
+| `restore.chooseFile` | Choose a file |
+| `restore.fileFooter` | Backups you exported end in .gyasnap. |
+| `restore.rowA11yEncrypted` | Backup from {{when}}, encrypted |
+| `restore.rowA11yPlain` | Backup from {{when}}, not encrypted |
+| `restore.phraseTitle` | Enter your recovery phrase |
+| `restore.phraseBody` | This backup, from {{when}}, is encrypted. Type its 12 words in order. |
+| `restore.phraseCount` | {{count}} of 12 words |
+| `restore.error.tooMany` | That's {{count}} words. A recovery phrase has 12. |
+| `restore.error.unknownWord` | Word {{position}}, “{{word}}”, isn't one a recovery phrase can have. Check its spelling. |
+| `restore.error.checksum` | These words don't go together. Check their order and spelling. |
+| `restore.error.wrongPhrase` | These words don't open this backup. If you've reset your recovery phrase, use the words from before. If you're sure they're right, the backup is damaged. |
+| `restore.confirm.title` | Replace everything in this notebook? |
+| `restore.confirm.body` | Your friends, notes and meetups will be replaced by the backup from {{when}}. This can't be undone. |
+| `restore.confirm.plain` | New backups won't be encrypted. |
+| `restore.confirm.newPhrase` | The words you just typed will be your recovery phrase from now on. |
+| `restore.confirm.replace` | Replace |
+| `restore.restoring` | Restoring… |
+| `restore.error.notBackup` | That file isn't a Glad You Asked backup. Nothing was changed. |
+| `restore.error.newer` | That backup is from a newer version of the app. Update the app, then try again. Nothing was changed. |
+| `restore.error.damaged` | That backup is damaged and can't be read. Nothing was changed. |
+| `restore.error.open` | Couldn't open that file. Nothing was changed. |
+| `restore.error.failed` | Couldn't restore that backup. Nothing was changed. |
+| `snackbar.restoredEncrypted` | Notebook restored. Backups are on, encrypted. |
+| `snackbar.restoredPlain` | Notebook restored. Backups are on, not encrypted. |
+
+## App lock (M2)
+
+`settings.appLock` and `settings.privacy` already exist.
+
+| Key | English |
+| --- | --- |
+| `lock.footer` | Asks for your face, fingerprint or passcode when you open the app, and after a minute away. |
+| `lock.unlock` | Unlock |
+| `lock.prompt.unlock` | Unlock your notebook |
+| `lock.prompt.on` | Turn on App lock |
+| `lock.prompt.off` | Turn off App lock |
+| `lock.prompt.phrase` | See your recovery phrase |
+| `lock.noPasscode.title` | Set a passcode first |
+| `lock.noPasscode.lock` | App lock uses this phone's passcode, and it doesn't have one yet. |
+| `lock.noPasscode.phrase` | To see your recovery phrase, this phone needs a passcode, so that nobody else can see it. |
+| `lock.passcodeRemoved` | App lock needs a passcode on this phone. Set one to open your notebook. |
+| `lock.faceIdUsage` | Glad You Asked uses Face ID to unlock your notebook and show your recovery phrase. (iOS, set in `app.json`) |
 
 ## Friend lifecycle
 
