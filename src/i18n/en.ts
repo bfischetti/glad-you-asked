@@ -175,6 +175,16 @@ export const en = {
     footer: "Archived friends don't show on Home or when you search to write.",
     empty: 'No archived friends.',
   },
+  combined: {
+    title: '{{day}}, {{time}}',
+    openBrief: 'Brief',
+    openBriefA11y: "Open {{name}}'s brief",
+    openArchivedBriefA11y: "Open {{name}}'s brief, archived",
+    followupA11y: 'Follow-up: {{text}}',
+    situationA11y: 'Situation: {{text}}',
+    archived: 'archived',
+    meetupDeleted: 'This meetup was deleted.',
+  },
   relation: {
     addTitle: 'Add relation',
     editTitle: 'Edit relation',

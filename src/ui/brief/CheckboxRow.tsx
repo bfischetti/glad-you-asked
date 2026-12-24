@@ -17,6 +17,8 @@ interface CheckboxRowProps {
   faded?: { readonly date: string } | null;
   /** Second line: "12 Dec", "from 4 Jul" or "done 3 Jan". */
   detail?: string | null;
+  /** Adds the kind's icon, and says it, where no heading does. */
+  showKind?: boolean;
   onToggle: () => void;
   onLongPress?: () => void;
   testID?: string;
@@ -30,6 +32,7 @@ export function CheckboxRow({
   sensitive,
   faded = null,
   detail,
+  showKind = false,
   onToggle,
   onLongPress,
   testID,
@@ -41,6 +44,12 @@ export function CheckboxRow({
   let label = spokenBulletText(text);
   if (sensitive) label = t('brief.sensitiveA11y', { text: label });
   if (isFaded) label = t('brief.fadedA11y', { text: label, date: faded.date });
+
+  if (showKind) {
+    label = t(kind === 'followup' ? 'combined.followupA11y' : 'combined.situationA11y', {
+      text: label,
+    });
+  }
 
   return (
     <Pressable
@@ -60,6 +69,19 @@ export function CheckboxRow({
         },
       ]}
     >
+      {showKind ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ height: theme.size.checkbox, justifyContent: 'center' }}
+        >
+          <Ionicons
+            name={kind === 'followup' ? 'chatbubble-ellipses-outline' : 'leaf-outline'}
+            size={theme.size.iconSmall}
+            color={theme.colors.textSecondary}
+          />
+        </View>
+      ) : null}
       <View
         style={[
           styles.box,

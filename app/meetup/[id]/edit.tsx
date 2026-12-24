@@ -71,7 +71,8 @@ export default function EditMeetupScreen() {
           router.back();
         }}
         onNotUpcoming={() => setLoad('notUpcoming')}
-        onDelete={() => void deleteMeetup(id).then((deleted) => deleted && router.back())}
+        // Not back: that can be the Combined brief of the Meetup that is now gone.
+        onDelete={() => void deleteMeetup(id).then((deleted) => deleted && router.dismissTo('/'))}
         onClose={() => router.back()}
       />
     );

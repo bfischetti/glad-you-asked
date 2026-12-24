@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -33,6 +32,7 @@ import { RelationRow } from '@/ui/brief/RelationRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
 import { TagFilter } from '@/ui/brief/TagFilter';
 import { useBrief } from '@/ui/brief/useBrief';
+import { withLingering } from '@/ui/brief/useTickableNotes';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
 import { showMenu, type MenuItem } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -40,8 +40,6 @@ import { HeaderMenu } from '@/ui/HeaderMenu';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
-import { useSnackbar } from '@/ui/SnackbarHost';
-import { haptic } from '@/ui/haptics';
 import { TextButton } from '@/ui/TextButton';
 import { useArchiveFriend } from '@/ui/useArchiveFriend';
 import { useDeleteFriend } from '@/ui/useDeleteFriend';
@@ -49,6 +47,16 @@ import { useDeleteNote } from '@/ui/useDeleteNote';
 import { relationRoute } from '@/ui/relationRoute';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 import { useLargeText } from '@/ui/useLargeText';
+
+/** The screen that opened it, when that isn't Home. */
+type BriefOrigin = 'archived' | 'meetup';
+
+/** Without one, iOS says "Back". */
+const BACK_TITLES: Record<BriefOrigin | 'home', () => string | undefined> = {
+  home: () => t('common.home'),
+  archived: () => t('archived.title'),
+  meetup: () => undefined,
+};
 
 /** How long a source Note stays highlighted after a long-press on its open item. */
 const HIGHLIGHT_MS = 2000;
@@ -61,39 +69,17 @@ export default function BriefScreen() {
     id,
     name: passedName,
     from,
-  } = useLocalSearchParams<{ id: string; name?: string; from?: 'archived' }>();
+  } = useLocalSearchParams<{ id: string; name?: string; from?: BriefOrigin }>();
   const router = useRouter();
   const theme = useTheme();
   const headerOptions = useHeaderOptions();
   const { data, problem, lingering, refresh, setDone } = useBrief(id);
   const { archive, unarchive } = useArchiveFriend();
-  const showSnackbar = useSnackbar();
   const deleteFriend = useDeleteFriend();
   const deleteNote = useDeleteNote();
-  /** Hides the latest "Follow-up done · Undo". */
-  const hideUndo = useRef(() => {});
 
   const today = toLocalDate(new Date());
   const name = data?.friend.name ?? passedName ?? '';
-
-  // Undo belongs to this screen; elsewhere it would be unclear what it undoes.
-  useFocusEffect(useCallback(() => () => hideUndo.current(), []));
-
-  const onSetDone = async (bulletId: string, done: boolean) => {
-    const bullet = data?.notes.flatMap(({ bullets }) => bullets).find((b) => b.id === bulletId);
-    if (!bullet) return;
-    haptic('selection');
-    if (done) {
-      hideUndo.current = showSnackbar(
-        t(bullet.kind === 'situation' ? 'snackbar.situationOver' : 'snackbar.followupDone'),
-        { label: t('common.undo'), onPress: () => void onSetDone(bulletId, false) },
-      );
-    } else {
-      // "Follow-up done · Undo" no longer applies.
-      hideUndo.current();
-    }
-    if (!(await setDone(bulletId, done))) showSnackbar(t('snackbar.updateFailed'));
-  };
 
   const onArchive = async () => {
     if (await archive({ id, name })) router.dismissTo('/');
@@ -133,7 +119,7 @@ export default function BriefScreen() {
       options={{
         ...headerOptions,
         title: '',
-        headerBackTitle: t(from === 'archived' ? 'archived.title' : 'common.home'),
+        headerBackTitle: BACK_TITLES[from ?? 'home'](),
         headerRight:
           data && problem !== 'notFound'
             ? () => <HeaderMenu testID="brief-more" title={name} items={menuItems} />
@@ -188,7 +174,7 @@ export default function BriefScreen() {
           onEditRelation={(relationId) => router.push(relationRoute(id, relationId))}
           lingering={lingering}
           today={today}
-          onSetDone={(bulletId, done) => void onSetDone(bulletId, done)}
+          onSetDone={(bulletId, done) => void setDone(bulletId, done)}
           onNoteMore={onNoteMore}
         />
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
@@ -253,15 +239,7 @@ function BriefBody({
   const open = useMemo(
     () =>
       assembleBrief({
-        notes: (notes ?? []).map((note) => ({
-          ...note,
-          // Just ticked: keeps its place on the open list for a moment.
-          bullets: note.bullets.map((bullet) =>
-            lingering.has(bullet.id) && bullet.kind !== null
-              ? { ...bullet, state: 'open', doneAt: null }
-              : bullet,
-          ),
-        })),
+        notes: withLingering(notes ?? [], lingering),
         relations: [],
         today,
       }),

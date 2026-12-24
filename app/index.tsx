@@ -81,11 +81,11 @@ export default function HomeScreen() {
     router.push({ pathname: '/meetup/[id]/edit', params: { id } });
   const openFriend = ({ id, name }: { id: string; name: string }) =>
     router.push({ pathname: '/friend/[id]', params: { id, name } });
-  /** One Friend: their Brief. Several: the Meetup, until the Combined brief exists (#25). */
+  /** One Friend: their Brief. Several: the Combined brief. */
   const openMeetup = (meetup: Meetup) => {
     const [first, ...others] = meetup.friends;
     if (first && others.length === 0) openFriend(first);
-    else editMeetup(meetup);
+    else router.push({ pathname: '/meetup/[id]/brief', params: { id: meetup.id } });
   };
 
   return (
