@@ -349,6 +349,7 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `{{when}
 | `restore.error.failed` | Couldn't restore that backup. Nothing was changed. |
 | `snackbar.restoredEncrypted` | Notebook restored. Backups are on, encrypted. |
 | `snackbar.restoredPlain` | Notebook restored. Backups are on, not encrypted. |
+| `snackbar.restoredNoBackup` | Notebook restored, but backups are off. Turn them on in Settings. |
 
 ## App lock (M2)
 

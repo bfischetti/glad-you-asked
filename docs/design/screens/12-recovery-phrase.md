@@ -9,6 +9,8 @@ Routes: `app/recovery-phrase/new.tsx` and `confirm.tsx` as one modal stack; `app
 - Never logged, never in an error report, never in a route param. Pass the phrase in memory.
 - Hidden in the app switcher whether or not App lock is on, with the cover from [14](./14-app-lock.md). On Android, screenshots are blocked too (the same window flag); iOS can't block them.
 - Words can't be selected and there is no Copy button: a clipboard may sync to other devices.
+- While these screens or Restore are open, a tapped notification waits, as it does for forms. Add their routes to the list in `NotificationTaps.tsx`, or a Brief could open on top of the words.
+- **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. Proposed for #36, to be confirmed there: when a new notebook is created, drop any phrase left from before. Android already does this on uninstall, and the words on paper still open the old backups.
 - Word inputs: no autocorrect, no capitals, no spell check, no autofill.
 
 ## Step 1: your recovery phrase
@@ -79,13 +81,14 @@ Opened from Continue on the Mode screen ([11](./11-backup.md)) when no phrase is
 - Return moves to the next field; on the last one it submits. Capitals and spaces around a word are ignored.
 - The button is disabled until all three have text. Nothing is judged while typing.
 - **Wrong:** every wrong field gets the `danger` outline and "That isn't word 7."; correct ones are left as they are. Focus goes to the first wrong one, haptic `error`. A field's error goes away when it is edited. No limit on tries.
-- **Right:** the phrase is stored, then as in "After accepting" in [11](./11-backup.md): spinner, first backup, back to the Backup screen.
+- **Right:** as in "After accepting" in [11](./11-backup.md): spinner, first backup with the new phrase, back to the Backup screen. **The new phrase counts only once that backup is written.** Until then it is provisional, and a phrase stored before stays the one in use.
 - The button says what happens: "Turn on backups"; when switching mode, "Encrypt new backups"; after Reset, "Use new phrase".
-- If storing the phrase or making the first backup fails: banner "Couldn't make a backup. Try again.", words kept. If the owner leaves then, backups stay off (or in the old mode). A phrase that was already stored stays, because the owner has it written down.
+- If storing the phrase or making the first backup fails: banner "Couldn't make a backup. Try again.", fields kept. Try again uses the same new phrase. If the owner leaves instead, the new phrase and its key are dropped, as the dialog below says. Nothing was encrypted with them, so nothing is lost.
+- **App killed in between:** the same as leaving. On the next launch a provisional phrase is dropped, along with any backup made with it.
 
 ## Leaving before the end
 
-Cancel, Android back, or swiping the modal down, on either step. Always asks, because words already on paper would stop being valid:
+Cancel, Android back, or swiping the modal down, on either step, including after a failed first backup. Always asks, because words already on paper would stop being valid:
 
 > **Stop setting this up?**
 > The words you've seen won't work. You'll get new ones next time.
@@ -111,7 +114,7 @@ Native destructive confirm, haptic `warning`:
 > Encrypted backups made until now can only be read with the old words. Without them, they can't be read at all.
 > [Reset] [Cancel]
 
-Then steps 1 and 2 with a new phrase. **The old phrase stays in use until step 2 is right**; only then is it replaced and a backup made. Snackbar: "Your new recovery phrase is in use."
+Then steps 1 and 2 with a new phrase. **The old phrase stays in use until the first backup with the new one is written**; only then is it replaced. Snackbar: "Your new recovery phrase is in use."
 
 ## Accessibility
 

@@ -109,6 +109,8 @@ Cancel goes back to the choose screen.
 The tapped row's value, or the Continue button, shows a spinner; everything else is disabled, and the modal can't be closed until it ends. It takes a second or two, so there is no progress bar.
 
 - **Success:** everything closes and Home shows the restored notebook. Haptic `success`. Snackbar "Notebook restored. Backups are on, encrypted." or "Notebook restored. Backups are on, not encrypted."
+- **A first backup is made right after restoring**, in the restored backup's mode, before the snackbar. So "Last backup" and "Backups kept" are never empty while backups are on, including after restoring from a file.
+- If only that backup fails, the notebook stays restored and backups are off. Snackbar "Notebook restored, but backups are off. Turn them on in Settings." A phrase typed for this restore stays stored, because it opens the backup the owner has.
 - Then, once on Home, notification permission is asked for if the restored notebook has an upcoming Meetup and it was never decided. If already denied, nothing is asked.
 
 ## Errors
@@ -119,7 +121,7 @@ Error banner on the choose screen, without a button: the next step is choosing a
 | --- | --- |
 | `NotASnapshot` | "That file isn't a Glad You Asked backup. Nothing was changed." |
 | `UnsupportedVersion`, or a newer notebook schema | "That backup is from a newer version of the app. Update the app, then try again. Nothing was changed." |
-| `Corrupt` | "That backup is damaged and can't be read. Nothing was changed." |
+| `Corrupt`, or `WrongPhraseOrCorrupt` before any words were asked for (damaged header) | "That backup is damaged and can't be read. Nothing was changed." |
 | File can't be opened | "Couldn't open that file. Nothing was changed." |
 | Restoring fails | "Couldn't restore that backup. Nothing was changed." |
 
