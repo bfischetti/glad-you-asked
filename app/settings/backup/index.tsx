@@ -41,10 +41,12 @@ function keptFooters({ mode, cloud }: BackupState): string[] {
   const count = SNAPSHOTS_KEPT;
   if (mode !== null && cloud?.chosen) {
     const place = placeName(cloud.place);
-    if (cloud.arrivedMode === null) return [t('backup.keptCloudNone', { place, count })];
+    if (cloud.kept === 'phoneOnly') return [t('backup.keptPhone', { count })];
+    if (cloud.kept === 'nothing') return [t('backup.keptCloudNone', { place, count })];
+    const kept = cloud.kept === 'stuck' ? 'backup.keptCloudStuck' : 'backup.keptCloud';
     const restoring =
       cloud.arrivedMode === 'encrypted' ? 'backup.keptCloudEncrypted' : 'backup.keptCloudPlain';
-    return [`${t('backup.keptCloud', { place, count })} ${t(`${restoring}.${DEVICE}`)}`];
+    return [`${t(kept, { place, count })} ${t(`${restoring}.${DEVICE}`)}`];
   }
   // "On this phone only" isn't true of all of them, and the footer above says what is.
   if (mode === null && cloud?.arrivedMode) return [];

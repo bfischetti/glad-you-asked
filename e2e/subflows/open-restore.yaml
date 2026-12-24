@@ -17,6 +17,10 @@ appId: com.bfischetti.gladyouasked
     element:
       id: backup-restore
     timeout: 10000
+# This message covers the row, and takes the tap.
+- extendedWaitUntil:
+    notVisible: Note saved
+    timeout: 10000
 - tapOn:
     id: backup-restore
 - extendedWaitUntil:

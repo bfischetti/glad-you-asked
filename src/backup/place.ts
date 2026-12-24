@@ -26,11 +26,23 @@ export async function connectCloud(db: SqlDatabase): Promise<CloudConnection['re
   const connection = await cloud.connect();
   if (connection.result === 'connected') {
     await setCloudAccount(db, connection.email);
-    backupsChanged();
     // Before anything is said about what is there.
-    await within(LOOK_MS, lookForArrived(db));
+    await within(LOOK_MS, lookAfterSignIn(db));
   }
   return connection.result;
+}
+
+let looks = 0;
+
+/** Whether it is still finding out what is there, after signing in. That can outlast the sign-in. */
+export const isLooking = (): boolean => looks > 0;
+
+async function lookAfterSignIn(db: SqlDatabase): Promise<void> {
+  looks += 1;
+  backupsChanged();
+  await lookForArrived(db);
+  looks -= 1;
+  backupsChanged();
 }
 
 /**

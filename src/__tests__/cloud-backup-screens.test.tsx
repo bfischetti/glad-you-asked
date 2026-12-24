@@ -15,7 +15,7 @@ import { localBackupTarget } from '@/backup/localBackupTarget';
 import { connectCloud } from '@/backup/place';
 import type { BackupTarget } from '@/backup/target';
 import { initDatabase } from '@/db';
-import { getBackupPlace, getCloudAccount, setBackupPlace } from '@/db/cloudBackup';
+import { getBackupPlace, getCloudAccount, setBackupPlace, setCloudProblem } from '@/db/cloudBackup';
 import { addFriend, listFriends } from '@/db/friends';
 import { getBackupMode } from '@/db/settings';
 import { openTestDatabase } from '@/db/testing/node-sqlite';
@@ -271,6 +271,8 @@ describe('Save to, with backups on', () => {
   });
 });
 
+const NOTHING_YET = /^Nothing is in Google Drive yet\./;
+
 describe('Settings → Backup, saving to Google Drive', () => {
   it('says what has arrived, and for whom', async () => {
     await saving('encrypted');
@@ -304,10 +306,60 @@ describe('Settings → Backup, saving to Google Drive', () => {
     await saving('plain');
     await render(<BackupScreen />);
     expect(await screen.findByLabelText(`In Google Drive, ${value}`)).toBeOnTheScreen();
-    expect(screen.getByText(/^Nothing is in Google Drive yet\./)).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        why === 'accessLost' ? /^The last 10 are kept on this phone\. If you lose it/ : NOTHING_YET,
+      ),
+    ).toBeOnTheScreen();
     if (banner) expect(screen.getByText(banner)).toBeOnTheScreen();
     else expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByTestId('backup-reconnect') !== null).toBe(why === 'accessLost');
+  });
+
+  it('claims nothing until it has looked and copied', async () => {
+    await turnOnPlainBackups(mockDb, localBackupTarget);
+    await setBackupPlace(mockDb, 'cloud');
+    let found = (_: never[]) => {};
+    jest
+      .spyOn(driveTarget, 'listBackups')
+      .mockReturnValueOnce(new Promise((done) => (found = done)));
+    await render(<BackupScreen />);
+    expect(await screen.findByLabelText('In Google Drive, Not yet')).toBeOnTheScreen();
+    let connected: Promise<unknown> = Promise.resolve();
+    await act(async () => void (connected = connectCloud(mockDb)));
+    try {
+      expect(await screen.findByLabelText('In Google Drive, Copying…')).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          'The last 10 are kept on this phone. If you lose it or delete the app, they go too.',
+        ),
+      ).toBeOnTheScreen();
+    } finally {
+      // Or the tests after this one would wait for it.
+      await act(async () => {
+        found([]);
+        await connected;
+      });
+    }
+    expect(await screen.findByLabelText('In Google Drive, Not yet')).toBeOnTheScreen();
+    expect(screen.getByText(NOTHING_YET)).toBeOnTheScreen();
+  });
+
+  it.each([
+    [
+      'full',
+      /^The last 10 .* New ones aren't reaching Google Drive, but the earlier ones are still there\. You can restore from there on another iPhone\.$/,
+    ],
+    [
+      'accessLost',
+      /^The last 10 are kept on this phone\. If you lose it or delete the app, they go too\.$/,
+    ],
+  ] as const)('does not promise new copies when it is %s', async (why, footer) => {
+    await saving('plain');
+    await setCloudProblem(mockDb, why);
+    await render(<BackupScreen />);
+    expect(await screen.findByText(footer)).toBeOnTheScreen();
+    expect(screen.queryByText(/new ones are copied/)).toBeNull();
   });
 
   it('reconnects, and sends what was waiting', async () => {
@@ -322,6 +374,31 @@ describe('Settings → Backup, saving to Google Drive', () => {
     expect(await screen.findByLabelText(/^In Google Drive, Today at/)).toBeOnTheScreen();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(drive.size).toBe(1);
+  });
+
+  it.each([
+    ['accessLost', /^The last 10 are kept on this phone\. If you lose it/, 'Copying…'],
+    // Signed in all along, so what was there still is.
+    ['full', /new ones are copied to Google Drive/, 'Today at .*'],
+  ] as const)('after signing in again when it was %s', async (why, footer, value) => {
+    await saving('plain');
+    await setCloudProblem(mockDb, why);
+    let found = (_: never[]) => {};
+    jest
+      .spyOn(driveTarget, 'listBackups')
+      .mockReturnValueOnce(new Promise((done) => (found = done)));
+    await render(<BackupScreen />);
+    let connected: Promise<unknown> = Promise.resolve();
+    await act(async () => void (connected = connectCloud(mockDb)));
+    try {
+      expect(await screen.findByText(footer)).toBeOnTheScreen();
+      expect(screen.getByLabelText(new RegExp(`^In Google Drive, ${value}`))).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        found([]);
+        await connected;
+      });
+    }
   });
 
   it('disconnects at once, and says that the ones there are kept', async () => {

@@ -86,17 +86,20 @@ describe('the note after the name of an option', () => {
     />
   );
 
-  it.each([
-    [1, 1],
-    [2, 1],
-    [3, 2 / 3],
-  ])('stops growing at twice its size: text at %s', async (fontScale, expected) => {
+  it.each([1, 2])('follows it on the line, in the same size: text at %s', async (fontScale) => {
     withFontScale(fontScale);
     await render(option);
-    const { fontSize } = StyleSheet.flatten(
-      screen.getByText('Encrypted (recommended)').props.style,
-    );
-    expect(screen.getByText('(recommended)')).toHaveStyle({ fontSize: fontSize * expected });
+    expect(screen.getByText('Encrypted (recommended)')).toBeOnTheScreen();
+  });
+
+  it('stops growing at twice its size, on lines of its own', async () => {
+    withFontScale(3);
+    await render(option);
+    const { fontSize, lineHeight } = StyleSheet.flatten(screen.getByText('Encrypted').props.style);
+    expect(screen.getByText('(recommended)')).toHaveStyle({
+      fontSize: fontSize * (2 / 3),
+      lineHeight: lineHeight * (2 / 3),
+    });
   });
 
   it('is read out with the name', async () => {

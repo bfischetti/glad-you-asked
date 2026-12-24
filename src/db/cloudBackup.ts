@@ -59,15 +59,17 @@ export async function getCloudAccount(db: SqlDatabase): Promise<string | null> {
 
 /**
  * Signed in, or out with null. After signing in to another account than before, it isn't known what
- * has arrived there. That includes after signing out, as the old account is then forgotten.
+ * has arrived there. That includes after signing out, as the old account is then forgotten. Nor is it
+ * known when access was lost: Google may have deleted what was there along with it.
  */
 export async function setCloudAccount(db: SqlDatabase, email: string | null): Promise<void> {
-  const before = await getCloudAccount(db);
+  const isKnown =
+    (await getCloudAccount(db)) === email && (await getCloudProblem(db)) !== 'accessLost';
   await writeTx(db, async (tx) => {
     if (email === null) return remove(tx, KEYS.account);
     await put(tx, KEYS.account, email);
     await remove(tx, KEYS.problem);
-    if (email !== before) await remove(tx, KEYS.arrived);
+    if (!isKnown) await remove(tx, KEYS.arrived);
   });
 }
 

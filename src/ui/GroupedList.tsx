@@ -272,6 +272,14 @@ export function ChoiceRow({
   const iconScale = useIconScale();
   const { fontScale } = useWindowDimensions();
   const name = labelNote ? `${label} ${labelNote}` : label;
+  const nameColor = disabled ? colors.textSecondary : colors.text;
+  // On lines of its own, or it would get the line height of the larger name.
+  const noteBelow = labelNote !== undefined && fontScale > MAX_NOTE_SCALE;
+  const noteScale = MAX_NOTE_SCALE / fontScale;
+  const noteStyle = {
+    fontSize: type.body.fontSize * noteScale,
+    lineHeight: type.body.lineHeight * noteScale,
+  };
   const markByName = fontScale > MARK_CENTRED_UP_TO;
   // As high as the first line of the name.
   const markStyle = markByName && [styles.mark, { height: type.body.lineHeight * fontScale }];
@@ -308,19 +316,10 @@ export function ChoiceRow({
         </View>
       )}
       <View style={styles.fill}>
-        <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
-          {label}
-          {labelNote ? (
-            <>
-              {' '}
-              <Text
-                style={{ fontSize: type.body.fontSize * Math.min(1, MAX_NOTE_SCALE / fontScale) }}
-              >
-                {labelNote}
-              </Text>
-            </>
-          ) : null}
-        </Text>
+        <Text style={[type.body, { color: nameColor }]}>{noteBelow ? label : name}</Text>
+        {noteBelow ? (
+          <Text style={[type.body, noteStyle, { color: nameColor }]}>{labelNote}</Text>
+        ) : null}
         {description ? (
           <Text style={[type.callout, { color: colors.textSecondary }]}>{description}</Text>
         ) : null}
