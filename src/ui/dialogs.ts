@@ -9,6 +9,8 @@ interface ConfirmOptions {
   message?: string;
   /** The verb, e.g. "Delete"; never "OK". */
   confirmLabel: string;
+  /** "Cancel" when left out. */
+  cancelLabel?: string;
   destructive?: boolean;
 }
 
@@ -17,6 +19,7 @@ export function confirm({
   title,
   message,
   confirmLabel,
+  cancelLabel = t('common.cancel'),
   destructive = false,
 }: ConfirmOptions): Promise<boolean> {
   if (destructive) haptic('warning');
@@ -25,7 +28,7 @@ export function confirm({
       title,
       message,
       [
-        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: cancelLabel, style: 'cancel', onPress: () => resolve(false) },
         {
           text: confirmLabel,
           style: destructive ? 'destructive' : 'default',

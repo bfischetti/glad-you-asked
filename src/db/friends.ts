@@ -1,5 +1,6 @@
 import { lastInTouch } from '@/domain/lastInTouch';
 import type { LocalDate } from '@/domain/localDate';
+import { tidyText } from '@/domain/tidyText';
 
 import { appDeps, type RepoDeps } from './deps';
 import { writeTx, type SqlDatabase } from './tx';
@@ -72,18 +73,13 @@ export async function getFriend(
   return row ? toItem(row, now) : null;
 }
 
-/** Name as stored: trimmed, inner whitespace collapsed. */
-function tidyName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ');
-}
-
 /** Creates a Friend. Two Friends may share a name. */
 export async function addFriend(
   db: SqlDatabase,
   name: string,
   deps: RepoDeps = appDeps,
 ): Promise<FriendListItem> {
-  const tidy = tidyName(name);
+  const tidy = tidyText(name);
   if (tidy === '') throw new Error('A Friend needs a name.');
   const id = deps.newId();
   await writeTx(db, (tx) =>

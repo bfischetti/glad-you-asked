@@ -54,7 +54,11 @@ export function ModalHeader({ title, titleA11y, onClose, action }: ModalHeaderPr
           onPress={action.onPress}
           hitSlop={theme.space.sm}
           testID={action.testID}
-          style={[styles.side, styles.right, { minWidth: theme.size.minTapTarget }]}
+          style={[
+            styles.side,
+            styles.right,
+            { minWidth: theme.size.minTapTarget, opacity: action.disabled ? 0.4 : 1 },
+          ]}
         >
           <AppText color="accentText">{action.label}</AppText>
         </Pressable>
