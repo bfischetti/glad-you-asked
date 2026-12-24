@@ -7,6 +7,7 @@ import {
   type BeforeTiming,
 } from '@/domain/notificationTiming';
 
+import { putBackupPlace, type BackupPlace } from './cloudBackup';
 import { writeTx, type SqlDatabase, type Tx } from './tx';
 
 /** When Meetup notifications fire, ready for the rules in `src/domain/notificationTiming.ts`. */
@@ -204,13 +205,22 @@ export async function switchToNewPhrase(
 /**
  * With a restored notebook: backups are on in `mode`, without a Snapshot yet. If the app is killed
  * before the first one, the next automatic one makes it. The unfinished phrase, if there is one,
- * is in use from now on.
+ * is in use from now on. `place` is null to leave where they are saved as it is.
  */
 export async function putRestoredBackups(
   tx: Tx,
-  { mode, slot }: { readonly mode: BackupMode; readonly slot: PhraseSlot | null },
+  {
+    mode,
+    slot,
+    place,
+  }: {
+    readonly mode: BackupMode;
+    readonly slot: PhraseSlot | null;
+    readonly place: BackupPlace | null;
+  },
 ): Promise<void> {
   await put(tx, BACKUP_MODE_KEY, mode);
+  if (place) await putBackupPlace(tx, place);
   await remove(tx, LAST_SNAPSHOT_KEY);
   await remove(tx, SNAPSHOT_FAILED_KEY);
   if (slot) await put(tx, PHRASE_SLOT_KEY, slot);

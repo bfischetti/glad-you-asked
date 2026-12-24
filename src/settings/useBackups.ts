@@ -7,6 +7,8 @@ import { localBackupTarget } from '@/backup/localBackupTarget';
 import { getBackupMode, getLastSnapshotAt, getSnapshotFailedAt } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
 
+import { readCloudState } from './cloudState';
+
 /** Reads on focus, and again whenever the backups change. Undefined until the first read. */
 function useLive<T>(read: (db: SqlDatabase) => Promise<T>) {
   const db = useSQLiteContext();
@@ -28,7 +30,7 @@ function useLive<T>(read: (db: SqlDatabase) => Promise<T>) {
   return { value, refresh };
 }
 
-/** Whether backups are on, how they are written, and if the last one failed or a phrase is stored. */
+/** Whether backups are on, how and where they are saved, and if the last one failed or a phrase is stored. */
 export function useBackupState() {
   return useLive(backupState);
 }
@@ -40,7 +42,12 @@ async function backupState(db: SqlDatabase) {
     hasRecoveryPhrase(db),
   ]);
   // While backups are off nothing will try again, so an old failure says nothing.
-  return { mode, hasPhrase, failedAt: mode === null ? null : failedAt };
+  return {
+    mode,
+    hasPhrase,
+    failedAt: mode === null ? null : failedAt,
+    cloud: await readCloudState(db, mode),
+  };
 }
 
 /** What is stored on this phone. */
