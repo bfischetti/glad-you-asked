@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { driveBackupTarget } from '../driveBackupTarget';
-import { DriveError } from '../driveError';
+import { CloudError } from '../../cloudError';
 import { FakeDrive, problem } from '../fakeDrive';
 
 const OLD = 'glad-you-asked-20261220-080000.gyasnap';
@@ -10,7 +10,7 @@ let drive: FakeDrive;
 let tokens: string[];
 const forgetToken = jest.fn(async () => void tokens.shift());
 const accessToken = jest.fn(async () => tokens[0]!);
-const target = () => driveBackupTarget({ accessToken, forgetToken }, 'this-phone', drive.fetch);
+const target = () => driveBackupTarget({ accessToken, forgetToken }, drive.fetch);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -32,29 +32,19 @@ it('stores a file in the app’s own folder and gives the same bytes back', asyn
 
 it('lists Snapshots from every page, and nothing else', async () => {
   drive.pageSize = 1;
-  drive.add(OLD, 'old-phone');
-  drive.add('settings.json', 'this-phone');
-  await target().upload(NEW, new Uint8Array([1]));
+  [OLD, 'settings.json', NEW].forEach((name) => drive.add(name));
   expect(await target().listBackups()).toEqual([
-    { name: OLD, createdAt: new Date('2026-12-20T08:00:00Z'), own: false },
-    { name: NEW, createdAt: new Date('2026-12-24T09:15:00Z'), own: true },
+    { name: OLD, createdAt: new Date('2026-12-20T08:00:00Z') },
+    { name: NEW, createdAt: new Date('2026-12-24T09:15:00Z') },
   ]);
 });
 
 it('deletes only the file with that name, and any copy of it', async () => {
   // An upload whose answer was lost can leave a second file with the same name.
-  [OLD, NEW, OLD].forEach((name) => drive.add(name, 'this-phone'));
+  [OLD, NEW, OLD].forEach((name) => drive.add(name));
   expect(await target().listBackups()).toHaveLength(2);
   await target().delete(OLD);
   expect(drive.files.map(({ name }) => name)).toEqual([NEW]);
-});
-
-it('never deletes what another phone made', async () => {
-  drive.add(OLD, 'old-phone');
-  drive.add(NEW);
-  await target().delete(OLD);
-  await target().delete(NEW);
-  expect(drive.files).toHaveLength(2);
 });
 
 it('gets a new token when Google refuses the old one', async () => {
@@ -92,7 +82,7 @@ it('tells no connection from an answer that makes no sense', async () => {
 });
 
 it('passes on that nobody is signed in, and sends nothing', async () => {
-  accessToken.mockRejectedValueOnce(new DriveError('accessLost', 'not signed in'));
+  accessToken.mockRejectedValueOnce(new CloudError('accessLost', 'not signed in'));
   await expect(target().listBackups()).rejects.toMatchObject({ problem: 'accessLost' });
   accessToken.mockRejectedValueOnce(new Error('NETWORK_ERROR'));
   await expect(target().listBackups()).rejects.toMatchObject({ problem: 'failed' });
@@ -116,6 +106,18 @@ it('never puts the token or Google’s answer in an error', async () => {
       () => new Error('It should have failed'),
       (reason) => reason,
     );
-  expect(error).toBeInstanceOf(DriveError);
+  expect(error).toBeInstanceOf(CloudError);
   expect(`${error.message} ${JSON.stringify(error)}`).not.toMatch(/token-1|secret-answer/);
+});
+
+it('stops an upload that is no longer wanted', async () => {
+  const abort = new AbortController();
+  drive.next = ({ signal }) =>
+    new Promise((_, reject) => {
+      signal!.addEventListener('abort', () => reject(signal!.reason));
+      abort.abort();
+    });
+  await expect(target().upload(NEW, new Uint8Array([1]), abort.signal)).rejects.toMatchObject({
+    problem: 'offline',
+  });
 });

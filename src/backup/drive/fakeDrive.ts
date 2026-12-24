@@ -1,6 +1,6 @@
 /** For tests: Google Drive's side of `driveBackupTarget`, in memory. */
 export class FakeDrive {
-  files: { id: string; name: string; bytes: Uint8Array<ArrayBuffer>; phone?: string }[] = [];
+  files: { id: string; name: string; bytes: Uint8Array<ArrayBuffer> }[] = [];
   /** Tokens that work. */
   valid = new Set(['token-1']);
   pageSize = 100;
@@ -9,8 +9,8 @@ export class FakeDrive {
   next: ((init: RequestInit) => Promise<Response>) | null = null;
   private lastId = 0;
 
-  add(name: string, phone?: string, bytes = new Uint8Array([1])) {
-    this.files.push({ id: `id/${++this.lastId}`, name, bytes, phone });
+  add(name: string, bytes = new Uint8Array([1])) {
+    this.files.push({ id: `id/${++this.lastId}`, name, bytes });
   }
 
   readonly fetch = (async (input: string, init: RequestInit = {}) => {
@@ -26,9 +26,9 @@ export class FakeDrive {
     if (!this.valid.has(token)) return problem(401, 'authError');
 
     if (method === 'POST' && url.pathname === '/upload/drive/v3/files') {
-      const { name, parents, appProperties, bytes } = parse(init);
+      const { name, parents, bytes } = parse(init);
       if (parents?.[0] !== 'appDataFolder') return problem(403, 'insufficientFilePermissions');
-      this.add(name, appProperties?.phone, bytes);
+      this.add(name, bytes);
       return Response.json({ id: this.files.at(-1)!.id });
     }
     if (method === 'GET' && url.pathname === '/drive/v3/files') {
@@ -39,11 +39,7 @@ export class FakeDrive {
       const from = Number(url.searchParams.get('pageToken') ?? 0);
       const to = from + this.pageSize;
       return Response.json({
-        files: this.files.slice(from, to).map(({ id, name, phone }) => ({
-          id,
-          name,
-          ...(phone && { appProperties: { phone } }),
-        })),
+        files: this.files.slice(from, to).map(({ id, name }) => ({ id, name })),
         ...(to < this.files.length && { nextPageToken: String(to) }),
       });
     }
@@ -66,7 +62,6 @@ export const problem = (status: number, reason: string): Response =>
 function parse(init: RequestInit): {
   name: string;
   parents?: string[];
-  appProperties?: { phone?: string };
   bytes: Uint8Array<ArrayBuffer>;
 } {
   const type = new Headers(init.headers).get('Content-Type') ?? '';

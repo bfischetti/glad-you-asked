@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import type { DriveAccess } from './driveBackupTarget';
-import { DriveError } from './driveError';
+import { CloudError } from '../cloudError';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
@@ -19,7 +19,7 @@ let configured = false;
 
 /** Loaded when first needed: the iPhone app doesn't contain it, and loading it there throws. */
 function google() {
-  if (!isDriveOffered()) throw new DriveError('failed', 'not in this build');
+  if (!isDriveOffered()) throw new CloudError('failed', 'not in this build');
   const { GoogleSignin } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Jest can't run import()
     require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
@@ -39,7 +39,7 @@ export type GoogleConnection =
   /** `notAllowed`: signed in, but without allowing the app's folder in Drive. */
   | { readonly result: 'cancelled' | 'notAllowed' };
 
-/** Opens Google's sign-in: only after a tap that asks for it. Rejects with a `DriveError`. */
+/** Opens Google's sign-in: only after a tap that asks for it. Rejects with a `CloudError`. */
 export async function connectGoogle(): Promise<GoogleConnection> {
   const signin = google();
   const answer = await signin.signIn().catch(rethrow);
@@ -64,7 +64,7 @@ const NETWORK_ERROR = '7';
 
 function rethrow(error: unknown): never {
   const offline = (error as { code?: unknown } | null)?.code === NETWORK_ERROR;
-  throw new DriveError(offline ? 'offline' : 'failed', 'signing in did not work');
+  throw new CloudError(offline ? 'offline' : 'failed', 'signing in did not work');
 }
 
 export const googleAccess: DriveAccess = {
@@ -73,7 +73,7 @@ export const googleAccess: DriveAccess = {
     // First, because `getTokens` can open a Google screen when access was taken away.
     const account = await signin.signInSilently().catch(rethrow);
     if (account.type !== 'success' || !account.data.scopes.includes(SCOPE)) {
-      throw new DriveError('accessLost', 'not signed in');
+      throw new CloudError('accessLost', 'not signed in');
     }
     return (await signin.getTokens().catch(rethrow)).accessToken;
   },

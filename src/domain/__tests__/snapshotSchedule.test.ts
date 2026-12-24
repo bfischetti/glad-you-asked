@@ -1,4 +1,6 @@
 import {
+  cloudFileName,
+  phoneOfCloudFile,
   shouldSnapshot,
   snapshotFileName,
   snapshotsToDelete,
@@ -111,4 +113,20 @@ describe('snapshotTimeFromName', () => {
     'my glad-you-asked-20261223-100000.gyasnap',
     'glad-you-asked-20261399-100000.gyasnap',
   ])('is null for "%s"', (name) => expect(snapshotTimeFromName(name)).toBeNull());
+});
+
+describe('names in the cloud', () => {
+  it.each(['glad-you-asked-20261224-091500.gyasnap', 'glad-you-asked-20261224-091500-2.gyasnap'])(
+    'say which phone made %s, and when',
+    (name) => {
+      const cloudName = cloudFileName(name, '0a1b2c3d');
+      expect(phoneOfCloudFile(cloudName)).toEqual({ phone: '0a1b2c3d', name });
+      expect(snapshotTimeFromName(cloudName)).toEqual(new Date('2026-12-24T09:15:00Z'));
+    },
+  );
+
+  it('belong to nobody known without an ID', () => {
+    expect(phoneOfCloudFile('glad-you-asked-20261224-091500.gyasnap')).toBeNull();
+    expect(phoneOfCloudFile('notes-p0a1b2c3d.gyasnap')).toBeNull();
+  });
 });

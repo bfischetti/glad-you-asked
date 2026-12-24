@@ -1,0 +1,144 @@
+import type { CloudProblem } from '@/backup/cloudError';
+import { snapshotTimeFromName } from '@/domain/snapshotSchedule';
+
+import type { BackupMode } from './settings';
+import { writeTx, type SqlDatabase, type Tx } from './tx';
+
+/** A Snapshot on this phone that is to be copied to the cloud. */
+export interface WaitingCopy {
+  readonly name: string;
+  readonly mode: BackupMode;
+  /** When the oldest Snapshot was made that hasn't been copied, nor any after it. */
+  readonly since: Date;
+}
+
+/** The newest Snapshot that has arrived in the cloud. */
+export interface ArrivedCopy {
+  readonly at: Date;
+  readonly mode: BackupMode;
+}
+
+// About this phone, so not in NOTEBOOK_SETTINGS: a restore must not start sending backups away.
+const KEYS = {
+  place: 'backup_place',
+  phone: 'backup_phone_id',
+  waiting: 'backup_cloud_waiting',
+  arrived: 'backup_cloud_arrived',
+  problem: 'backup_cloud_problem',
+  unsettled: 'backup_cloud_unsettled',
+} as const;
+
+/** Whether the owner chose to copy backups to their cloud. Never true until they did. */
+export async function copiesToCloud(db: SqlDatabase): Promise<boolean> {
+  return (await read(db, KEYS.place)) === 'cloud';
+}
+
+export async function chooseCloud(db: SqlDatabase): Promise<void> {
+  await writeTx(db, (tx) => put(tx, KEYS.place, 'cloud'));
+}
+
+/** Nothing waits any more either. What has arrived is still there, so that stays known. */
+export async function choosePhoneOnly(db: SqlDatabase): Promise<void> {
+  await writeTx(db, async (tx) => {
+    for (const key of [KEYS.place, KEYS.waiting, KEYS.problem]) await remove(tx, key);
+  });
+}
+
+/** This install's ID in the cloud: random, and made when first needed. */
+export async function getPhoneId(db: SqlDatabase, random: () => string): Promise<string> {
+  await writeTx(db, (tx) =>
+    tx.runAsync('INSERT OR IGNORE INTO setting (key, value) VALUES (?, ?)', [KEYS.phone, random()]),
+  );
+  return (await read(db, KEYS.phone))!;
+}
+
+export async function getWaitingCopy(db: SqlDatabase): Promise<WaitingCopy | null> {
+  const stored = await readJson<{ name: string; mode: BackupMode; since: string }>(
+    db,
+    KEYS.waiting,
+  );
+  return stored && { ...stored, since: new Date(stored.since) };
+}
+
+/** Only the newest waits: it holds everything the ones before it did. */
+export async function setWaitingCopy(
+  db: SqlDatabase,
+  { name, mode, at }: { readonly name: string; readonly mode: BackupMode; readonly at: Date },
+): Promise<void> {
+  const since = (await getWaitingCopy(db))?.since ?? at;
+  await writeTx(db, (tx) => put(tx, KEYS.waiting, JSON.stringify({ name, mode, since })));
+}
+
+export async function forgetWaitingCopy(db: SqlDatabase, name: string): Promise<void> {
+  if ((await getWaitingCopy(db))?.name !== name) return;
+  await writeTx(db, (tx) => remove(tx, KEYS.waiting));
+}
+
+export async function getArrivedCopy(db: SqlDatabase): Promise<ArrivedCopy | null> {
+  const stored = await readJson<{ at: string; mode: BackupMode }>(db, KEYS.arrived);
+  return stored && { ...stored, at: new Date(stored.at) };
+}
+
+/** It is in the cloud and may stay there. A newer one may be waiting by now. */
+export async function setArrivedCopy(
+  db: SqlDatabase,
+  { name, ...arrived }: ArrivedCopy & { readonly name: string },
+): Promise<void> {
+  const waiting = await getWaitingCopy(db);
+  await writeTx(db, async (tx) => {
+    await put(tx, KEYS.arrived, JSON.stringify(arrived));
+    await remove(tx, KEYS.unsettled);
+    await remove(tx, KEYS.problem);
+    if (waiting?.name === name) await remove(tx, KEYS.waiting);
+    else if (waiting) {
+      await put(
+        tx,
+        KEYS.waiting,
+        JSON.stringify({ ...waiting, since: snapshotTimeFromName(waiting.name) }),
+      );
+    }
+  });
+}
+
+/** Why the last copy didn't arrive; null once one has. */
+export async function getCloudProblem(db: SqlDatabase): Promise<CloudProblem | null> {
+  return ((await read(db, KEYS.problem)) as CloudProblem | undefined) ?? null;
+}
+
+export async function setCloudProblem(db: SqlDatabase, problem: CloudProblem): Promise<void> {
+  await writeTx(db, (tx) => put(tx, KEYS.problem, problem));
+}
+
+/**
+ * A file that may be in the cloud although nobody knows yet whether it should. Noted before it is
+ * sent, so that it can still be taken back if the app is killed on the way.
+ */
+export async function getUnsettledFile(db: SqlDatabase): Promise<string | null> {
+  return (await read(db, KEYS.unsettled)) ?? null;
+}
+
+export async function setUnsettledFile(db: SqlDatabase, cloudName: string | null): Promise<void> {
+  await writeTx(db, (tx) =>
+    cloudName === null ? remove(tx, KEYS.unsettled) : put(tx, KEYS.unsettled, cloudName),
+  );
+}
+
+async function put(tx: Tx, key: string, value: string): Promise<void> {
+  await tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [key, value]);
+}
+
+async function remove(tx: Tx, key: string): Promise<void> {
+  await tx.runAsync('DELETE FROM setting WHERE key = ?', [key]);
+}
+
+async function read(db: SqlDatabase, key: string): Promise<string | undefined> {
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM setting WHERE key = ?', [
+    key,
+  ]);
+  return row?.value;
+}
+
+async function readJson<T>(db: SqlDatabase, key: string): Promise<T | null> {
+  const stored = await read(db, key);
+  return stored === undefined ? null : (JSON.parse(stored) as T);
+}

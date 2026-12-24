@@ -46,7 +46,8 @@ export function snapshotFileName(createdAt: Date, taken: readonly string[] = [])
   return name;
 }
 
-const FILE_NAME = /^glad-you-asked-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)(?:-\d+)?\.gyasnap$/;
+const FILE_NAME =
+  /^glad-you-asked-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)(?:-\d+)?(?:-p([0-9a-f]{8}))?\.gyasnap$/;
 
 /** When a Snapshot was taken, to the second, from its file name. Null for any other file. */
 export function snapshotTimeFromName(name: string): Date | null {
@@ -55,4 +56,21 @@ export function snapshotTimeFromName(name: string): Date | null {
   const [, year, month, day, hours, minutes, seconds] = match;
   const time = new Date(`${year}-${month}-${day}T${hours}:${minutes}:${seconds}.000Z`);
   return Number.isNaN(time.getTime()) ? null : time;
+}
+
+/**
+ * What a Snapshot is called in the owner's cloud, where several phones keep theirs. `phone` is a
+ * random ID for this install, 8 hex digits.
+ */
+export const cloudFileName = (name: string, phone: string): string =>
+  name.replace(/\.gyasnap$/, `-p${phone}.gyasnap`);
+
+/** Which phone made a file in the cloud, and its name there. Null if the name doesn't say. */
+export function phoneOfCloudFile(
+  cloudName: string,
+): { readonly phone: string; readonly name: string } | null {
+  const phone = FILE_NAME.exec(cloudName)?.[7];
+  return phone === undefined
+    ? null
+    : { phone, name: cloudName.replace(`-p${phone}.gyasnap`, '.gyasnap') };
 }
