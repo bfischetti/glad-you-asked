@@ -73,3 +73,72 @@ moved to a later day has nothing to remember yet. Release builds just go Home.
 xcrun simctl openurl booted 'gladyouasked://dev/notify?kind=before&seconds=10'
 adb shell "am start -a android.intent.action.VIEW -d 'gladyouasked://dev/notify?kind=before&seconds=10'"
 ```
+
+## Releasing a preview
+
+Builds for real phones are made by [EAS Build](https://docs.expo.dev/build/introduction/), with the
+profiles in `eas.json`. **None has been made yet**: the accounts below come first.
+
+| Profile | Android | iPhone |
+| --- | --- | --- |
+| `development` | Dev build (APK) by link; needs Metro | Dev build by link, only for iPhones registered with `eas device:create` |
+| `preview` | APK by link | TestFlight |
+| `production` | App bundle for the Play Store | App Store. Out of scope for now |
+
+All three have the same app ID, so a phone holds one at a time, and they share its notebook. Export
+a backup before changing from one to another: if the phone refuses to update the app, it has to be
+deleted first, and its notebook and backups go with it.
+
+```sh
+npm install --global eas-cli
+eas login
+eas build --profile preview --platform android              # prints a link to the APK
+eas build --profile preview --platform ios --auto-submit    # uploads to TestFlight
+```
+
+EAS counts the build number up by itself for `preview` and `production`. The version people see is
+`version` in `app.json`; change it by hand.
+
+### What the owner must fill in
+
+The app IDs are already set in `app.json`: `com.bfischetti.gladyouasked` on both platforms. They
+can't change after the first upload to a store. None of the values below is a secret, but keys,
+keystores and passwords never go in the repo: EAS keeps them.
+
+| What | Where it goes | How to get it |
+| --- | --- | --- |
+| Expo account | `owner` and `extra.eas.projectId` in `app.json` | Run `eas init`, which writes both |
+| Apple team ID (#42) | `submit.preview.ios.appleTeamId` in `eas.json` | Apple Developer → Membership details: 10 letters and digits |
+| TestFlight app ID (#42) | `submit.preview.ios.ascAppId` in `eas.json` | Make the app in App Store Connect, then App Information → Apple ID: only digits |
+| iCloud container (#42) | `extra.icloudContainerId` in `app.json` | Apple Developer → Identifiers: make `iCloud.com.bfischetti.gladyouasked`, turn on iCloud for the app ID and assign the container |
+| Google client ID (#43) | `extra.googleClientId` in `app.json` | Google Cloud → Clients: the ID of a **Web application** client. See below |
+
+The two in `extra` can wait: until they are set, the app doesn't mention iCloud or Google Drive.
+
+**Google Drive (Android).** In one Google Cloud project:
+
+1. Turn on the Google Drive API.
+2. Set up the consent screen with only the `drive.appdata` scope, and set the publishing status to
+   **In production**. In "Testing", [Google ends access after 7
+   days](https://support.google.com/cloud/answer/15549945): backups would stop reaching Google Drive
+   every week until someone taps Reconnect. In production, no list of test users is needed, also
+   not for a second Google account. Anyone who signed in during "Testing" has to sign in again.
+   Google lists this scope as [non-sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth),
+   which needs only its basic verification; check in the console what it asks for.
+3. Make an **Android** client for the package `com.bfischetti.gladyouasked` for each key that signs
+   the app. These IDs aren't copied anywhere, but signing in fails without them.
+   - Builds from `expo run:android`: SHA-1
+     `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`, the debug key every Expo
+     project has.
+   - Builds from EAS: the "SHA1 Fingerprint" that `eas credentials --platform android` shows, after
+     the first build.
+4. Make a **Web application** client, and put its ID in `extra.googleClientId`.
+
+**Encryption question (iPhone).** The first iPhone build asks whether the app only uses standard or
+exempt encryption, for Apple's export rules. The app encrypts backups itself, so read
+[Apple's explanation](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)
+first. The owner decides; the answer goes in `app.json`.
+
+**Before the first TestFlight build with iCloud:** `plugins/withICloudBackups.js` doesn't yet set
+the iCloud environment (`com.apple.developer.icloud-container-environment`), which EAS reads when it
+exports the app. Check with a real build whether it is needed.
