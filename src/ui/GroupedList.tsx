@@ -177,6 +177,10 @@ export function SwitchRow({
   testID?: string;
 }) {
   const { colors, type, space, size } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const minHeight = isIos ? size.minTapTarget : size.rowMinHeight;
+  // Centred on a label of one line; level with the first line of a longer one.
+  const switchHeight = Math.max(minHeight - 2 * space.sm, type.body.lineHeight * fontScale);
   return (
     <Pressable
       testID={testID}
@@ -189,7 +193,7 @@ export function SwitchRow({
       style={({ pressed }) => [
         styles.switchRow,
         {
-          minHeight: isIos ? size.minTapTarget : size.rowMinHeight,
+          minHeight,
           paddingHorizontal: space.lg,
           paddingVertical: space.sm,
           gap: space.md,
@@ -206,8 +210,15 @@ export function SwitchRow({
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
+          testID={testID && `${testID}-control`}
+          style={[styles.switchControl, { height: switchHeight }]}
         >
-          <Switch value={on} trackColor={{ true: colors.accent }} />
+          <Switch
+            value={on}
+            trackColor={{ true: colors.accent }}
+            // iOS always has a white one.
+            thumbColor={isIos || !on ? undefined : colors.onAccent}
+          />
         </View>
       )}
     </Pressable>
@@ -258,7 +269,7 @@ export function ChoiceRow({
         <Ionicons
           name={checked ? 'radio-button-on' : 'radio-button-off'}
           size={size.icon * iconScale}
-          color={checked ? colors.accent : colors.borderStrong}
+          color={disabled ? colors.border : checked ? colors.accent : colors.borderStrong}
         />
       )}
       <View style={styles.fill}>
@@ -280,9 +291,9 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
-  // The switch stays level with the first line when the label wraps.
   switchRow: { flexDirection: 'row', alignItems: 'flex-start' },
   switchLabel: { alignSelf: 'center' },
+  switchControl: { justifyContent: 'center' },
   // Wraps the value under the label when they don't fit side by side.
   iosContent: {
     flex: 1,
