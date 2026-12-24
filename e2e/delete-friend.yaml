@@ -1,0 +1,103 @@
+# Delete a Friend who has a Note, a Meetup of their own and one with someone else. Cancelling
+# changes nothing. After deleting, only the shared Meetup is left, without them.
+# Run: maestro test -e METRO_PORT=<port> e2e/delete-friend.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Marta
+- inputText: 'Ask about Rome #followup'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: 'Marta, in touch today'
+    timeout: 10000
+
+# A Meetup with only Marta.
+- tapOn:
+    id: plan-meetup
+- extendedWaitUntil:
+    visible:
+      id: meetup-search
+    timeout: 10000
+- tapOn:
+    id: meetup-search
+- inputText: Marta
+- tapOn: 'Marta, .*'
+- tapOn:
+    id: meetup-save
+# The first Meetup asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Marta'
+    timeout: 10000
+
+# One with Marta and Ben.
+- tapOn: Plan a meetup
+- extendedWaitUntil:
+    visible:
+      id: meetup-search
+    timeout: 10000
+- tapOn:
+    id: meetup-search
+- inputText: Marta
+- tapOn: 'Marta, .*'
+- tapOn:
+    id: meetup-search
+- inputText: Ben
+- tapOn: Add “Ben”
+- tapOn:
+    id: meetup-save
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Marta and Ben'
+    timeout: 10000
+
+# Cancelling changes nothing.
+- tapOn: 'Marta, in touch today'
+- extendedWaitUntil:
+    visible:
+      id: brief-more
+    timeout: 10000
+- tapOn:
+    id: brief-more
+- takeScreenshot: delete-friend-menu
+- tapOn: (?i)Delete
+- extendedWaitUntil:
+    visible: Delete Marta and 1 note\?
+    timeout: 10000
+- assertVisible: (?s).*They'll be removed from 2 upcoming meetups\.
+- takeScreenshot: delete-friend-confirm
+- tapOn: (?i)Cancel
+- assertVisible: Ask about Rome
+
+- tapOn:
+    id: brief-more
+- tapOn: (?i)Delete
+- extendedWaitUntil:
+    visible: Delete Marta and 1 note\?
+    timeout: 10000
+- tapOn: (?i)Delete
+- extendedWaitUntil:
+    visible: Marta deleted
+    timeout: 10000
+- assertVisible: '(Today|Tomorrow), .*, Ben'
+- assertNotVisible: '.*Marta(,| and).*'
+- takeScreenshot: delete-friend-home
+
+# Gone for good, also after a restart.
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: '(Today|Tomorrow), .*, Ben'
+    timeout: 60000
+- assertNotVisible: '.*Marta.*'
+- assertNotVisible: 'Show archived.*'

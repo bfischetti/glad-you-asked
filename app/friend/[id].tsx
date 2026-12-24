@@ -10,7 +10,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -33,8 +33,9 @@ import { RelationRow } from '@/ui/brief/RelationRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
 import { useBrief } from '@/ui/brief/useBrief';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
-import { showMenu } from '@/ui/dialogs';
+import { showMenu, type MenuItem } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
+import { HeaderMenu } from '@/ui/HeaderMenu';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
@@ -42,6 +43,7 @@ import { useSnackbar } from '@/ui/SnackbarHost';
 import { haptic } from '@/ui/haptics';
 import { TextButton } from '@/ui/TextButton';
 import { useArchiveFriend } from '@/ui/useArchiveFriend';
+import { useDeleteFriend } from '@/ui/useDeleteFriend';
 import { useDeleteNote } from '@/ui/useDeleteNote';
 import { relationRoute } from '@/ui/relationRoute';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
@@ -52,7 +54,7 @@ const HIGHLIGHT_MS = 2000;
 
 /**
  * The Brief (docs/design/screens/04): open Follow-ups, open Situations, Relations, recent Notes.
- * Delete in the ⋯ menu (#29) and the Tag filter (#20) come later.
+ * The Tag filter (#20) comes later.
  */
 export default function BriefScreen() {
   const {
@@ -66,6 +68,7 @@ export default function BriefScreen() {
   const { data, problem, lingering, refresh, setDone } = useBrief(id);
   const { archive, unarchive } = useArchiveFriend();
   const showSnackbar = useSnackbar();
+  const deleteFriend = useDeleteFriend();
   const deleteNote = useDeleteNote();
   /** Hides the latest "Follow-up done · Undo". */
   const hideUndo = useRef(() => {});
@@ -95,6 +98,9 @@ export default function BriefScreen() {
   const onArchive = async () => {
     if (await archive({ id, name })) router.dismissTo('/');
   };
+  const onDelete = async () => {
+    if (await deleteFriend({ id, name })) router.dismissTo('/');
+  };
   const onUnarchive = () => void unarchive({ id, name });
 
   const onDeleteNote = async (noteId: string) => {
@@ -111,16 +117,16 @@ export default function BriefScreen() {
       },
     ]);
 
-  const onMore = () =>
-    showMenu(name, [
-      {
-        label: t('brief.menu.rename'),
-        onPress: () => router.push({ pathname: '/friend/[id]/rename', params: { id } }),
-      },
-      data?.friend.archived
-        ? { label: t('brief.menu.unarchive'), onPress: onUnarchive }
-        : { label: t('brief.menu.archive'), onPress: () => void onArchive() },
-    ]);
+  const menuItems: MenuItem[] = [
+    {
+      label: t('brief.menu.rename'),
+      onPress: () => router.push({ pathname: '/friend/[id]/rename', params: { id } }),
+    },
+    data?.friend.archived
+      ? { label: t('brief.menu.unarchive'), onPress: onUnarchive }
+      : { label: t('brief.menu.archive'), onPress: () => void onArchive() },
+    { label: t('brief.menu.delete'), destructive: true, onPress: () => void onDelete() },
+  ];
 
   const header = (
     <Stack.Screen
@@ -129,7 +135,9 @@ export default function BriefScreen() {
         title: '',
         headerBackTitle: t(from === 'archived' ? 'archived.title' : 'common.home'),
         headerRight:
-          data && problem !== 'notFound' ? () => <MoreButton onPress={onMore} /> : undefined,
+          data && problem !== 'notFound'
+            ? () => <HeaderMenu testID="brief-more" title={name} items={menuItems} />
+            : undefined,
       }}
     />
   );
@@ -194,26 +202,6 @@ export default function BriefScreen() {
         </View>
       </SafeAreaView>
     </View>
-  );
-}
-
-function MoreButton({ onPress }: { onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      testID="brief-more"
-      accessibilityRole="button"
-      accessibilityLabel={t('common.more')}
-      onPress={onPress}
-      android_ripple={{ color: theme.colors.surfacePressed, borderless: true }}
-      style={[styles.more, { width: theme.size.minTapTarget, height: theme.size.minTapTarget }]}
-    >
-      <Ionicons
-        name={Platform.OS === 'ios' ? 'ellipsis-horizontal-circle-outline' : 'ellipsis-vertical'}
-        size={theme.size.icon}
-        color={theme.colors.text}
-      />
-    </Pressable>
   );
 }
 
@@ -508,7 +496,6 @@ function ArchivedBanner({ name, onUnarchive }: { name: string; onUnarchive: () =
 }
 
 const styles = StyleSheet.create({
-  more: { alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'center' },
   stacked: { alignItems: 'flex-start' },
