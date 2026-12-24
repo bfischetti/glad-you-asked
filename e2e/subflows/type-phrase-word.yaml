@@ -1,0 +1,15 @@
+# On step 2 of a new Recovery phrase: type word ${N} if it is one of the three asked for.
+appId: com.bfischetti.gladyouasked
+---
+- runFlow:
+    when:
+      visible:
+        id: phrase-check-${N}
+    commands:
+      - tapOn:
+          id: phrase-check-${N}
+      - inputText: ${output['word' + N]}
+      # Closes the keyboard, which can cover the next field.
+      - tapOn:
+          text: Check your words
+          optional: true

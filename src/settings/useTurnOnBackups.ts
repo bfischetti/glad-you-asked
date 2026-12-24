@@ -1,23 +1,21 @@
-import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 
-import { turnOnPlainBackups } from '@/backup/backups';
-import { localBackupTarget } from '@/backup/localBackupTarget';
 import { t } from '@/i18n';
-import { confirm } from '@/ui/dialogs';
 import { haptic } from '@/ui/haptics';
 import { useSnackbar } from '@/ui/SnackbarHost';
 
-/** Turns on Not encrypted backups, after a warning, and goes back to Settings → Backup. */
-export function useTurnOnPlainBackups() {
-  const db = useSQLiteContext();
-  const router = useRouter();
+type TurnOn = () => Promise<void>;
+
+/**
+ * Turning backups on, with its spinner and "Try again". `onDone` leaves the screen; it isn't
+ * called if the owner has already left.
+ */
+export function useTurnOnBackups(onDone: () => void) {
   const showSnackbar = useSnackbar();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  /** A ref, not state: a second tap can arrive before the dialog or the spinner shows. */
+  /** A ref, not state: a second tap can arrive before a dialog or the spinner shows. */
   const started = useRef(false);
-  /** The owner can leave while the first backup is made; then there is nothing to go back from. */
+  const lastTry = useRef<TurnOn | null>(null);
   const open = useRef(true);
   useEffect(() => {
     open.current = true;
@@ -26,37 +24,27 @@ export function useTurnOnPlainBackups() {
     };
   }, []);
 
-  /** Without the warning, for "Try again" after it was accepted. */
-  const turnOn = async () => {
-    setState('busy');
+  /** `prepare` can ask the owner first; null means not to go on. */
+  const start = async (prepare: () => Promise<TurnOn | null>) => {
+    if (started.current) return;
+    started.current = true;
     try {
-      await turnOnPlainBackups(db, localBackupTarget);
+      const turnOn = await prepare();
+      if (!turnOn) return;
+      lastTry.current = turnOn;
+      setState('busy');
+      await turnOn();
     } catch {
       haptic('error');
       setState('failed');
       return;
+    } finally {
+      started.current = false;
     }
     haptic('success');
     showSnackbar(t('snackbar.backupsOn'));
-    if (open.current) router.back();
+    if (open.current) onDone();
   };
 
-  const once = async (action: () => Promise<void>) => {
-    if (started.current) return;
-    started.current = true;
-    await action();
-    started.current = false;
-  };
-
-  const confirmAndTurnOn = () =>
-    once(async () => {
-      const accepted = await confirm({
-        title: t('backup.plainConfirm.title'),
-        message: t('backup.plainConfirm.body'),
-        confirmLabel: t('backup.plainConfirm.turnOn'),
-      });
-      if (accepted) await turnOn();
-    });
-
-  return { state, confirmAndTurnOn, retry: () => void once(turnOn) };
+  return { state, start, retry: () => void start(async () => lastTry.current) };
 }

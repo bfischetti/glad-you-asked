@@ -1,0 +1,13 @@
+# On step 1 of a new Recovery phrase: keep word ${N} for the check on step 2.
+appId: com.bfischetti.gladyouasked
+---
+- scrollUntilVisible:
+    element:
+      id: phrase-word-${N}
+    timeout: 10000
+- copyTextFrom:
+    id: phrase-word-${N}
+- runScript:
+    file: ../scripts/keep-phrase-word.js
+    env:
+      N: ${N}

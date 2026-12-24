@@ -19,12 +19,25 @@ interface TextFieldProps extends Omit<TextInputProps, 'onFocus' | 'onBlur' | 'on
   label: string;
   /** Only spoken, when the screen's title already says it. */
   hideLabel?: boolean;
+  /** Spoken instead of the label, when it needs more context. */
+  labelA11y?: string;
+  /** What is wrong with the text: shown below, and part of the spoken label. */
+  error?: string;
   /** Lines visible before it grows. */
   lines?: number;
 }
 
 /** Text wraps, but Return never adds a line. */
-export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }: TextFieldProps) {
+export function TextField({
+  ref,
+  label,
+  labelA11y = label,
+  hideLabel = false,
+  error,
+  lines = 1,
+  multiline = true,
+  ...input
+}: TextFieldProps) {
   const theme = useTheme();
   const form = useContext(FormScrollContext);
   const [focused, setFocused] = useState(false);
@@ -66,8 +79,8 @@ export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }
         returnKeyType="next"
         {...input}
         ref={field}
-        accessibilityLabel={label}
-        multiline
+        accessibilityLabel={error ? `${labelA11y}. ${error}` : labelA11y}
+        multiline={multiline}
         submitBehavior="submit"
         placeholderTextColor={theme.colors.textPlaceholder}
         onFocus={() => {
@@ -97,7 +110,11 @@ export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }
           {
             color: theme.colors.text,
             backgroundColor: theme.colors.surface,
-            borderColor: focused ? theme.colors.accent : theme.colors.borderStrong,
+            borderColor: error
+              ? theme.colors.danger
+              : focused
+                ? theme.colors.accent
+                : theme.colors.borderStrong,
             borderRadius: theme.radius.md,
             minHeight: Math.max(
               theme.size.minTapTarget,
@@ -107,6 +124,11 @@ export function TextField({ ref, label, hideLabel = false, lines = 1, ...input }
           },
         ]}
       />
+      {error ? (
+        <AppText variant="footnote" color="danger" accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      ) : null}
     </View>
   );
 }
