@@ -1,11 +1,12 @@
 /** @jest-environment node */
-import { setItemAsync } from 'expo-secure-store';
+import { getItemAsync, setItemAsync } from 'expo-secure-store';
 
 import { initDatabase } from '@/db';
 import { addFriend, listFriends } from '@/db/friends';
 import { restoreNotebook, SCHEMA_VERSION } from '@/db/notebook';
 import {
   getBackupMode,
+  getLastBackupMode,
   getLastSnapshotAt,
   getSnapshotFailedAt,
   getUnfinishedPhrase,
@@ -20,11 +21,13 @@ import { snapshotFileName, snapshotTimeFromName } from '@/domain/snapshotSchedul
 
 import {
   dropUnfinishedPhrase,
+  hasRecoveryPhrase,
   getRecoveryPhrase,
   onBackupsChanged,
   startWithNewPhrase,
   takeAutomaticSnapshot,
   takePlainSnapshot,
+  turnOffBackups,
   turnOnEncryptedBackups,
   turnOnPlainBackups,
 } from '../backups';
@@ -363,5 +366,75 @@ describe('startWithNewPhrase', () => {
       const { header } = decodeSnapshot(files.get(nameAt(minute))!, deriveSnapshotKey(first));
       expect(header.mode).toBe('encrypted');
     }
+  });
+});
+
+describe('switching mode and turning off', () => {
+  const phrase = generateRecoveryPhrase((length) => new Uint8Array(length).fill(1));
+
+  it('writes new Snapshots in the new mode and leaves the old ones as they were', async () => {
+    const db = await emptyNotebook();
+    const { target, files } = memoryTarget();
+    await turnOnPlainBackups(db, target);
+    const before = Buffer.from(files.get(nameAt(0))!);
+    jest.setSystemTime(minutes(5));
+    await startWithNewPhrase(db, target, phrase);
+    jest.setSystemTime(minutes(10));
+    await turnOnPlainBackups(db, target);
+
+    expect(Buffer.from(files.get(nameAt(0))!)).toEqual(before);
+    const modes = [0, 5, 10].map((minute) => readSnapshotHeader(files.get(nameAt(minute))!).mode);
+    expect(modes).toEqual(['plain', 'encrypted', 'plain']);
+    // Still needed for the encrypted one.
+    expect(await getRecoveryPhrase(db)).toBe(phrase);
+  });
+
+  it('keeps the old mode when the first Snapshot in the new one fails', async () => {
+    const db = await emptyNotebook();
+    const { target } = memoryTarget();
+    await startWithNewPhrase(db, target, phrase);
+    jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
+    await expect(turnOnPlainBackups(db, target)).rejects.toThrow('full');
+    expect(await getBackupMode(db)).toBe('encrypted');
+  });
+
+  it('stops automatic ones when turned off, keeping the phrase and the Snapshots', async () => {
+    const db = await emptyNotebook();
+    const { target, files, names } = memoryTarget();
+    await startWithNewPhrase(db, target, phrase);
+    expect(await getLastBackupMode(db)).toBeNull();
+    const listener = jest.fn();
+    const stop = onBackupsChanged(listener);
+    await turnOffBackups(db);
+    stop();
+    expect(listener).toHaveBeenCalledTimes(1);
+    jest.setSystemTime(minutes(120));
+    await takeAutomaticSnapshot(db, target);
+    expect(names()).toEqual([nameAt(0)]);
+    expect(await getBackupMode(db)).toBeNull();
+    expect(await getLastBackupMode(db)).toBe('encrypted');
+    expect(await hasRecoveryPhrase(db)).toBe(true);
+
+    await turnOnEncryptedBackups(db, target);
+    expect(names()).toEqual([nameAt(0), nameAt(120)]);
+    decodeSnapshot(files.get(nameAt(120))!, deriveSnapshotKey(phrase));
+  });
+
+  it('stays off when turned off while a switch is still going on', async () => {
+    const db = await emptyNotebook();
+    const { target } = memoryTarget();
+    await startWithNewPhrase(db, target, phrase);
+    const switching = turnOnPlainBackups(db, target);
+    await turnOffBackups(db);
+    await switching;
+    expect(await getBackupMode(db)).toBeNull();
+  });
+
+  it('counts a phrase that cannot be read as none', async () => {
+    const db = await emptyNotebook();
+    expect(await hasRecoveryPhrase(db)).toBe(false);
+    await startWithNewPhrase(db, memoryTarget().target, phrase);
+    jest.mocked(getItemAsync).mockRejectedValueOnce(new Error('keychain'));
+    expect(await hasRecoveryPhrase(db)).toBe(false);
   });
 });

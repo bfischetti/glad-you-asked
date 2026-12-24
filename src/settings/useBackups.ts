@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 
-import { onBackupsChanged } from '@/backup/backups';
+import { hasRecoveryPhrase, onBackupsChanged } from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
 import { getBackupMode, getLastSnapshotAt, getSnapshotFailedAt } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
@@ -28,15 +28,19 @@ function useLive<T>(read: (db: SqlDatabase) => Promise<T>) {
   return { value, refresh };
 }
 
-/** Whether backups are on, how they are written, and whether the last one failed. */
+/** Whether backups are on, how they are written, and if the last one failed or a phrase is stored. */
 export function useBackupState() {
   return useLive(backupState);
 }
 
 async function backupState(db: SqlDatabase) {
-  const [mode, failedAt] = await Promise.all([getBackupMode(db), getSnapshotFailedAt(db)]);
+  const [mode, failedAt, hasPhrase] = await Promise.all([
+    getBackupMode(db),
+    getSnapshotFailedAt(db),
+    hasRecoveryPhrase(db),
+  ]);
   // While backups are off nothing will try again, so an old failure says nothing.
-  return { mode, failedAt: mode === null ? null : failedAt };
+  return { mode, hasPhrase, failedAt: mode === null ? null : failedAt };
 }
 
 /** What is stored on this phone. */

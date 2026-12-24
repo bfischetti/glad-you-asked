@@ -110,6 +110,7 @@ describe('while the owner is writing', () => {
     '/relation',
     '/recovery-phrase/new',
     '/recovery-phrase/confirm',
+    '/settings/backup/phrase',
     '/meetup/new',
     '/meetup/m-2/edit',
     '/friend/f-1/rename',

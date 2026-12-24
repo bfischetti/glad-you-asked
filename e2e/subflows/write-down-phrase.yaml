@@ -1,0 +1,105 @@
+# From step 1 of a new Recovery phrase to step 2, with its three words typed.
+appId: com.bfischetti.gladyouasked
+---
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 1
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 2
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 3
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 4
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 5
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 6
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 7
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 8
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 9
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 10
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 11
+- runFlow:
+    file: remember-phrase-word.yaml
+    env:
+      N: 12
+- tapOn:
+    id: phrase-continue
+- extendedWaitUntil:
+    visible: Check your words
+    timeout: 10000
+- tapOn: Check your words
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 1
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 2
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 3
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 4
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 5
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 6
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 7
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 8
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 9
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 10
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 11
+- runFlow:
+    file: type-phrase-word.yaml
+    env:
+      N: 12

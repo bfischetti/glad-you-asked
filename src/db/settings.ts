@@ -69,6 +69,7 @@ export type BackupMode = 'plain' | 'encrypted';
 
 // About this phone, so not in NOTEBOOK_SETTINGS: a restore must not turn backups on or off.
 const BACKUP_MODE_KEY = 'backup_mode';
+const LAST_BACKUP_MODE_KEY = 'backup_last_mode';
 const LAST_SNAPSHOT_KEY = 'backup_last_snapshot_at';
 const SNAPSHOT_FAILED_KEY = 'backup_failed_at';
 const PHRASE_SLOT_KEY = 'recovery_phrase_slot';
@@ -76,12 +77,30 @@ const UNFINISHED_PHRASE_KEY = 'recovery_phrase_unfinished';
 
 /** Null while backups are off, as they are until the owner turns them on. */
 export async function getBackupMode(db: SqlDatabase): Promise<BackupMode | null> {
-  const mode = await read(db, BACKUP_MODE_KEY);
-  return mode === 'plain' || mode === 'encrypted' ? mode : null;
+  return toBackupMode(await read(db, BACKUP_MODE_KEY));
+}
+
+function toBackupMode(stored: string | undefined): BackupMode | null {
+  return stored === 'plain' || stored === 'encrypted' ? stored : null;
 }
 
 export async function setBackupMode(db: SqlDatabase, mode: BackupMode): Promise<void> {
   await write(db, BACKUP_MODE_KEY, mode);
+}
+
+/** Backups are off from now on. The mode is remembered, to suggest it next time. */
+export async function clearBackupMode(db: SqlDatabase): Promise<void> {
+  const mode = await getBackupMode(db);
+  if (mode === null) return;
+  await writeTx(db, async (tx) => {
+    await put(tx, LAST_BACKUP_MODE_KEY, mode);
+    await remove(tx, BACKUP_MODE_KEY);
+  });
+}
+
+/** The mode when backups were last turned off; null if they never were. */
+export async function getLastBackupMode(db: SqlDatabase): Promise<BackupMode | null> {
+  return toBackupMode(await read(db, LAST_BACKUP_MODE_KEY));
 }
 
 /** When the last Snapshot was taken; null before the first. */
