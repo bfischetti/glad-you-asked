@@ -1,18 +1,27 @@
 import { nativeApplicationVersion } from 'expo-application';
+import { getRandomBytes } from 'expo-crypto';
 
 import { exportNotebook } from '@/db/notebook';
 import {
+  forgetUnfinishedPhrase,
   getBackupMode,
   getLastSnapshotAt,
+  getPhraseSlot,
+  getUnfinishedPhrase,
   setBackupMode,
   setLastSnapshotAt,
   setSnapshotFailedAt,
+  setUnfinishedPhrase,
+  switchToNewPhrase,
+  type BackupMode,
 } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
 import { encodePayload } from '@/domain/notebookPayload';
+import { deriveSnapshotKey } from '@/domain/recoveryPhrase';
 import { encodeSnapshot } from '@/domain/snapshot';
 import { shouldSnapshot, snapshotFileName, snapshotsToDelete } from '@/domain/snapshotSchedule';
 
+import { deletePhrase, readPhrase, storePhrase } from './phraseStore';
 import type { BackupTarget } from './target';
 
 const listeners = new Set<() => void>();
@@ -31,8 +40,8 @@ let queue: Promise<unknown> = Promise.resolve();
  * Takes a Not encrypted Snapshot of the notebook, then deletes the oldest beyond the 10 kept.
  * One at a time. Rejects if the Snapshot wasn't stored; the older ones are then untouched.
  */
-export function takeSnapshot(db: SqlDatabase, target: BackupTarget): Promise<void> {
-  return inTurn(() => snapshot(db, target));
+export function takePlainSnapshot(db: SqlDatabase, target: BackupTarget): Promise<void> {
+  return inTurn(() => snapshot(db, target, 'plain'));
 }
 
 /**
@@ -42,17 +51,87 @@ export function takeSnapshot(db: SqlDatabase, target: BackupTarget): Promise<voi
 export async function takeAutomaticSnapshot(db: SqlDatabase, target: BackupTarget): Promise<void> {
   // Decided in turn, so that two Notes saved together don't both find the last one too old.
   await inTurn(async () => {
-    // Encrypted comes with #36. Never write a Not encrypted Snapshot in its place.
-    if ((await getBackupMode(db)) !== 'plain') return;
+    const mode = await getBackupMode(db);
+    if (mode === null) return;
     const now = new Date();
     if (!shouldSnapshot({ lastSnapshotAt: await getLastSnapshotAt(db), now })) return;
     try {
-      await snapshot(db, target);
+      await snapshot(db, target, mode);
     } catch {
       await setSnapshotFailedAt(db, now);
       changed();
     }
   }).catch(() => {});
+}
+
+/** Takes the first Snapshot, then turns Not encrypted backups on. If it fails, they stay off. */
+export function turnOnPlainBackups(db: SqlDatabase, target: BackupTarget): Promise<void> {
+  return turnOn(db, target, 'plain');
+}
+
+/** The same, encrypted with the Recovery phrase already in use. */
+export function turnOnEncryptedBackups(db: SqlDatabase, target: BackupTarget): Promise<void> {
+  return turnOn(db, target, 'encrypted');
+}
+
+function turnOn(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<void> {
+  return inTurn(async () => {
+    await snapshot(db, target, mode);
+    await setBackupMode(db, mode);
+    changed();
+  });
+}
+
+/**
+ * Turns on Encrypted backups with a new Recovery phrase. The phrase counts only once a Snapshot
+ * made with it is stored. If anything fails before that, both are dropped, and the mode and the
+ * phrase in use stay as they were.
+ */
+export function startWithNewPhrase(
+  db: SqlDatabase,
+  target: BackupTarget,
+  phrase: string,
+): Promise<void> {
+  return inTurn(async () => {
+    await dropUnfinished(db, target);
+    const previous = await getPhraseSlot(db);
+    const slot = previous === 'a' ? 'b' : 'a';
+    const { name, createdAt, file } = await makeSnapshot(db, target, deriveSnapshotKey(phrase));
+    // Noted first: if the app is killed from here on, the next launch cleans up.
+    await setUnfinishedPhrase(db, { slot, snapshotName: name });
+    try {
+      await storePhrase(slot, phrase);
+      await target.upload(name, file);
+      await switchToNewPhrase(db, { slot, snapshotAt: createdAt });
+    } catch (error) {
+      await dropUnfinished(db, target).catch(() => {});
+      throw error;
+    }
+    if (previous) await deletePhrase(previous).catch(() => {});
+    await deleteOld(target, name).catch(() => {});
+    changed();
+  });
+}
+
+/** Call when the app opens: drops a new phrase if the app was killed before it counted. */
+export async function dropUnfinishedPhrase(db: SqlDatabase, target: BackupTarget): Promise<void> {
+  await inTurn(() => dropUnfinished(db, target)).catch(() => {});
+}
+
+async function dropUnfinished(db: SqlDatabase, target: BackupTarget): Promise<void> {
+  const unfinished = await getUnfinishedPhrase(db);
+  if (!unfinished) return;
+  const { slot, snapshotName } = unfinished;
+  const stored = await target.listBackups();
+  if (stored.some(({ name }) => name === snapshotName)) await target.delete(snapshotName);
+  await deletePhrase(slot);
+  await forgetUnfinishedPhrase(db);
+}
+
+/** The Recovery phrase in use; null when there is none. Never log it or put it in a route. */
+export async function getRecoveryPhrase(db: SqlDatabase): Promise<string | null> {
+  const slot = await getPhraseSlot(db);
+  return slot && readPhrase(slot);
 }
 
 function inTurn(task: () => Promise<void>): Promise<void> {
@@ -61,7 +140,26 @@ function inTurn(task: () => Promise<void>): Promise<void> {
   return run;
 }
 
-async function snapshot(db: SqlDatabase, target: BackupTarget): Promise<void> {
+async function snapshot(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promise<void> {
+  const key = mode === 'encrypted' ? await currentKey(db) : null;
+  const { name, createdAt, file } = await makeSnapshot(db, target, key);
+  await target.upload(name, file);
+  await setLastSnapshotAt(db, createdAt);
+  // The Snapshot is safe by now. Any left over are deleted after the next one.
+  await deleteOld(target, name).catch(() => {});
+  changed();
+}
+
+/** Throws without a phrase: better no Snapshot than one that anybody can read. */
+async function currentKey(db: SqlDatabase): Promise<Uint8Array> {
+  const phrase = await getRecoveryPhrase(db);
+  if (phrase === null)
+    throw new Error('Encrypted backups are on, but no Recovery phrase is stored');
+  return deriveSnapshotKey(phrase);
+}
+
+/** Not stored yet. Not encrypted without a key. */
+async function makeSnapshot(db: SqlDatabase, target: BackupTarget, key: Uint8Array | null) {
   const createdAt = new Date();
   const notebook = await exportNotebook(db);
   const file = encodeSnapshot({
@@ -69,14 +167,10 @@ async function snapshot(db: SqlDatabase, target: BackupTarget): Promise<void> {
     createdAt,
     schemaVersion: notebook.schemaVersion,
     appVersion: nativeApplicationVersion ?? '',
+    encryption: key ? { key, randomBytes: getRandomBytes } : undefined,
   });
   const taken = (await target.listBackups()).map(({ name }) => name);
-  const name = snapshotFileName(createdAt, taken);
-  await target.upload(name, file);
-  await setLastSnapshotAt(db, createdAt);
-  // The Snapshot is safe by now. Any left over are deleted after the next one.
-  await deleteOld(target, name).catch(() => {});
-  changed();
+  return { name: snapshotFileName(createdAt, taken), createdAt, file };
 }
 
 async function deleteOld(target: BackupTarget, justTaken: string): Promise<void> {
@@ -86,11 +180,4 @@ async function deleteOld(target: BackupTarget, justTaken: string): Promise<void>
   for (const { name } of snapshotsToDelete(stored, newest)) {
     await target.delete(name).catch(() => {});
   }
-}
-
-/** Takes the first Snapshot, then turns Not encrypted backups on. If it fails, they stay off. */
-export async function turnOnPlainBackups(db: SqlDatabase, target: BackupTarget): Promise<void> {
-  await takeSnapshot(db, target);
-  await setBackupMode(db, 'plain');
-  changed();
 }

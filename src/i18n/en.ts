@@ -24,6 +24,7 @@ export const en = {
     namesMore: '{{a}}, {{b}} +{{count}}',
     comingSoon: 'Coming soon',
     continue: 'Continue',
+    back: 'Back',
     more: 'More options',
   },
   // Patterns only: {{date}}, {{time}} and {{relative}} come from src/i18n/format.ts.
@@ -260,7 +261,10 @@ export const en = {
     whenTodayInline: 'today at {{time}}',
     whenYesterdayInline: 'yesterday at {{time}}',
     modeTitle: 'Backup mode',
-    encrypted: { title: 'Encrypted (recommended)' },
+    encrypted: {
+      title: 'Encrypted (recommended)',
+      body: 'Only someone with your 12-word recovery phrase can read them. If you lose the phrase, nobody can.',
+    },
     plain: {
       title: 'Not encrypted',
       body: 'No words to keep safe. Anyone who gets a backup can read your notes.',
@@ -271,6 +275,25 @@ export const en = {
       turnOn: 'Turn on',
     },
     error: { make: "Couldn't make a backup. Try again." },
+  },
+  phrase: {
+    title: 'Your recovery phrase',
+    body: 'These 12 words are the only way to read your encrypted backups. If you lose them, nobody can get them back.',
+    advice: 'Write them on paper, in this order, and keep them somewhere other than this phone.',
+    wordA11y: 'Word {{position}}, {{word}}',
+    written: "I've written them down",
+    checkTitle: 'Check your words',
+    checkBody: 'Type these three from what you wrote down.',
+    word: 'Word {{position}}',
+    wordFieldA11y: 'Word {{position}} of your recovery phrase',
+    wrongWord: "That isn't word {{position}}.",
+    confirmTurnOn: 'Turn on backups',
+    stop: {
+      title: 'Stop setting this up?',
+      body: "The words you've seen won't work. You'll get new ones next time.",
+      confirm: 'Stop',
+      keep: 'Keep going',
+    },
   },
   snackbar: {
     backupsOn: 'Backups are on',

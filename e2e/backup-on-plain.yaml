@@ -23,7 +23,7 @@ appId: com.bfischetti.gladyouasked
 - tapOn:
     id: backup-switch
 - extendedWaitUntil:
-    visible: Encrypted \(recommended\), Coming soon
+    visible: Encrypted \(recommended\), Only someone with your 12-word.*
     timeout: 10000
 - tapOn:
     id: mode-plain

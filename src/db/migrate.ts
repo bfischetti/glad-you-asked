@@ -38,6 +38,11 @@ async function readVersion(db: MigrationDatabase): Promise<number> {
   return row?.user_version ?? 0;
 }
 
+/** Whether the notebook is being created right now, rather than one that is just empty. */
+export async function isNewNotebook(db: MigrationDatabase): Promise<boolean> {
+  return (await readVersion(db)) === 0;
+}
+
 /**
  * Brings the database up to the latest version. Each migration runs in its own
  * transaction together with the version bump, so a failure leaves the database

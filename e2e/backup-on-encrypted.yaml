@@ -1,0 +1,177 @@
+# Settings → Backup: Encrypted shows a new Recovery phrase, asks before leaving, checks three words,
+# and turns on with a first backup. It is still on after a restart.
+# Run: maestro test -e METRO_PORT=<port> e2e/backup-on-encrypted.yaml (see README).
+# Screenshots of the words are blocked, so those two can be black.
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Off
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible:
+      id: backup-switch
+    timeout: 10000
+- tapOn:
+    id: backup-switch
+- extendedWaitUntil:
+    visible:
+      id: mode-continue
+    timeout: 10000
+- tapOn:
+    id: mode-continue
+
+# Leaving asks first, and leaves backups off.
+- extendedWaitUntil:
+    visible:
+      id: phrase-word-1
+    timeout: 10000
+- tapOn:
+    id: modal-close
+- extendedWaitUntil:
+    visible: Stop setting this up\?
+    timeout: 10000
+- tapOn: (?i)Stop
+- extendedWaitUntil:
+    visible:
+      id: mode-continue
+    timeout: 10000
+- tapOn:
+    id: mode-continue
+
+- extendedWaitUntil:
+    visible:
+      id: phrase-word-1
+    timeout: 10000
+- takeScreenshot: phrase-words
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 1
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 2
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 3
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 4
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 5
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 6
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 7
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 8
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 9
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 10
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 11
+- runFlow:
+    file: subflows/remember-phrase-word.yaml
+    env:
+      N: 12
+- tapOn:
+    id: phrase-continue
+- extendedWaitUntil:
+    visible: Check your words
+    timeout: 10000
+- tapOn: Check your words
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 1
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 2
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 3
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 4
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 5
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 6
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 7
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 8
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 9
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 10
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 11
+- runFlow:
+    file: subflows/type-phrase-word.yaml
+    env:
+      N: 12
+- takeScreenshot: phrase-check
+- tapOn:
+    id: phrase-confirm
+- extendedWaitUntil:
+    visible: Backups kept, 1
+    timeout: 15000
+- assertVisible: Mode, Encrypted
+- takeScreenshot: backup-on-encrypted
+
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Encrypted
+    timeout: 10000

@@ -1,23 +1,48 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getRecoveryPhrase, turnOnEncryptedBackups, turnOnPlainBackups } from '@/backup/backups';
+import { localBackupTarget } from '@/backup/localBackupTarget';
+import type { BackupMode } from '@/db/settings';
 import { t } from '@/i18n';
-import { useTurnOnPlainBackups } from '@/settings/useTurnOnPlainBackups';
+import { useTurnOnBackups } from '@/settings/useTurnOnBackups';
 import { useTheme } from '@/theme/useTheme';
+import { confirm } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { ChoiceRow, Section } from '@/ui/GroupedList';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
-/** Settings → Backup → Backup mode: how backups are written. Encrypted comes with #36. */
+const MODES: readonly BackupMode[] = ['encrypted', 'plain'];
+
+/** Settings → Backup → Backup mode: how backups are written. */
 export default function BackupModeScreen() {
   const { colors, size, space } = useTheme();
+  const db = useSQLiteContext();
+  const router = useRouter();
   const headerOptions = useHeaderOptions();
-  /** Nothing at first: the less safe mode is never chosen for the owner. */
-  const [plain, setPlain] = useState(false);
-  const { state, confirmAndTurnOn, retry } = useTurnOnPlainBackups();
+  const [mode, setMode] = useState<BackupMode>('encrypted');
+  const { state, start, retry } = useTurnOnBackups(() => router.back());
+
+  const turnOnPlain = async () => {
+    const accepted = await confirm({
+      title: t('backup.plainConfirm.title'),
+      message: t('backup.plainConfirm.body'),
+      confirmLabel: t('backup.plainConfirm.turnOn'),
+    });
+    return accepted ? () => turnOnPlainBackups(db, localBackupTarget) : null;
+  };
+
+  const turnOnEncrypted = async () => {
+    // If it can't be read, a new one is the way on: old words on paper still open old backups.
+    const phrase = await getRecoveryPhrase(db).catch(() => null);
+    if (phrase !== null) return () => turnOnEncryptedBackups(db, localBackupTarget);
+    router.navigate('/recovery-phrase/new');
+    return null;
+  };
 
   return (
     <SafeAreaView
@@ -33,30 +58,24 @@ export default function BackupModeScreen() {
           </View>
         ) : null}
         <Section>
-          <ChoiceRow
-            testID="mode-encrypted"
-            label={t('backup.encrypted.title')}
-            description={t('common.comingSoon')}
-            checked={false}
-            disabled
-            onPress={() => {}}
-          />
-          <ChoiceRow
-            testID="mode-plain"
-            label={t('backup.plain.title')}
-            description={t('backup.plain.body')}
-            checked={plain}
-            onPress={() => setPlain(true)}
-          />
+          {MODES.map((option) => (
+            <ChoiceRow
+              key={option}
+              testID={`mode-${option}`}
+              label={t(`backup.${option}.title`)}
+              description={t(`backup.${option}.body`)}
+              checked={mode === option}
+              onPress={() => setMode(option)}
+            />
+          ))}
         </Section>
       </ScrollView>
       <View style={{ paddingHorizontal: space.lg, paddingVertical: space.sm }}>
         <PrimaryButton
           testID="mode-continue"
           label={t('common.continue')}
-          disabled={!plain}
           busy={state === 'busy'}
-          onPress={() => void confirmAndTurnOn()}
+          onPress={() => void start(mode === 'plain' ? turnOnPlain : turnOnEncrypted)}
         />
       </View>
     </SafeAreaView>

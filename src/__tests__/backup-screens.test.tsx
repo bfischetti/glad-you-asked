@@ -3,12 +3,17 @@ import { Alert } from 'react-native';
 
 import BackupScreen from '../../app/settings/backup';
 import BackupModeScreen from '../../app/settings/backup/mode';
-import { onBackupsChanged, turnOnPlainBackups } from '@/backup/backups';
+import {
+  getRecoveryPhrase,
+  onBackupsChanged,
+  turnOnEncryptedBackups,
+  turnOnPlainBackups,
+} from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
 import { getBackupMode, getLastSnapshotAt, getSnapshotFailedAt } from '@/db/settings';
 import { haptic } from '@/ui/haptics';
 
-const mockRouter = { push: jest.fn(), back: jest.fn() };
+const mockRouter = { push: jest.fn(), navigate: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -35,6 +40,8 @@ jest.mock('@/db/settings', () => ({
   getSnapshotFailedAt: jest.fn(),
 }));
 jest.mock('@/backup/backups', () => ({
+  getRecoveryPhrase: jest.fn(),
+  turnOnEncryptedBackups: jest.fn(),
   turnOnPlainBackups: jest.fn(),
   onBackupsChanged: jest.fn(),
 }));
@@ -64,6 +71,8 @@ beforeEach(() => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(onBackupsChanged).mockReturnValue(() => {});
   jest.mocked(turnOnPlainBackups).mockResolvedValue();
+  jest.mocked(turnOnEncryptedBackups).mockResolvedValue();
+  jest.mocked(getRecoveryPhrase).mockResolvedValue(null);
   jest.mocked(getSnapshotFailedAt).mockResolvedValue(null);
   stored(null, 0);
 });
@@ -160,15 +169,31 @@ describe('Backup mode', () => {
     await fireEvent.press(next());
   };
 
-  it('has nothing chosen, and Encrypted not yet available', async () => {
+  it('suggests Encrypted, and only acts on Continue', async () => {
     await render(<BackupModeScreen />);
-    expect(screen.getByLabelText('Encrypted (recommended), Coming soon')).toBeDisabled();
-    expect(screen.getByTestId('mode-plain')).not.toBeChecked();
-    expect(next()).toBeDisabled();
+    expect(screen.getByTestId('mode-encrypted')).toBeChecked();
     await fireEvent.press(screen.getByTestId('mode-plain'));
     expect(screen.getByTestId('mode-plain')).toBeChecked();
+    expect(screen.getByTestId('mode-encrypted')).not.toBeChecked();
     expect(Alert.alert).not.toHaveBeenCalled();
-    expect(next()).toBeEnabled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+
+  it('leads from Encrypted to a new Recovery phrase, without turning on yet', async () => {
+    await render(<BackupModeScreen />);
+    await fireEvent.press(next());
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/recovery-phrase/new');
+    expect(turnOnEncryptedBackups).not.toHaveBeenCalled();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('uses the Recovery phrase that is already stored', async () => {
+    jest.mocked(getRecoveryPhrase).mockResolvedValue('lemon orbit');
+    await render(<BackupModeScreen />);
+    await fireEvent.press(next());
+    expect(turnOnEncryptedBackups).toHaveBeenCalledWith(mockDb, localBackupTarget);
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('warns who can read them, then turns on and goes back', async () => {

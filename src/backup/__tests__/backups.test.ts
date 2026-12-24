@@ -1,4 +1,6 @@
 /** @jest-environment node */
+import { setItemAsync } from 'expo-secure-store';
+
 import { initDatabase } from '@/db';
 import { addFriend, listFriends } from '@/db/friends';
 import { restoreNotebook, SCHEMA_VERSION } from '@/db/notebook';
@@ -6,21 +8,38 @@ import {
   getBackupMode,
   getLastSnapshotAt,
   getSnapshotFailedAt,
+  getUnfinishedPhrase,
   setBackupMode,
+  setUnfinishedPhrase,
 } from '@/db/settings';
 import { openTestDatabase } from '@/db/testing/node-sqlite';
 import { decodePayload } from '@/domain/notebookPayload';
-import { decodeSnapshot } from '@/domain/snapshot';
+import { deriveSnapshotKey, generateRecoveryPhrase } from '@/domain/recoveryPhrase';
+import { decodeSnapshot, readSnapshotHeader } from '@/domain/snapshot';
 import { snapshotFileName, snapshotTimeFromName } from '@/domain/snapshotSchedule';
 
 import {
+  dropUnfinishedPhrase,
+  getRecoveryPhrase,
   onBackupsChanged,
+  startWithNewPhrase,
   takeAutomaticSnapshot,
-  takeSnapshot,
+  takePlainSnapshot,
+  turnOnEncryptedBackups,
   turnOnPlainBackups,
 } from '../backups';
 import type { BackupTarget } from '../target';
 
+const mockSecrets = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'this device, unlocked',
+  getItemAsync: jest.fn(async (name: string) => mockSecrets.get(name) ?? null),
+  setItemAsync: jest.fn(async (name: string, value: string) => void mockSecrets.set(name, value)),
+  deleteItemAsync: jest.fn(async (name: string) => void mockSecrets.delete(name)),
+}));
+jest.mock('expo-crypto', () => ({
+  getRandomBytes: (length: number) => jest.requireActual('node:crypto').randomBytes(length),
+}));
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.2.3' }));
 
 function memoryTarget() {
@@ -46,16 +65,17 @@ const minutes = (n: number) => new Date(start.getTime() + n * 60_000);
 const nameAt = (n: number) => snapshotFileName(minutes(n));
 
 beforeEach(() => {
+  mockSecrets.clear();
   jest.useFakeTimers({ now: start, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
 });
 afterEach(() => jest.useRealTimers());
 
-describe('takeSnapshot', () => {
+describe('takePlainSnapshot', () => {
   it('stores the notebook, readable without a phrase, and remembers when', async () => {
     const db = await emptyNotebook();
     await addFriend(db, 'Martín', { now: () => start, newId: () => 'f-1' });
     const { target, files, names } = memoryTarget();
-    await takeSnapshot(db, target);
+    await takePlainSnapshot(db, target);
 
     expect(names()).toEqual([nameAt(0)]);
     const { header, payload } = decodeSnapshot(files.get(nameAt(0))!);
@@ -76,7 +96,7 @@ describe('takeSnapshot', () => {
     const { target, files } = memoryTarget();
     await turnOnPlainBackups(db, target);
     jest.setSystemTime(minutes(1));
-    await takeSnapshot(db, target);
+    await takePlainSnapshot(db, target);
     const { payload } = decodeSnapshot(files.get(nameAt(1))!);
     expect(decodePayload(payload, SCHEMA_VERSION).tables.setting).toEqual([]);
   });
@@ -86,7 +106,7 @@ describe('takeSnapshot', () => {
     const { target, names } = memoryTarget();
     for (let n = 0; n < 12; n++) {
       jest.setSystemTime(minutes(n));
-      await takeSnapshot(db, target);
+      await takePlainSnapshot(db, target);
     }
     expect(names()).toEqual(Array.from({ length: 10 }, (_, i) => nameAt(i + 2)));
   });
@@ -95,7 +115,7 @@ describe('takeSnapshot', () => {
     const db = await emptyNotebook();
     const { target, names } = memoryTarget();
     for (let n = 100; n < 110; n++) await target.upload(nameAt(n), new Uint8Array());
-    await takeSnapshot(db, target);
+    await takePlainSnapshot(db, target);
     expect(names()).toHaveLength(10);
     expect(names()).toContain(nameAt(0));
   });
@@ -103,7 +123,7 @@ describe('takeSnapshot', () => {
   it('loses none of several taken in the same second', async () => {
     const db = await emptyNotebook();
     const { target, names } = memoryTarget();
-    await Promise.all([1, 2, 3].map(() => takeSnapshot(db, target)));
+    await Promise.all([1, 2, 3].map(() => takePlainSnapshot(db, target)));
     expect(names()).toHaveLength(3);
     expect(target.upload).toHaveBeenCalledTimes(3);
   });
@@ -113,11 +133,11 @@ describe('takeSnapshot', () => {
     const { target, names } = memoryTarget();
     for (let n = -11; n < 0; n++) await target.upload(nameAt(n), new Uint8Array());
     jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
-    await expect(takeSnapshot(db, target)).rejects.toThrow('full');
+    await expect(takePlainSnapshot(db, target)).rejects.toThrow('full');
     expect(names()).toHaveLength(11);
     expect(await getLastSnapshotAt(db)).toBeNull();
     // And the next one isn't held up.
-    await takeSnapshot(db, target);
+    await takePlainSnapshot(db, target);
     expect(names()).toHaveLength(10);
   });
 
@@ -126,7 +146,7 @@ describe('takeSnapshot', () => {
     const { target, names } = memoryTarget();
     for (let n = -12; n < 0; n++) await target.upload(nameAt(n), new Uint8Array());
     jest.mocked(target.delete).mockRejectedValueOnce(new Error('no'));
-    await takeSnapshot(db, target);
+    await takePlainSnapshot(db, target);
     expect(names()).toHaveLength(11);
     expect(await getLastSnapshotAt(db)).toEqual(start);
   });
@@ -150,7 +170,7 @@ describe('turnOnPlainBackups', () => {
     expect(await modes.at(-1)).toBe('plain');
     stop();
     const heard = modes.length;
-    await takeSnapshot(db, memoryTarget().target);
+    await takePlainSnapshot(db, memoryTarget().target);
     expect(modes).toHaveLength(heard);
   });
 
@@ -195,11 +215,12 @@ describe('takeAutomaticSnapshot', () => {
     expect(await getSnapshotFailedAt(db)).toBeNull();
   });
 
-  it('never writes a Not encrypted one in Encrypted mode', async () => {
+  it('writes nothing, and says it failed, in Encrypted mode without a phrase', async () => {
     const { db, names, saveNoteAt } = await backedUp();
     await setBackupMode(db, 'encrypted');
     await saveNoteAt(60);
     expect(names()).toHaveLength(1);
+    expect(await getSnapshotFailedAt(db)).toEqual(minutes(60));
   });
 
   it('takes one for several Notes saved together', async () => {
@@ -228,5 +249,119 @@ describe('takeAutomaticSnapshot', () => {
     const { names, saveNoteAt } = await backedUp();
     for (let hour = 1; hour <= 11; hour++) await saveNoteAt(hour * 60);
     expect(names()).toEqual(Array.from({ length: 10 }, (_, i) => nameAt((i + 2) * 60)));
+  });
+});
+
+describe('startWithNewPhrase', () => {
+  const phraseFrom = (byte: number) =>
+    generateRecoveryPhrase((length) => new Uint8Array(length).fill(byte));
+  const first = phraseFrom(1);
+  const second = phraseFrom(2);
+
+  it('turns on Encrypted backups, which only this phrase opens', async () => {
+    const db = await emptyNotebook();
+    await addFriend(db, 'Martín', { now: () => start, newId: () => 'f-1' });
+    const { target, files, names } = memoryTarget();
+    await startWithNewPhrase(db, target, first);
+
+    expect(await getBackupMode(db)).toBe('encrypted');
+    expect(await getRecoveryPhrase(db)).toBe(first);
+    expect(await getLastSnapshotAt(db)).toEqual(start);
+    expect(await getUnfinishedPhrase(db)).toBeNull();
+    expect(names()).toHaveLength(1);
+    const file = files.get(nameAt(0))!;
+    expect(readSnapshotHeader(file).mode).toBe('encrypted');
+    expect(Buffer.from(file).includes('Martín')).toBe(false);
+    expect(() => decodeSnapshot(file, deriveSnapshotKey(second))).toThrow('WrongPhraseOrCorrupt');
+    const { payload } = decodeSnapshot(file, deriveSnapshotKey(first));
+    expect(decodePayload(payload, SCHEMA_VERSION).tables.friend).toHaveLength(1);
+  });
+
+  it('keeps the phrase on this phone only', async () => {
+    await startWithNewPhrase(await emptyNotebook(), memoryTarget().target, first);
+    expect(setItemAsync).toHaveBeenLastCalledWith(expect.any(String), first, {
+      keychainAccessible: 'this device, unlocked',
+    });
+  });
+
+  it.each(['the phrase could not be stored', 'the Snapshot could not be stored'])(
+    'stays off and keeps no phrase when %s, and can try the same one again',
+    async (problem) => {
+      const db = await emptyNotebook();
+      const { target, names } = memoryTarget();
+      if (problem.startsWith('the phrase')) {
+        jest.mocked(setItemAsync).mockRejectedValueOnce(new Error('no'));
+      } else {
+        jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
+      }
+      await expect(startWithNewPhrase(db, target, first)).rejects.toThrow();
+      expect(await getBackupMode(db)).toBeNull();
+      expect(mockSecrets.size).toBe(0);
+      expect(names()).toEqual([]);
+      expect(await getUnfinishedPhrase(db)).toBeNull();
+      await startWithNewPhrase(db, target, first);
+      expect(await getRecoveryPhrase(db)).toBe(first);
+    },
+  );
+
+  it('keeps the phrase in use, and its Snapshots, when a new one fails', async () => {
+    const db = await emptyNotebook();
+    const { target, names } = memoryTarget();
+    await startWithNewPhrase(db, target, first);
+    jest.setSystemTime(minutes(5));
+    jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
+    await expect(startWithNewPhrase(db, target, second)).rejects.toThrow('full');
+    expect(await getRecoveryPhrase(db)).toBe(first);
+    expect(names()).toEqual([nameAt(0)]);
+  });
+
+  it('replaces the phrase in use, and forgets it', async () => {
+    const db = await emptyNotebook();
+    const { target } = memoryTarget();
+    await startWithNewPhrase(db, target, first);
+    jest.setSystemTime(minutes(5));
+    await startWithNewPhrase(db, target, second);
+    expect(await getRecoveryPhrase(db)).toBe(second);
+    expect([...mockSecrets.values()]).toEqual([second]);
+  });
+
+  it('drops the phrase and its Snapshot at the next launch if the app was killed', async () => {
+    const db = await emptyNotebook();
+    const { target, names } = memoryTarget();
+    await turnOnPlainBackups(db, target);
+    // What a kill after storing the Snapshot, and before the phrase counts, leaves behind.
+    mockSecrets.set('recovery_phrase_a', first);
+    await target.upload(nameAt(5), new Uint8Array());
+    await setUnfinishedPhrase(db, { slot: 'a', snapshotName: nameAt(5) });
+
+    expect(await getRecoveryPhrase(db)).toBeNull();
+    await dropUnfinishedPhrase(db, target);
+    expect(mockSecrets.size).toBe(0);
+    expect(names()).toEqual([nameAt(0)]);
+    expect(await getBackupMode(db)).toBe('plain');
+    expect(await getUnfinishedPhrase(db)).toBeNull();
+  });
+
+  it('drops nothing at launch once the phrase counts', async () => {
+    const db = await emptyNotebook();
+    const { target, names } = memoryTarget();
+    await startWithNewPhrase(db, target, first);
+    await dropUnfinishedPhrase(db, target);
+    expect(await getRecoveryPhrase(db)).toBe(first);
+    expect(names()).toHaveLength(1);
+  });
+
+  it('encrypts the automatic ones, and those after turning on again, with the same phrase', async () => {
+    const db = await emptyNotebook();
+    const { target, files } = memoryTarget();
+    await startWithNewPhrase(db, target, first);
+    jest.setSystemTime(minutes(60));
+    await takeAutomaticSnapshot(db, target);
+    jest.setSystemTime(minutes(61));
+    await turnOnEncryptedBackups(db, target);
+    for (const minute of [60, 61]) {
+      const { header } = decodeSnapshot(files.get(nameAt(minute))!, deriveSnapshotKey(first));
+      expect(header.mode).toBe('encrypted');
+    }
   });
 });
