@@ -1,6 +1,14 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, BackHandler, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Alert,
+  BackHandler,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFriend, type FriendListItem } from '@/db/friends';
@@ -26,6 +34,7 @@ import { ModalHeader } from './ModalHeader';
 import { PrimaryButton } from './PrimaryButton';
 import { SpokeOnChip } from './SpokeOnChip';
 import { TagChips } from './TagChips';
+import { useRevealBullet } from './useRevealBullet';
 
 type Focus = EditorState['focus'];
 
@@ -34,6 +43,9 @@ type Focus = EditorState['focus'];
  * opened it was, so a double tap would otherwise skip a Friend unseen.
  */
 const DOUBLE_TAP_GUARD_MS = 600;
+
+/** Above and below a Bullet's text, so it is easy to tap. Its dot starts as low. */
+const INPUT_PADDING = 12;
 
 interface CaptureNoteProps {
   friendId: string;
@@ -94,6 +106,8 @@ export function CaptureNote({
   const selections = useRef<TextSelection[]>([]);
   /** Each Bullet's latest text change and the selection just before it (see mergesOnBackspace). */
   const lastChanges = useRef<({ at: number; selectionBefore: TextSelection } | null)[]>([]);
+  const { scroll, reveal, onScroll, onViewLayout, onListLayout, onBulletLayout } =
+    useRevealBullet();
   const savingRef = useRef(false);
   const openedAt = useRef(0);
 
@@ -123,10 +137,15 @@ export function CaptureNote({
     if (!focus) return;
     pendingFocus.current = null;
     const input = inputs.current[focus.index];
-    input?.focus();
+    // On open, Android leaves it to autoFocus: the screen isn't in the window yet, so this would
+    // move the focus without opening the keyboard.
+    if (bullets !== initial.texts || Platform.OS !== 'android') input?.focus();
     input?.setSelection?.(focus.cursor, focus.cursor);
     selections.current[focus.index] = { start: focus.cursor, end: focus.cursor };
-  }, [bullets]);
+  }, [bullets, initial]);
+
+  const showBullet = (index: number) =>
+    reveal(index, (selections.current[index]?.end ?? 0) >= (bullets[index]?.length ?? 0));
 
   const apply = (edit: (state: EditorState) => EditorState, index: number) => {
     const selection = selections.current[index] ?? { start: 0, end: 0 };
@@ -145,6 +164,8 @@ export function CaptureNote({
     }
   };
 
+  /** Only an empty Note's one Bullet has it. */
+  const showsPlaceholder = bullets.length === 1 && bullets[0] === '';
   const hasText = bullets.some((b) => b.trim() !== '');
   const isEdit = editing !== undefined;
   const hasChanges = isEdit
@@ -217,6 +238,16 @@ export function CaptureNote({
         </View>
 
         <ScrollView
+          ref={scroll}
+          testID="capture-scroll"
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          // Also when the keyboard opens, which makes it shorter.
+          onLayout={(e) => {
+            onViewLayout(e);
+            showBullet(focused);
+          }}
+          onContentSizeChange={() => showBullet(focused)}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: theme.size.screenPadding,
@@ -236,56 +267,86 @@ export function CaptureNote({
             ) : null}
           </View>
 
-          <View style={{ gap: theme.space.xs }}>
+          <View style={{ gap: theme.space.xs }} onLayout={onListLayout}>
             {bullets.map((text, index) => (
-              <View key={index} style={[styles.bullet, { gap: theme.space.sm }]}>
-                <AppText color="textSecondary" importantForAccessibility="no">
+              <View
+                key={index}
+                testID={`bullet-row-${index}`}
+                // When it wraps, its new height arrives after the content's new size.
+                onLayout={(e) => {
+                  onBulletLayout(index, e);
+                  if (index === focused) showBullet(index);
+                }}
+                style={[styles.bullet, { gap: theme.space.sm }]}
+              >
+                <AppText color="textSecondary" importantForAccessibility="no" style={styles.dot}>
                   •
                 </AppText>
-                <TextInput
-                  ref={(input) => {
-                    inputs.current[index] = input;
-                  }}
-                  testID={`bullet-${index}`}
-                  accessibilityLabel={t('capture.bulletA11y', { index: index + 1 })}
-                  multiline
-                  submitBehavior="submit"
-                  returnKeyType="next"
-                  value={text}
-                  placeholder={
-                    index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
-                  }
-                  placeholderTextColor={theme.colors.textPlaceholder}
-                  onFocus={() => setFocused(index)}
-                  onChangeText={(value) => {
-                    lastChanges.current[index] = {
-                      at: Date.now(),
-                      selectionBefore: selections.current[index] ?? { start: 0, end: 0 },
-                    };
-                    setBullets((prev) => prev.map((b, i) => (i === index ? value : b)));
-                  }}
-                  onSelectionChange={(e) => {
-                    selections.current[index] = e.nativeEvent.selection;
-                  }}
-                  onSubmitEditing={() => apply(splitBullet, index)}
-                  onKeyPress={(e) => {
-                    if (
-                      e.nativeEvent.key === 'Backspace' &&
-                      mergesOnBackspace({
-                        selection: selections.current[index] ?? { start: 0, end: 0 },
-                        lastChange: lastChanges.current[index] ?? null,
-                        now: Date.now(),
-                      })
-                    ) {
-                      apply(backspaceAtStart, index);
+                <View style={styles.text}>
+                  <TextInput
+                    ref={(input) => {
+                      inputs.current[index] = input;
+                    }}
+                    testID={`bullet-${index}`}
+                    accessibilityLabel={t('capture.bulletA11y', { index: index + 1 })}
+                    // Only on open: later the effect above moves the cursor.
+                    autoFocus={bullets === initial.texts && index === bullets.length - 1}
+                    multiline
+                    submitBehavior="submit"
+                    returnKeyType="next"
+                    value={text}
+                    accessibilityHint={
+                      index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
                     }
-                  }}
-                  style={[
-                    theme.type.body,
-                    styles.input,
-                    { color: theme.colors.text, minHeight: theme.size.minTapTarget },
-                  ]}
-                />
+                    onFocus={() => {
+                      setFocused(index);
+                      showBullet(index);
+                    }}
+                    onChangeText={(value) => {
+                      showBullet(index);
+                      lastChanges.current[index] = {
+                        at: Date.now(),
+                        selectionBefore: selections.current[index] ?? { start: 0, end: 0 },
+                      };
+                      setBullets((prev) => prev.map((b, i) => (i === index ? value : b)));
+                    }}
+                    onSelectionChange={(e) => {
+                      selections.current[index] = e.nativeEvent.selection;
+                    }}
+                    onSubmitEditing={() => apply(splitBullet, index)}
+                    onKeyPress={(e) => {
+                      if (
+                        e.nativeEvent.key === 'Backspace' &&
+                        mergesOnBackspace({
+                          selection: selections.current[index] ?? { start: 0, end: 0 },
+                          lastChange: lastChanges.current[index] ?? null,
+                          now: Date.now(),
+                        })
+                      ) {
+                        apply(backspaceAtStart, index);
+                      }
+                    }}
+                    style={[
+                      theme.type.body,
+                      styles.input,
+                      { color: theme.colors.text, minHeight: theme.size.minTapTarget },
+                      showsPlaceholder && StyleSheet.absoluteFill,
+                    ]}
+                  />
+                  {/* Not the input's own placeholder: iOS reuses the last Friend's inputs, and
+                    after a Note with several Bullets it stayed hidden. It sets the height, as it
+                    wraps at large text sizes. */}
+                  {showsPlaceholder ? (
+                    <View
+                      pointerEvents="none"
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={[styles.placeholder, { minHeight: theme.size.minTapTarget }]}
+                    >
+                      <AppText color="textPlaceholder">{t('capture.placeholder')}</AppText>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             ))}
           </View>
@@ -337,6 +398,9 @@ export function CaptureNote({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   bullet: { flexDirection: 'row', alignItems: 'flex-start' },
-  input: { flex: 1, paddingVertical: 12, textAlignVertical: 'top' },
+  dot: { paddingTop: INPUT_PADDING },
+  text: { flex: 1 },
+  placeholder: { paddingVertical: INPUT_PADDING },
+  input: { paddingVertical: INPUT_PADDING, textAlignVertical: 'top' },
   accessory: { flexDirection: 'row', alignItems: 'center' },
 });

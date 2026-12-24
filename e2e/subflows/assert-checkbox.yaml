@@ -1,0 +1,33 @@
+# Assert that the checkbox row ${ID} is ${STATE}: checked or unchecked.
+# Maestro doesn't map `checked` on iOS, where the state is in the accessibility value.
+appId: com.bfischetti.gladyouasked
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: ${ID}
+            text: checkbox, ${STATE}
+          timeout: 10000
+- runFlow:
+    when:
+      platform: Android
+      true: ${STATE == 'checked'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: ${ID}
+            checked: true
+          timeout: 10000
+- runFlow:
+    when:
+      platform: Android
+      true: ${STATE == 'unchecked'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: ${ID}
+            checked: false
+          timeout: 10000

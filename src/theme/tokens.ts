@@ -175,6 +175,12 @@ export interface TextStyleToken {
   maxFontSizeMultiplier?: number;
 }
 
+/**
+ * Cap for text in bars that stay on screen (modal headers, the bar above the keyboard), so
+ * they leave room for the content between them. DESIGN §4.
+ */
+export const barMaxFontSizeMultiplier = 1.5;
+
 export type TextVariant =
   | 'largeTitle' // Home "Glad You Asked" large title (iOS), screen titles
   | 'title' // Friend name on Brief and Capture

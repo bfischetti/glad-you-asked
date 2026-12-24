@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -9,6 +8,7 @@ import { deviceFormatContext } from '@/i18n/device';
 import { reminderPreview } from '@/i18n/labels';
 import { useReminderPermission } from '@/notifications/useReminderPermission';
 import { useTheme } from '@/theme/useTheme';
+import { DecorativeIcon } from '@/ui/DecorativeIcon';
 import { AppText } from '@/ui/AppText';
 import { TextButton } from '@/ui/TextButton';
 
@@ -28,7 +28,7 @@ export function ReminderPreview({ startsAt, now }: { startsAt: Date; now: Date }
   return (
     <View style={{ gap: theme.space.xs }}>
       <View style={[styles.line, { gap: theme.space.sm }]}>
-        <Ionicons
+        <DecorativeIcon
           name={off ? 'notifications-off-outline' : 'notifications-outline'}
           size={theme.size.iconSmall}
           color={theme.colors.textSecondary}

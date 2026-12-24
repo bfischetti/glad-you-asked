@@ -28,7 +28,11 @@ appId: com.bfischetti.gladyouasked
 - assertVisible:
     id: 'open-item-.*'
     text: Ask about Rome
-    checked: false
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'open-item-.*'
+      STATE: unchecked
 - takeScreenshot: brief-open
 
 # Tick it on the open list: it leaves the list and is Done in its Note.
@@ -40,9 +44,11 @@ appId: com.bfischetti.gladyouasked
       id: 'open-item-.*'
     timeout: 5000
 - assertVisible: Nothing to follow up.
-- assertVisible:
-    id: 'note-item-.*'
-    checked: true
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'note-item-.*'
+      STATE: checked
 - takeScreenshot: brief-done
 
 # It is still Done after a restart.
@@ -52,22 +58,26 @@ appId: com.bfischetti.gladyouasked
     visible: '.*Ana.*in touch today.*'
     timeout: 60000
 - tapOn: '.*Ana.*in touch today.*'
-- extendedWaitUntil:
-    visible:
-      id: 'note-item-.*'
-      checked: true
-    timeout: 10000
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'note-item-.*'
+      STATE: checked
 - assertVisible: Nothing to follow up.
 
 # Untick it in the Note: Open again, back on the list.
 - tapOn:
     id: 'note-item-.*'
-- assertVisible:
-    id: 'open-item-.*'
-    checked: false
-- assertVisible:
-    id: 'note-item-.*'
-    checked: false
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'open-item-.*'
+      STATE: unchecked
+- runFlow:
+    file: subflows/assert-checkbox.yaml
+    env:
+      ID: 'note-item-.*'
+      STATE: unchecked
 
 # Add note opens Capture for Ana; the Brief shows the new Note after saving.
 - tapOn:

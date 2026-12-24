@@ -7,6 +7,9 @@ appId: com.bfischetti.gladyouasked
     visible:
       id: write-search
     timeout: 10000
+# Typing before the box has focus loses letters.
+- tapOn:
+    id: write-search
 - inputText: ${NAME}
 - tapOn:
     id: write-add
