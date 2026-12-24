@@ -4,6 +4,7 @@ import CaptureScreen from '../../app/capture';
 import WriteAboutScreen from '../../app/write';
 import { addFriend, getFriend, listFriends } from '@/db/friends';
 import { saveStandaloneNote } from '@/db/notes';
+import { listTagUses } from '@/db/tags';
 import { toLocalDate } from '@/domain/localDate';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -34,6 +35,7 @@ jest.mock('@/db/friends', () => ({
   unarchiveFriend: jest.fn(),
 }));
 jest.mock('@/db/notes', () => ({ saveStandaloneNote: jest.fn() }));
+jest.mock('@/db/tags', () => ({ listTagUses: jest.fn() }));
 
 const martin = {
   id: 'f-martin',
@@ -126,6 +128,7 @@ describe('Capture', () => {
   beforeEach(() => {
     mockParams = { friendId: 'f-martin' };
     jest.mocked(getFriend).mockResolvedValue(martin);
+    jest.mocked(listTagUses).mockResolvedValue([]);
   });
 
   it('asks about the Friend and defaults Spoke on to today', async () => {
@@ -283,5 +286,52 @@ describe('Capture', () => {
     await fireEvent.press(await screen.findByTestId('modal-close'));
     expect(mockRouter.back).toHaveBeenCalled();
     expect(saveStandaloneNote).not.toHaveBeenCalled();
+  });
+
+  describe('tag chips', () => {
+    const chips = () => screen.getAllByTestId(/^chip-/).map((chip) => chip.props.testID);
+    const cursorAt = (bullet: string, position: number) =>
+      fireEvent(screen.getByTestId(bullet), 'selectionChange', {
+        nativeEvent: { selection: { start: position, end: position } },
+      });
+
+    it('shows only the fixed Tags when there are no free-form ones, or they fail to load', async () => {
+      jest.mocked(listTagUses).mockRejectedValue(new Error('disk'));
+      await render(<CaptureScreen />);
+      expect(await screen.findByText('What do you remember about Martín?')).toBeOnTheScreen();
+      expect(chips()).toEqual(['chip-followup', 'chip-situation', 'chip-sensitive']);
+    });
+
+    it('adds the most used free-form Tags after them', async () => {
+      jest.mocked(listTagUses).mockResolvedValue([
+        { tag: 'call', uses: 1 },
+        { tag: 'work', uses: 4 },
+      ]);
+      await render(<CaptureScreen />);
+      expect(await screen.findByText('#work')).toBeOnTheScreen();
+      expect(chips().slice(3)).toEqual(['chip-work', 'chip-call']);
+    });
+
+    it('puts the Tag at the cursor of the focused Bullet and marks the chip selected', async () => {
+      await render(<CaptureScreen />);
+      await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves jazz');
+      await cursorAt('bullet-0', 10);
+      await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
+      await fireEvent(screen.getByTestId('bullet-1'), 'focus');
+      await fireEvent.changeText(screen.getByTestId('bullet-1'), 'Ask about Rome');
+      await cursorAt('bullet-1', 14);
+      expect(screen.getByTestId('chip-followup')).not.toBeSelected();
+
+      await fireEvent.press(screen.getByTestId('chip-followup'));
+      expect(screen.getByTestId('bullet-1').props.value).toBe('Ask about Rome #followup ');
+      expect(screen.getByTestId('bullet-0').props.value).toBe('Loves jazz');
+      expect(screen.getByTestId('chip-followup')).toBeSelected();
+
+      await fireEvent.press(screen.getByTestId('chip-followup'));
+      expect(screen.getByTestId('bullet-1').props.value).toBe('Ask about Rome #followup ');
+
+      await fireEvent(screen.getByTestId('bullet-0'), 'focus');
+      expect(screen.getByTestId('chip-followup')).not.toBeSelected();
+    });
   });
 });

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFriend, type FriendListItem } from '@/db/friends';
 import { saveStandaloneNote } from '@/db/notes';
+import { listTagUses } from '@/db/tags';
 import {
   backspaceAtStart,
   mergesOnBackspace,
@@ -14,6 +15,8 @@ import {
   type TextSelection,
 } from '@/domain/capture';
 import { toLocalDate } from '@/domain/localDate';
+import { chipTags, insertTag } from '@/domain/tagChips';
+import { parseBullet } from '@/domain/tags';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
@@ -22,6 +25,7 @@ import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { SpokeOnChip } from '@/ui/SpokeOnChip';
+import { TagChips } from '@/ui/TagChips';
 
 type Focus = EditorState['focus'];
 
@@ -35,10 +39,13 @@ export default function CaptureScreen() {
   const [friend, setFriend] = useState<FriendListItem | null>(null);
   const [spokeOn, setSpokeOn] = useState(() => toLocalDate(new Date()));
   const [bullets, setBullets] = useState<readonly string[]>(['']);
+  /** The Bullet the cursor is in, or was last in; Tag chips act on it. */
+  const [focused, setFocused] = useState(0);
+  const [tags, setTags] = useState(() => chipTags([]));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
-  /** Where the cursor goes once the Bullets change after Return or Backspace-at-start. */
+  /** Where the cursor goes once an edit other than typing changes the Bullets. */
   const pendingFocus = useRef<Focus | null>({ index: 0, cursor: 0 });
   const selections = useRef<TextSelection[]>([]);
   /** Each Bullet's latest text change and the selection just before it (see mergesOnBackspace). */
@@ -49,7 +56,16 @@ export default function CaptureScreen() {
     if (friendId) getFriend(db, friendId).then(setFriend, () => setFriend(null));
   }, [db, friendId]);
 
-  // Focus moves only after Return or Backspace-at-start (and on open), never while typing.
+  // If this fails the fixed Tags are still there, so there is nothing to tell the owner.
+  useEffect(() => {
+    listTagUses(db).then(
+      (uses) => setTags(chipTags(uses)),
+      () => {},
+    );
+  }, [db]);
+
+  // The cursor is moved only on open and after Return, Backspace-at-start or a Tag chip,
+  // never while typing.
   useEffect(() => {
     const focus = pendingFocus.current;
     if (!focus) return;
@@ -157,6 +173,7 @@ export default function CaptureScreen() {
                     index === 0 && bullets.length === 1 ? t('capture.placeholder') : undefined
                   }
                   placeholderTextColor={theme.colors.textPlaceholder}
+                  onFocus={() => setFocused(index)}
                   onChangeText={(value) => {
                     lastChanges.current[index] = {
                       at: Date.now(),
@@ -196,11 +213,17 @@ export default function CaptureScreen() {
             styles.accessory,
             {
               backgroundColor: theme.colors.surfaceMuted,
-              paddingHorizontal: theme.size.screenPadding,
+              paddingRight: theme.size.screenPadding,
               paddingVertical: theme.space.sm,
+              gap: theme.space.sm,
             },
           ]}
         >
+          <TagChips
+            tags={tags}
+            selected={parseBullet(bullets[focused] ?? '').tags}
+            onPress={(tag) => apply((state) => insertTag(state, tag), focused)}
+          />
           <PrimaryButton
             testID="capture-save"
             size="compact"
@@ -218,5 +241,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   bullet: { flexDirection: 'row', alignItems: 'flex-start' },
   input: { flex: 1, paddingVertical: 12, textAlignVertical: 'top' },
-  accessory: { flexDirection: 'row', justifyContent: 'flex-end' },
+  accessory: { flexDirection: 'row', alignItems: 'center' },
 });
