@@ -2,8 +2,12 @@ import ExpoModulesCore
 
 /// What `src/backup/icloud/icloudBackupTarget.ts` uses. See docs/adr/0005.
 public class ICloudBackupsModule: Module {
-  /// Its own, because a download can block it, and other modules share the default one.
-  private let queue = DispatchQueue(label: "gladyouasked.icloud-backups", qos: .userInitiated)
+  /// Not the default queue, which other modules share: any of these can block for long.
+  ///
+  /// Writes and deletes run one by one, in the order they were asked for. JavaScript stops waiting
+  /// after a while, so a write may finish late, and the delete that takes it back has to come after.
+  private let changes = DispatchQueue(label: "gladyouasked.icloud-backups.changes", qos: .userInitiated)
+  private let reads = DispatchQueue(label: "gladyouasked.icloud-backups.reads", qos: .userInitiated)
 
   public func definition() -> ModuleDefinition {
     Name("ICloudBackups")
@@ -14,7 +18,7 @@ public class ICloudBackupsModule: Module {
 
     AsyncFunction("write") { (name: String, file: Data) in
       try ICloudStore.write(name, file)
-    }.runOnQueue(queue)
+    }.runOnQueue(changes)
 
     AsyncFunction("list") { () async throws -> [[String: Any]] in
       try await ICloudStore.list().map { file in
@@ -26,10 +30,10 @@ public class ICloudBackupsModule: Module {
 
     AsyncFunction("read") { (name: String) -> Data in
       try ICloudStore.read(name)
-    }.runOnQueue(queue)
+    }.runOnQueue(reads)
 
     AsyncFunction("delete") { (name: String) in
       try ICloudStore.delete(name)
-    }.runOnQueue(queue)
+    }.runOnQueue(changes)
   }
 }

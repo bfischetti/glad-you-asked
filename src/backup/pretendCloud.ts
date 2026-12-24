@@ -9,8 +9,8 @@ const SLOW_MS = 8000;
 
 /**
  * For design and QA, until the owner has the accounts: an iCloud Drive or Google Drive that is a
- * folder on the phone. Only in development, with `EXPO_PUBLIC_PRETEND_CLOUD` set when Metro starts. The README
- * lists its values.
+ * folder on the phone. Only in development, with `EXPO_PUBLIC_PRETEND_CLOUD` set when Metro starts.
+ * The README lists its values.
  */
 export function pretendCloud(): Cloud | null {
   const scenario = process.env.EXPO_PUBLIC_PRETEND_CLOUD;

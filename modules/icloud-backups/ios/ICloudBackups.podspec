@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'ICloudBackups'
   s.version        = '1.0.0'
-  s.summary        = 'Keeps backups in the app's iCloud container'
+  s.summary        = 'Keeps backups in the iCloud container of the app'
   s.author         = 'Glad You Asked'
   s.homepage       = 'https://github.com/bfischetti/glad-you-asked'
   s.license        = 'UNLICENSED'

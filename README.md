@@ -44,8 +44,8 @@ link so it connects to Metro on `localhost:<METRO_PORT>`. On Android, forward th
 
 Until `extra.googleClientId` (Android) or `extra.icloudContainerId` (iPhone) is set in `app.json`,
 the app doesn't mention Google Drive or iCloud. In a dev build, start Metro with
-`EXPO_PUBLIC_PRETEND_CLOUD` to use a pretend one, which is a folder on the phone. To change the value, restart Metro with `--clear` and reload the app; what was
-saved stays.
+`EXPO_PUBLIC_PRETEND_CLOUD` to use a pretend one, which is a folder on the phone. To change the
+value, restart Metro with `--clear` and reload the app; what was saved stays.
 
 ```sh
 EXPO_PUBLIC_PRETEND_CLOUD=ok npx expo start --port <port> --clear

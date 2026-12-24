@@ -456,6 +456,20 @@ describe('iCloud, which sends a file later by itself', () => {
     expect(names().map((name) => readCloudFileName(name)!.mode)).toEqual(left ? [left] : []);
   });
 
+  it('goes on after a delete without an answer, and takes the file back later', async () => {
+    await unsent();
+    const stuck = jest.spyOn(fake.icloud, 'delete').mockReturnValue(new Promise(() => {}));
+    await jest.advanceTimersByTimeAsync(5000);
+    await startWithNewPhrase(db, phone.target, phrase);
+    await jest.advanceTimersByTimeAsync(60_000);
+    // Nothing goes before the Not encrypted one is gone.
+    expect(names().map((name) => readCloudFileName(name)!.mode)).toEqual(['plain']);
+    stuck.mockRestore();
+    void copyToCloud(db, phone.target);
+    await flush();
+    expect(names().map((name) => readCloudFileName(name)!.mode)).toEqual(['encrypted']);
+  });
+
   it('goes by what is in iCloud when the app opens: it may be emptied, or another account', async () => {
     await unsent();
     fake.send();

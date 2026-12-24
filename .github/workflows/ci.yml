@@ -18,6 +18,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # A mistake in one of these breaks every iOS build, and nothing else here would notice.
+      - name: Check podspec syntax
+        run: for spec in modules/*/ios/*.podspec; do ruby -c "$spec" || exit 1; done
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

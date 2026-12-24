@@ -24,6 +24,12 @@ interface ICloudFile {
   readonly uploadError?: 'full' | 'offline' | 'failed';
 }
 
+/**
+ * How long to wait for iCloud's answer: copies run one at a time, so one without an answer would stop
+ * all later ones. It may still happen afterwards, but writes and deletes keep their order.
+ */
+const ANSWER_MS = 60_000;
+
 /** How long a new file is watched, and how often. iOS goes on by itself after that. */
 const WATCH_MS = 60_000;
 const LOOK_EVERY_MS = 2000;
@@ -33,7 +39,7 @@ export function icloudBackupTarget(icloud: ICloudBackups): BackupTarget {
   const ask = async <T>(work: () => Promise<T>): Promise<T> => {
     if (!icloud.isAvailable()) throw new CloudError('accessLost', 'iCloud Drive is off');
     try {
-      return await work();
+      return await inTime(work());
     } catch {
       // It may have been turned off meanwhile.
       throw new CloudError(icloud.isAvailable() ? 'failed' : 'accessLost', 'iCloud did not do it');
@@ -83,6 +89,13 @@ export function icloudBackupTarget(icloud: ICloudBackups): BackupTarget {
 
     delete: (name) => ask(() => icloud.delete(name)),
   };
+}
+
+function inTime<T>(work: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('no answer')), ANSWER_MS);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 /** Ends early when it is stopped. */

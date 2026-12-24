@@ -91,3 +91,23 @@ it('tells iCloud Drive that is off from a failure', async () => {
   await expect(target.listBackups()).rejects.toMatchObject({ problem: 'accessLost' });
   await expect(target.upload(NAME, BYTES)).rejects.toMatchObject({ problem: 'accessLost' });
 });
+
+it.each(['write', 'delete', 'read', 'list'] as const)(
+  'gives up on a %s without an answer',
+  async (call) => {
+    const stuck = jest.spyOn(fake.icloud, call).mockReturnValue(new Promise<never>(() => {}));
+    const work = {
+      write: () => target.upload(NAME, BYTES),
+      delete: () => target.delete(NAME),
+      read: () => target.download(NAME),
+      list: () => target.listBackups(),
+    }[call];
+    const outcome = work().catch((error: unknown) => error);
+    await wait(60_000);
+    expect(await outcome).toMatchObject({ problem: 'failed' });
+    expect(jest.getTimerCount()).toBe(0);
+    // The next one works.
+    stuck.mockRestore();
+    expect(await target.listBackups()).toEqual([]);
+  },
+);

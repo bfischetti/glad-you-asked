@@ -13,7 +13,8 @@ enum ICloudError: Error {
 
 /// Files in the app's iCloud container, outside `Documents`, so the Files app doesn't show them.
 enum ICloudStore {
-  private static let readTimeout: TimeInterval = 60
+  /// Shorter than the time limit in JavaScript, so that the wait ends here first.
+  private static let timeout: TimeInterval = 50
   private static let listTimeout: TimeInterval = 20
 
   /// Signed in to iCloud, with iCloud Drive on.
@@ -36,40 +37,41 @@ enum ICloudStore {
       .appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: temporary) }
     try data.write(to: temporary)
-    try coordinate(writing: target, .forReplacing) { url in
-      // Moving in fails if there is one, as after the app was killed.
-      try? FileManager.default.removeItem(at: url)
-      try FileManager.default.setUbiquitous(true, itemAt: temporary, destinationURL: url)
-    }
+    // Moving in fails if there is one, as after the app was killed.
+    try delete(name)
+    // Not inside a coordinated write: it does one itself, and could wait for ours for ever.
+    try FileManager.default.setUbiquitous(true, itemAt: temporary, destinationURL: target)
   }
 
   /// Downloads it first if it is only in iCloud, which without a connection would wait for ever.
   static func read(_ name: String) throws -> Data {
     let source = try folder().appendingPathComponent(name)
-    let coordinator = NSFileCoordinator()
-    let giveUp = DispatchWorkItem { coordinator.cancel() }
-    DispatchQueue.global().asyncAfter(deadline: .now() + readTimeout, execute: giveUp)
-    defer { giveUp.cancel() }
-    var failure: NSError?
-    var result: Result<Data, Error>?
-    coordinator.coordinate(readingItemAt: source, error: &failure) { url in
-      result = Result { try Data(contentsOf: url) }
+    return try coordinate { coordinator, failure, result in
+      coordinator.coordinate(readingItemAt: source, error: &failure) { url in
+        result = Result { try Data(contentsOf: url) }
+      }
     }
-    return try value(of: result, or: failure)
   }
 
   /// Nothing to do if there is none.
   static func delete(_ name: String) throws {
     let target = try folder().appendingPathComponent(name)
-    try coordinate(writing: target, .forDeleting) { url in
-      do {
-        try FileManager.default.removeItem(at: url)
-      } catch CocoaError.fileNoSuchFile {
-        // One that isn't on this phone can have a stand-in under another name.
-        let standIn = url.deletingLastPathComponent().appendingPathComponent(".\(name).icloud")
-        if FileManager.default.fileExists(atPath: standIn.path) {
-          try FileManager.default.removeItem(at: standIn)
-        }
+    try coordinate { coordinator, failure, result in
+      coordinator.coordinate(writingItemAt: target, options: .forDeleting, error: &failure) { url in
+        result = Result { try remove(url) }
+      }
+    }
+  }
+
+  private static func remove(_ url: URL) throws {
+    do {
+      try FileManager.default.removeItem(at: url)
+    } catch CocoaError.fileNoSuchFile {
+      // One that isn't on this phone can have a stand-in under another name.
+      let standIn = url.deletingLastPathComponent()
+        .appendingPathComponent(".\(url.lastPathComponent).icloud")
+      if FileManager.default.fileExists(atPath: standIn.path) {
+        try FileManager.default.removeItem(at: standIn)
       }
     }
   }
@@ -79,18 +81,17 @@ enum ICloudStore {
     return try await Listing().run(timeout: listTimeout)
   }
 
-  private static func coordinate(
-    writing url: URL, _ options: NSFileCoordinator.WritingOptions, _ body: (URL) throws -> Void
-  ) throws {
+  /// Runs one coordinated step, and gives up waiting for others after a while.
+  private static func coordinate<T>(
+    _ step: (NSFileCoordinator, inout NSError?, inout Result<T, Error>?) -> Void
+  ) throws -> T {
+    let coordinator = NSFileCoordinator()
+    let giveUp = DispatchWorkItem { coordinator.cancel() }
+    DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: giveUp)
+    defer { giveUp.cancel() }
     var failure: NSError?
-    var result: Result<Void, Error>?
-    NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &failure) { url in
-      result = Result { try body(url) }
-    }
-    try value(of: result, or: failure)
-  }
-
-  private static func value<T>(of result: Result<T, Error>?, or failure: NSError?) throws -> T {
+    var result: Result<T, Error>?
+    step(coordinator, &failure, &result)
     if let failure { throw failure }
     guard let result else { throw ICloudError.timedOut }
     return try result.get()
