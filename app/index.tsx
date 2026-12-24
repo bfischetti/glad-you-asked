@@ -9,6 +9,7 @@ import { listFriends, type FriendListItem } from '@/db/friends';
 import { listUpcomingMeetups, type Meetup } from '@/db/meetups';
 import { orderFriendsForHome } from '@/domain/lastInTouch';
 import { toLocalDate } from '@/domain/localDate';
+import { finishFirstLaunch, useIsFirstLaunch } from '@/firstLaunch';
 import { t } from '@/i18n';
 import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
@@ -23,16 +24,34 @@ import { SkeletonRows } from '@/ui/SkeletonRows';
 import { TextButton } from '@/ui/TextButton';
 import { onArchivedChanged } from '@/ui/useArchiveFriend';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
+import { Welcome } from '@/ui/Welcome';
 
 type Load =
   | { status: 'loading' }
   | { status: 'failed' }
   | { status: 'ready'; friends: FriendListItem[]; meetups: Meetup[]; now: Date };
 
+/** Home, or the first launch screen in its place until the owner starts fresh or restores. */
+export default function IndexScreen() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  if (!useIsFirstLaunch()) return <HomeScreen />;
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <Welcome
+        // If it can't be stored, the question comes back next time while the notebook is empty.
+        onStart={() => void finishFirstLaunch(db).catch(() => {})}
+        onRestore={() => router.navigate('/restore')}
+      />
+    </>
+  );
+}
+
 /**
  * Home (docs/design/screens/01): upcoming Meetups, Friends by Last in touch, and "Write about…".
  */
-export default function HomeScreen() {
+function HomeScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const theme = useTheme();

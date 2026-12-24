@@ -31,6 +31,7 @@ export default function RootLayout() {
             name="recovery-phrase"
             options={{ presentation: 'modal', gestureEnabled: false }}
           />
+          <Stack.Screen name="restore" options={{ presentation: 'modal', gestureEnabled: false }} />
           <Stack.Screen name="capture" options={{ presentation: 'modal', gestureEnabled: false }} />
         </Stack>
         <NotificationTaps />

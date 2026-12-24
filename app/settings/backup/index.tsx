@@ -180,8 +180,8 @@ export default function BackupScreen() {
             ) : null}
           </Section>
         ) : null}
-        {on ? (
-          <Section footers={on.mode === 'plain' ? [t('backup.exportPlainFooter')] : []}>
+        <Section footers={on?.mode === 'plain' ? [t('backup.exportPlainFooter')] : []}>
+          {on ? (
             <SettingRow
               testID="backup-export"
               label={t('backup.export')}
@@ -190,8 +190,13 @@ export default function BackupScreen() {
               disabled={preparing}
               onPress={() => void exportBackup()}
             />
-          </Section>
-        ) : null}
+          ) : null}
+          <SettingRow
+            testID="backup-restore"
+            label={t('backup.restore')}
+            onPress={() => router.navigate('/restore')}
+          />
+        </Section>
       </ScrollView>
     </>
   );

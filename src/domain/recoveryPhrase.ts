@@ -113,6 +113,9 @@ function parse(typed: string): { phrase: string; entropy: Uint8Array } {
   }
 }
 
+/** How many words are typed so far. */
+export const countWords = (typed: string): number => splitWords(typed).length;
+
 function splitWords(typed: string): string[] {
   return typed.toLowerCase().split(/\s+/).filter(Boolean);
 }

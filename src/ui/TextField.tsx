@@ -23,6 +23,8 @@ interface TextFieldProps extends Omit<TextInputProps, 'onFocus' | 'onBlur' | 'on
   labelA11y?: string;
   /** What is wrong with the text: shown below, and part of the spoken label. */
   error?: string;
+  /** Below the field while there is no error; read out when it gets the focus. */
+  hint?: string;
   /** Lines visible before it grows. */
   lines?: number;
 }
@@ -34,6 +36,7 @@ export function TextField({
   labelA11y = label,
   hideLabel = false,
   error,
+  hint,
   lines = 1,
   multiline = true,
   ...input
@@ -80,6 +83,7 @@ export function TextField({
         {...input}
         ref={field}
         accessibilityLabel={error ? `${labelA11y}. ${error}` : labelA11y}
+        accessibilityHint={error ? undefined : hint}
         multiline={multiline}
         submitBehavior="submit"
         placeholderTextColor={theme.colors.textPlaceholder}
@@ -127,6 +131,10 @@ export function TextField({
       {error ? (
         <AppText variant="footnote" color="danger" accessibilityLiveRegion="polite">
           {error}
+        </AppText>
+      ) : hint ? (
+        <AppText variant="footnote" color="textSecondary">
+          {hint}
         </AppText>
       ) : null}
     </View>

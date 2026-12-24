@@ -52,11 +52,15 @@ export function exportNotebook(db: SqlDatabase): Promise<NotebookPayload> {
 }
 
 /**
- * Replaces the whole notebook with one from `decodePayload`. If anything fails, nothing
- * changes. Settings that belong to this phone stay. Call `notebookRestored` afterwards, so its
- * notifications are the restored Meetups'.
+ * Replaces the whole notebook with one from `decodePayload`, and runs `also` in the same
+ * transaction. If anything fails, nothing changes. Settings that belong to this phone
+ * stay. Call `notebookRestored` afterwards, so its notifications are the restored Meetups'.
  */
-export function restoreNotebook(db: SqlDatabase, payload: NotebookPayload): Promise<void> {
+export function restoreNotebook(
+  db: SqlDatabase,
+  payload: NotebookPayload,
+  also: (tx: Tx) => Promise<void> = async () => {},
+): Promise<void> {
   return writeTx(db, async (tx) => {
     if (payload.schemaVersion !== SCHEMA_VERSION) {
       throw new Error(`Not upgraded to schema version ${SCHEMA_VERSION}: ${payload.schemaVersion}`);
@@ -71,7 +75,17 @@ export function restoreNotebook(db: SqlDatabase, payload: NotebookPayload): Prom
       const rows = payload.tables[table];
       await insertRows(tx, table, table === 'setting' ? rows.filter(isNotebookSetting) : rows);
     }
+    await also(tx);
   });
+}
+
+/** No Friends, archived ones included, and no Meetups. Everything else belongs to one of those. */
+export async function isEmptyNotebook(db: SqlDatabase): Promise<boolean> {
+  const row = await db.getFirstAsync<{ used: number }>(
+    'SELECT EXISTS (SELECT 1 FROM friend) OR EXISTS (SELECT 1 FROM meetup) AS used',
+    [],
+  );
+  return row?.used === 0;
 }
 
 async function insertRows(tx: Tx, table: PayloadTable, rows: readonly PayloadRow[]): Promise<void> {

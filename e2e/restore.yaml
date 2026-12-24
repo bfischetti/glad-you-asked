@@ -1,0 +1,163 @@
+# Restore from backup: a Not encrypted backup, then an encrypted one with its 12 words. Each time
+# the Friend added after the backup is gone. Choosing a file needs the phone's picker, so QA checks
+# that by hand.
+# Run: maestro test -e METRO_PORT=<port> e2e/restore.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+
+# Cancelling a restore comes back to the first launch screen.
+- extendedWaitUntil:
+    visible:
+      id: welcome-restore
+    timeout: 60000
+- takeScreenshot: welcome
+- tapOn:
+    id: welcome-restore
+- extendedWaitUntil:
+    visible:
+      id: restore-file
+    timeout: 10000
+- assertNotVisible: (?i)On this phone
+- tapOn:
+    id: modal-close
+- runFlow: subflows/start-fresh.yaml
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+
+# A Not encrypted backup with Ana only.
+- runFlow:
+    file: subflows/save-new-friend.yaml
+    env:
+      NAME: Ana
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Off
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible:
+      id: backup-switch
+    timeout: 10000
+- tapOn:
+    id: backup-switch
+- extendedWaitUntil:
+    visible:
+      id: mode-plain
+    timeout: 10000
+- tapOn:
+    id: mode-plain
+- tapOn:
+    id: mode-continue
+- tapOn: (?i)Turn on
+- extendedWaitUntil:
+    visible: Backups kept, 1
+    timeout: 15000
+- runFlow: subflows/relaunch-to-home.yaml
+- runFlow:
+    file: subflows/save-new-friend.yaml
+    env:
+      NAME: Ben
+
+# Cancel changes nothing, Replace restores.
+- runFlow: subflows/open-restore.yaml
+- takeScreenshot: restore-choose
+- tapOn:
+    id: restore-backup-0
+- extendedWaitUntil:
+    visible: Replace everything in this notebook\?
+    timeout: 10000
+- takeScreenshot: restore-confirm
+- tapOn: (?i)Cancel
+- extendedWaitUntil:
+    visible:
+      id: restore-backup-0
+    timeout: 10000
+- tapOn:
+    id: restore-backup-0
+- extendedWaitUntil:
+    visible: Replace everything in this notebook\?
+    timeout: 10000
+- tapOn: (?i)Replace
+- extendedWaitUntil:
+    visible: Notebook restored. Backups are on, not encrypted.
+    timeout: 15000
+- assertVisible: Ana, .*
+- assertNotVisible: Ben, .*
+
+# An encrypted backup, still with Ana only.
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Not encrypted
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible:
+      id: backup-mode
+    timeout: 10000
+- tapOn:
+    id: backup-mode
+- extendedWaitUntil:
+    visible:
+      id: mode-encrypted
+    timeout: 10000
+- tapOn:
+    id: mode-encrypted
+- tapOn:
+    id: mode-continue
+- extendedWaitUntil:
+    visible:
+      id: phrase-word-1
+    timeout: 10000
+- runFlow: subflows/write-down-phrase.yaml
+- tapOn:
+    id: phrase-confirm
+- extendedWaitUntil:
+    visible: Mode, Encrypted
+    timeout: 15000
+- runFlow: subflows/relaunch-to-home.yaml
+- runFlow:
+    file: subflows/save-new-friend.yaml
+    env:
+      NAME: Cleo
+
+# Words that can't be right are explained; the real ones restore.
+- runFlow: subflows/open-restore.yaml
+- tapOn:
+    id: restore-backup-0
+- extendedWaitUntil:
+    visible:
+      id: restore-phrase
+    timeout: 10000
+- inputText: zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo
+- tapOn:
+    id: restore-continue
+- extendedWaitUntil:
+    visible: These words don't go together.*
+    timeout: 10000
+- tapOn:
+    id: restore-phrase
+- eraseText: 60
+- inputText: ${output.word1} ${output.word2} ${output.word3} ${output.word4} ${output.word5} ${output.word6} ${output.word7} ${output.word8} ${output.word9} ${output.word10} ${output.word11} ${output.word12}
+- extendedWaitUntil:
+    visible: 12 of 12 words
+    timeout: 10000
+- tapOn:
+    id: restore-continue
+- extendedWaitUntil:
+    visible: Replace everything in this notebook\?
+    timeout: 10000
+- tapOn: (?i)Replace
+- extendedWaitUntil:
+    visible: Notebook restored. Backups are on, encrypted.
+    timeout: 15000
+- assertVisible: Ana, .*
+- assertNotVisible: Cleo, .*
+- takeScreenshot: restore-done

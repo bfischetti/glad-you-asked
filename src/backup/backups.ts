@@ -1,7 +1,7 @@
 import { nativeApplicationVersion } from 'expo-application';
 import { getRandomBytes } from 'expo-crypto';
 
-import { exportNotebook } from '@/db/notebook';
+import { exportNotebook, restoreNotebook } from '@/db/notebook';
 import {
   clearBackupMode,
   forgetUnfinishedPhrase,
@@ -9,15 +9,17 @@ import {
   getLastSnapshotAt,
   getPhraseSlot,
   getUnfinishedPhrase,
+  putRestoredBackups,
   setBackupMode,
   setLastSnapshotAt,
   setSnapshotFailedAt,
   setUnfinishedPhrase,
   switchToNewPhrase,
   type BackupMode,
+  type PhraseSlot,
 } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
-import { encodePayload } from '@/domain/notebookPayload';
+import { encodePayload, type NotebookPayload } from '@/domain/notebookPayload';
 import { deriveSnapshotKey } from '@/domain/recoveryPhrase';
 import { encodeSnapshot } from '@/domain/snapshot';
 import { shouldSnapshot, snapshotFileName, snapshotsToDelete } from '@/domain/snapshotSchedule';
@@ -122,7 +124,7 @@ export function startWithNewPhrase(
   return inTurn(async () => {
     await dropUnfinished(db, target);
     const previous = await getPhraseSlot(db);
-    const slot = previous === 'a' ? 'b' : 'a';
+    const slot = otherSlot(previous);
     const { name, createdAt, file } = await makeSnapshot(db, target, deriveSnapshotKey(phrase));
     // Noted first: if the app is killed from here on, the next launch cleans up.
     await setUnfinishedPhrase(db, { slot, snapshotName: name });
@@ -140,6 +142,52 @@ export function startWithNewPhrase(
   });
 }
 
+/**
+ * Replaces the notebook with one from `openSnapshot`, then turns backups on in the Snapshot's
+ * mode with a first Snapshot. `phrase` opened an encrypted one, and is the one in use from then
+ * on. Rejects if the notebook couldn't be replaced; nothing has changed then. Resolves to whether
+ * backups are on: if only the Snapshot fails, the notebook stays restored and they are off.
+ */
+export function restoreSnapshot(
+  db: SqlDatabase,
+  target: BackupTarget,
+  { payload, phrase }: { readonly payload: NotebookPayload; readonly phrase: string | null },
+): Promise<boolean> {
+  return inTurn(async () => {
+    await dropUnfinished(db, target);
+    const mode = phrase === null ? 'plain' : 'encrypted';
+    const previous = await getPhraseSlot(db);
+    const slot = phrase === null || (await isPhraseInUse(db, phrase)) ? null : otherSlot(previous);
+    try {
+      if (slot && phrase !== null) {
+        await setUnfinishedPhrase(db, { slot, snapshotName: null });
+        await storePhrase(slot, phrase);
+      }
+      await restoreNotebook(db, payload, (tx) => putRestoredBackups(tx, { mode, slot }));
+    } catch (error) {
+      await dropUnfinished(db, target).catch(() => {});
+      throw error;
+    }
+    if (slot && previous) await deletePhrase(previous).catch(() => {});
+    try {
+      await snapshot(db, target, mode);
+      await setBackupMode(db, mode);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      changed();
+    }
+  });
+}
+
+const otherSlot = (slot: PhraseSlot | null): PhraseSlot => (slot === 'a' ? 'b' : 'a');
+
+/** Whether it is the stored Recovery phrase. */
+export async function isPhraseInUse(db: SqlDatabase, phrase: string): Promise<boolean> {
+  return (await getRecoveryPhrase(db).catch(() => null)) === phrase;
+}
+
 /** Call when the app opens: drops a new phrase if the app was killed before it counted. */
 export async function dropUnfinishedPhrase(db: SqlDatabase, target: BackupTarget): Promise<void> {
   await inTurn(() => dropUnfinished(db, target)).catch(() => {});
@@ -150,7 +198,9 @@ async function dropUnfinished(db: SqlDatabase, target: BackupTarget): Promise<vo
   if (!unfinished) return;
   const { slot, snapshotName } = unfinished;
   const stored = await target.listBackups();
-  if (stored.some(({ name }) => name === snapshotName)) await target.delete(snapshotName);
+  if (snapshotName !== null && stored.some(({ name }) => name === snapshotName)) {
+    await target.delete(snapshotName);
+  }
   await deletePhrase(slot);
   await forgetUnfinishedPhrase(db);
 }

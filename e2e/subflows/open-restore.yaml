@@ -1,0 +1,25 @@
+# From Home to Restore from backup, by way of Settings → Backup.
+appId: com.bfischetti.gladyouasked
+---
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible:
+      id: settings-backup
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible:
+      id: backup-switch
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: backup-restore
+    timeout: 10000
+- tapOn:
+    id: backup-restore
+- extendedWaitUntil:
+    visible:
+      id: restore-backup-0
+    timeout: 10000

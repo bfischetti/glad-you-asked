@@ -3,7 +3,7 @@ import { getItemAsync, setItemAsync } from 'expo-secure-store';
 
 import { initDatabase } from '@/db';
 import { addFriend, listFriends } from '@/db/friends';
-import { restoreNotebook, SCHEMA_VERSION } from '@/db/notebook';
+import { exportNotebook, restoreNotebook, SCHEMA_VERSION } from '@/db/notebook';
 import {
   getBackupMode,
   getLastBackupMode,
@@ -14,6 +14,7 @@ import {
   setUnfinishedPhrase,
 } from '@/db/settings';
 import { openTestDatabase } from '@/db/testing/node-sqlite';
+import type { SqlDatabase } from '@/db/tx';
 import { decodePayload } from '@/domain/notebookPayload';
 import { deriveSnapshotKey, generateRecoveryPhrase } from '@/domain/recoveryPhrase';
 import { decodeSnapshot, readSnapshotHeader } from '@/domain/snapshot';
@@ -23,7 +24,9 @@ import {
   dropUnfinishedPhrase,
   hasRecoveryPhrase,
   getRecoveryPhrase,
+  isPhraseInUse,
   onBackupsChanged,
+  restoreSnapshot,
   startWithNewPhrase,
   takeAutomaticSnapshot,
   takePlainSnapshot,
@@ -462,5 +465,113 @@ describe('takeSnapshotToExport', () => {
     const { target, names } = memoryTarget();
     await expect(takeSnapshotToExport(await emptyNotebook(), target)).rejects.toThrow('off');
     expect(names()).toEqual([]);
+  });
+});
+
+describe('restoreSnapshot', () => {
+  const phraseFrom = (byte: number) =>
+    generateRecoveryPhrase((length) => new Uint8Array(length).fill(byte));
+  const mine = phraseFrom(1);
+  const typed = phraseFrom(2);
+  const friends = async (db: SqlDatabase) => (await listFriends(db)).map(({ name }) => name);
+
+  /** A notebook with Lucía to restore over one with Martín, whose backups are as `backups` left them. */
+  async function twoNotebooks(backups: (db: SqlDatabase, target: BackupTarget) => Promise<void>) {
+    const other = await emptyNotebook();
+    await addFriend(other, 'Lucía', { now: () => start, newId: () => 'f-2' });
+    const payload = await exportNotebook(other);
+    const db = await emptyNotebook();
+    await addFriend(db, 'Martín', { now: () => start, newId: () => 'f-1' });
+    const phone = memoryTarget();
+    await backups(db, phone.target);
+    jest.setSystemTime(minutes(5));
+    return { db, payload, ...phone };
+  }
+
+  it('replaces the notebook and turns on backups in its mode, with a first one', async () => {
+    const { db, payload, target, files } = await twoNotebooks((notebook, phone) =>
+      startWithNewPhrase(notebook, phone, mine),
+    );
+    expect(await restoreSnapshot(db, target, { payload, phrase: null })).toBe(true);
+    expect(await friends(db)).toEqual(['Lucía']);
+    expect(await getBackupMode(db)).toBe('plain');
+    expect(await getLastSnapshotAt(db)).toEqual(minutes(5));
+    const { header, payload: stored } = decodeSnapshot(files.get(nameAt(5))!);
+    expect(header.mode).toBe('plain');
+    expect(decodePayload(stored, SCHEMA_VERSION).tables.friend).toHaveLength(1);
+    // Older encrypted ones still need it.
+    expect(await getRecoveryPhrase(db)).toBe(mine);
+  });
+
+  it('uses the typed phrase from then on, and forgets the one before', async () => {
+    const { db, payload, target, files } = await twoNotebooks((notebook, phone) =>
+      startWithNewPhrase(notebook, phone, mine),
+    );
+    expect(await restoreSnapshot(db, target, { payload, phrase: typed })).toBe(true);
+    expect(await getBackupMode(db)).toBe('encrypted');
+    expect(await isPhraseInUse(db, typed)).toBe(true);
+    expect([...mockSecrets.values()]).toEqual([typed]);
+    expect(await getUnfinishedPhrase(db)).toBeNull();
+    decodeSnapshot(files.get(nameAt(5))!, deriveSnapshotKey(typed));
+  });
+
+  it('keeps the stored phrase when it is the one typed', async () => {
+    const { db, payload, target } = await twoNotebooks((notebook, phone) =>
+      startWithNewPhrase(notebook, phone, mine),
+    );
+    jest.mocked(setItemAsync).mockClear();
+    await restoreSnapshot(db, target, { payload, phrase: mine });
+    expect(setItemAsync).not.toHaveBeenCalled();
+    expect(await getRecoveryPhrase(db)).toBe(mine);
+  });
+
+  it.each(['the phrase cannot be stored', 'the notebook cannot be replaced'])(
+    'changes nothing when %s',
+    async (problem) => {
+      const { db, payload, target, names } = await twoNotebooks((notebook, phone) =>
+        startWithNewPhrase(notebook, phone, mine),
+      );
+      const broken = {
+        ...payload,
+        tables: { ...payload.tables, friend: [...payload.tables.friend, { id: 'f-3' }] },
+      };
+      const cannotStore = problem.startsWith('the phrase');
+      if (cannotStore) jest.mocked(setItemAsync).mockRejectedValueOnce(new Error('keychain'));
+      await expect(
+        restoreSnapshot(db, target, { payload: cannotStore ? payload : broken, phrase: typed }),
+      ).rejects.toThrow();
+      expect(await friends(db)).toEqual(['Martín']);
+      expect(await getBackupMode(db)).toBe('encrypted');
+      expect(await getRecoveryPhrase(db)).toBe(mine);
+      expect([...mockSecrets.values()]).toEqual([mine]);
+      expect(await getUnfinishedPhrase(db)).toBeNull();
+      expect(names()).toEqual([nameAt(0)]);
+    },
+  );
+
+  it('stays restored with backups off when only the first one fails', async () => {
+    const { db, payload, target } = await twoNotebooks(turnOnPlainBackups);
+    jest.mocked(target.upload).mockRejectedValueOnce(new Error('full'));
+    const listener = jest.fn();
+    const stop = onBackupsChanged(listener);
+    expect(await restoreSnapshot(db, target, { payload, phrase: typed })).toBe(false);
+    stop();
+    expect(listener).toHaveBeenCalled();
+    expect(await friends(db)).toEqual(['Lucía']);
+    expect(await getBackupMode(db)).toBeNull();
+    expect(await getLastBackupMode(db)).toBe('encrypted');
+    // It opens the backup the owner has.
+    expect(await getRecoveryPhrase(db)).toBe(typed);
+  });
+
+  it('drops the typed phrase at the next launch if the app was killed before restoring', async () => {
+    const { db, target, names } = await twoNotebooks((notebook, phone) =>
+      startWithNewPhrase(notebook, phone, mine),
+    );
+    mockSecrets.set('recovery_phrase_b', typed);
+    await setUnfinishedPhrase(db, { slot: 'b', snapshotName: null });
+    await dropUnfinishedPhrase(db, target);
+    expect([...mockSecrets.values()]).toEqual([mine]);
+    expect(names()).toEqual([nameAt(0)]);
   });
 });

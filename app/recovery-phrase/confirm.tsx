@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Platform, StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { wrongConfirmationPositions } from '@/domain/recoveryPhrase';
@@ -12,6 +12,7 @@ import { FormScrollView } from '@/ui/FormScrollView';
 import { haptic } from '@/ui/haptics';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
+import { phraseInput } from '@/ui/phraseInput';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { useRecoveryPhraseSetup } from '@/ui/recoveryPhraseSetup';
 import { TextField } from '@/ui/TextField';
@@ -64,6 +65,7 @@ export default function ConfirmPhraseScreen() {
             const next = positions[index + 1];
             return (
               <TextField
+                {...phraseInput}
                 key={position}
                 ref={(field) => {
                   fields.current.set(position, field);
@@ -80,14 +82,6 @@ export default function ConfirmPhraseScreen() {
                 editable={state !== 'busy'}
                 multiline={false}
                 autoFocus={index === 0}
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                autoComplete="off"
-                textContentType="none"
-                importantForAutofill="no"
-                // So the keyboard doesn't suggest the words, or learn them.
-                keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
                 returnKeyType={next === undefined ? 'done' : 'next'}
                 onSubmitEditing={() => {
                   if (next === undefined) submit();
