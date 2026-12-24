@@ -21,3 +21,12 @@ export function friendDetail(
   const relative = formatRelativeDay(lastInTouchBucket(friend.lastInTouch, today));
   return friend.hasNotes ? t('date.inTouch', { relative }) : t('date.inTouchNoNotes', { relative });
 }
+
+/**
+ * What the snackbar says after Capture for `friends` Friends, of whom `saved` got a Note.
+ * Null when none did.
+ */
+export function notesSavedMessage(saved: number, friends: number): string | null {
+  if (saved === 0) return null;
+  return friends === 1 ? t('snackbar.noteSaved') : t('snackbar.notesSaved', { count: saved });
+}
