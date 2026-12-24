@@ -1,0 +1,17 @@
+# Android: make the earliest Meetup's ${KIND} notification (before or after) fire, and tap
+# it in the notification shade with the app in the background. ${TEXT} is its text.
+appId: com.bfischetti.gladyouasked
+---
+- openLink: gladyouasked://dev/notify?kind=${KIND}&seconds=5
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 10000
+- pressKey: Home
+- swipe:
+    start: 50%, 0%
+    end: 50%, 80%
+- extendedWaitUntil:
+    visible: ${TEXT}
+    timeout: 60000
+- tapOn: ${TEXT}

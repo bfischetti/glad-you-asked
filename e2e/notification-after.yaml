@@ -1,0 +1,82 @@
+# Tapping the after notification: Capture for each Friend at the Meetup, on its date. Tapped
+# again, a Friend who already has a Note for it gets that Note to edit.
+# Run: maestro test -e METRO_PORT=<port> e2e/notification-after.yaml (see README).
+# Run it before 21:00: later, a new Meetup starts out tomorrow, and a Note can't be in the future.
+# Does nothing on iOS: it uses Android's notification shade. Needs a dev build.
+appId: com.bfischetti.gladyouasked
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - clearState
+      - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+      - extendedWaitUntil:
+          visible: Who did you talk to lately?
+          timeout: 60000
+      - tapOn: Plan a meetup instead
+      - extendedWaitUntil:
+          visible:
+            id: meetup-search
+          timeout: 10000
+      - tapOn:
+          id: meetup-search
+      - inputText: Ana
+      - tapOn: Add “Ana”
+      - tapOn:
+          id: meetup-search
+      - inputText: Ben
+      - tapOn: Add “Ben”
+      - tapOn:
+          id: meetup-save
+      # The first Meetup asks to allow notifications (not on Android 12 and earlier).
+      - tapOn:
+          text: Allow
+          optional: true
+      - extendedWaitUntil:
+          visible: 'Today, .*, Ana and Ben'
+          timeout: 10000
+      - runFlow:
+          file: subflows/tap-notification.yaml
+          env:
+            KIND: after
+            TEXT: 'What do you remember about Ana and Ben\?'
+      - extendedWaitUntil:
+          visible: What do you remember about Ana\?
+          timeout: 10000
+      - assertVisible: Friend 1 of 2
+      # The Meetup's date, which can't be changed here.
+      - assertVisible: 'Spoke on .*'
+      - assertNotVisible: '.*Change date.*'
+      - inputText: Loves jazz
+      - takeScreenshot: notification-after-first
+      - tapOn:
+          id: capture-save
+      - extendedWaitUntil:
+          visible: What do you remember about Ben\?
+          timeout: 10000
+      - waitForAnimationToEnd
+      - tapOn:
+          id: capture-skip
+      - extendedWaitUntil:
+          visible: 1 note saved
+          timeout: 5000
+      - assertVisible: 'Ben, .*no notes yet'
+
+      - runFlow:
+          file: subflows/tap-notification.yaml
+          env:
+            KIND: after
+            TEXT: 'What do you remember about Ana and Ben\?'
+      - extendedWaitUntil:
+          visible:
+            id: bullet-0
+            text: Loves jazz
+          timeout: 10000
+      - takeScreenshot: notification-after-edit
+      - tapOn:
+          id: modal-close
+      - extendedWaitUntil:
+          visible:
+            id: write-about
+          timeout: 10000
