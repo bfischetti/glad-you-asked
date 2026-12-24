@@ -10,7 +10,7 @@ Routes: `app/recovery-phrase/new.tsx` and `confirm.tsx` as one modal stack; `app
 - Hidden in the app switcher whether or not App lock is on, with the cover from [14](./14-app-lock.md). On Android, screenshots are blocked too (the same window flag); iOS can't block them.
 - Words can't be selected and there is no Copy button: a clipboard may sync to other devices.
 - While these screens or Restore are open, a tapped notification waits, as it does for forms. Add their routes to the list in `NotificationTaps.tsx`, or a Brief could open on top of the words.
-- **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. Proposed for #36, to be confirmed there: when a new notebook is created, drop any phrase left from before. Android already does this on uninstall, and the words on paper still open the old backups.
+- **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. On the first launch with a new, empty notebook, clear any phrase or key left by the deleted install, before anything can use it (#36). Android already does this on uninstall, and the words on paper still open the old backups.
 - Word inputs: no autocorrect, no capitals, no spell check, no autofill.
 
 ## Step 1: your recovery phrase

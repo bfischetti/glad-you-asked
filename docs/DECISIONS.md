@@ -79,6 +79,8 @@ Confirmed for the M2 screens (PR #97; details in `docs/design/screens/11`–`14`
 - **View recovery phrase** shows while backups are on and a phrase is stored, in either mode. **Reset recovery phrase** shows only in Encrypted mode.
 - **The first-launch screen** counts as answered on "Start fresh" or a finished restore. Cancelling a restore comes back to it.
 - **Restore's confirmation** also says so when it will change the backup mode or the stored phrase.
+- **A first Snapshot is taken right after a restore**, in the restored mode. If only that fails, the notebook stays restored and backups are off.
+- **Reinstalling on iOS:** on the first launch with a new, empty notebook, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
 - **App lock when the phone no longer has a passcode:** the app stays locked and asks for one to be set in the phone's settings. It never unlocks by itself.
 
 ## App lock (M2)
