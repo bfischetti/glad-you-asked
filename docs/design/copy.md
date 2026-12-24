@@ -450,6 +450,8 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `backup.cloudOffline` | Waiting for internet |
 | `backup.cloudNone` | Not yet |
 | `backup.keptCloudNone` | Nothing is in {{place}} yet. The last {{count}} are kept on this phone. If you lose it or delete the app, they go too. |
+| `backup.keptCloudCopying` | The last {{count}} are kept on this phone. If you lose it or delete the app, they go too. |
+| `backup.keptCloudStuck` | The last {{count}} are kept on this phone. New ones aren't reaching {{place}}, but the earlier ones are still there. |
 | `backup.keptCloud` | The last {{count}} are kept on this phone, and new ones are copied to {{place}}. |
 | `backup.keptCloudEncrypted.ios` | To restore from there on another iPhone you'll need your 12 words. |
 | `backup.keptCloudEncrypted.android` | To restore from there on another Android phone you'll need your 12 words. |
