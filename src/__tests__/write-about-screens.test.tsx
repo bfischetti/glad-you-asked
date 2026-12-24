@@ -287,12 +287,12 @@ describe('Capture', () => {
     'opens with the cursor in the Bullet and the keyboard up on %s',
     async (os) => {
       const platform = jest.replaceProperty(Platform, 'OS', os);
-      const focus = jest.spyOn(TextInput.State, 'focusTextInput');
+      const focus = jest.spyOn(TextInput.prototype, 'focus');
       await render(<CaptureScreen />);
       await screen.findByText('What do you remember about Martín?');
       // On Android only autoFocus waits until the keyboard can open.
       expect(screen.getByTestId('bullet-0').props.autoFocus).toBe(true);
-      if (os === 'android') expect(focus).not.toHaveBeenCalled();
+      expect(focus).toHaveBeenCalledTimes(os === 'android' ? 0 : 1);
 
       await fireEvent.changeText(screen.getByTestId('bullet-0'), 'One');
       await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
