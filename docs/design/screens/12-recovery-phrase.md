@@ -99,15 +99,17 @@ Cancel or Android back, on either step, including after a failed first backup. (
 
 ## View recovery phrase (#37)
 
-- Row on Backup, shown while backups are on and a phrase is stored: in Encrypted mode, and in Not encrypted mode after leaving Encrypted, because older encrypted backups still need it. Hidden when no phrase is stored, and while backups are off (DECISIONS.md).
+- Row on Backup, shown while backups are on and a phrase is stored: in Encrypted mode, and in Not encrypted mode after leaving Encrypted, because older encrypted backups still need it. Hidden when no phrase is stored or it can't be read, and while backups are off (DECISIONS.md).
 - Tapping always asks for biometrics or the phone's passcode first, even if App lock has just been unlocked. Cancelled or failed: stay on Backup, no message (the system has already said so).
 - **Phone without a passcode:** dialog "Set a passcode first" / "To see your recovery phrase, this phone needs a passcode, so that nobody else can see it." [Open phone settings] [Cancel].
-- The screen is step 1's title, sentence, card and paper advice, pushed, without a dock. Title "Your recovery phrase".
+- The screen is step 1's sentence, card and paper advice, pushed, without a dock. The title, "Your recovery phrase", is in the header only, not repeated above the text.
 - It closes when the app goes to the background. Coming back shows Backup.
 
 ## Reset recovery phrase (#37)
 
 Row under View, **only in Encrypted mode**: the reset ends with an encrypted backup, which makes no sense while the mode is Not encrypted.
+
+**Reset without View:** in Encrypted mode, Reset also shows when the stored phrase is missing or can't be read. There is nothing to view then, so the View row is hidden. Encrypted backups fail until there is a phrase, and a new one is the way out. The dialog and steps are the same.
 
 Native destructive confirm, haptic `warning`:
 
