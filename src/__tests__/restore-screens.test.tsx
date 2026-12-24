@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, BackHandler } from 'react-native';
+import { Alert, BackHandler, Platform } from 'react-native';
 
 import RestoreLayout from '../../app/restore/_layout';
 import ChooseBackupScreen from '../../app/restore/index';
@@ -24,6 +24,7 @@ const mockRouter = {
   navigate: jest.fn(() => void (mockStep = 'phrase')),
   back: jest.fn(() => void (mockStep = 'index')),
   dismissTo: jest.fn(),
+  replace: jest.fn(),
 };
 jest.mock('expo-router', () => ({
   Stack: ({ screenOptions }: { screenOptions: { gestureEnabled: boolean } }) => {
@@ -350,6 +351,7 @@ describe('Restoring', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     await act(async () => finish(true));
     expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(finishFirstLaunch).toHaveBeenCalledWith(mockDb);
     expect(notebookRestored).toHaveBeenCalledWith(mockDb);
     expect(haptic).toHaveBeenCalledWith('success');
@@ -382,6 +384,22 @@ describe('Restoring', () => {
     expect(notebookRestored).not.toHaveBeenCalled();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['ios', [['/']]],
+    ['android', []],
+  ] as const)(
+    'opens a new Home after the first launch screen on iOS only: %s',
+    async (os, calls) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      jest.mocked(useIsFirstLaunch).mockReturnValue(true);
+      const { choose } = await open(snapshot(null));
+      await choose();
+      platform.restore();
+      expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]);
+      expect(mockRouter.replace.mock.calls).toEqual(calls);
+    },
+  );
 
   it('goes back to the first launch screen when cancelled there', async () => {
     jest.mocked(useIsFirstLaunch).mockReturnValue(true);
