@@ -64,16 +64,17 @@ When the build has no iCloud container ID (iOS) or Google client ID (Android), *
 | "Waiting for internet" | Offline, and nothing has arrived yet |
 | "Not yet" | Nothing has arrived yet, for any other reason |
 
-**The footer** says what would survive losing the phone, so it depends on what has arrived, not on what was chosen:
+**The footer** says what would survive losing the phone, so it depends on what has arrived, not on what was chosen. The first row that fits wins:
 
 | Case | Footer |
 | --- | --- |
 | This phone only | Today's |
+| Google access lost, or iCloud Drive off or signed out, whatever had arrived | "The last 10 are kept on this phone. If you lose it or delete the app, they go too." Nothing about the cloud: the app can't check it, and Google may have deleted the backups along with the access |
+| Account full, or nothing has arrived for 3 days, with earlier ones there | "The last 10 are kept on this phone. New ones aren't reaching Google Drive, but the earlier ones are still there." Then the ending about restoring from the last two rows, by the mode of the newest one there |
 | A cloud, nothing known to be there, while looking or copying | "The last 10 are kept on this phone. If you lose it or delete the app, they go too." |
 | A cloud, nothing arrived yet, otherwise | "Nothing is in Google Drive yet. The last 10 are kept on this phone. If you lose it or delete the app, they go too." |
 | A cloud, newest arrived one is Encrypted | "The last 10 are kept on this phone, and new ones are copied to Google Drive. To restore from there on another Android phone you'll need your 12 words." |
 | A cloud, newest arrived one is Not encrypted | The same, ending "You can restore from there on another Android phone." |
-| A cloud that can't be used (any case under "When the cloud can't be used"), with earlier ones there | "The last 10 are kept on this phone. New ones aren't reaching Google Drive, but the earlier ones are still there." Then the same ending as above, by the mode of the newest one there |
 
 On iOS, "iCloud Drive" and "another iPhone". The footer never says how many are in the cloud. The mode is that of the newest one **that arrived**, which can differ from the current mode. The footer goes by the cloud's trouble, even while "Last backup failed" takes the banner's place.
 
@@ -227,7 +228,7 @@ A restore takes on the backup's mode, so it can end with Not encrypted backups g
 
 ## Other copy that stops being true
 
-- **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive."
+- **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive." While Google access is lost, or iCloud Drive is off or signed out, it is "Your notes stay on this phone." again, because the app can't check.
 - **Backups off, with some in the cloud:** the off footer becomes "New notes are only on this phone. The backups in Google Drive are kept." The phrase sentence from 11 follows it when a phrase is stored. "Backups kept" then has no footer of its own: "on this phone only" would be untrue, and the footer above already says it.
 - **First launch** keeps "Your notes stay on this phone. There's no account.": true until the owner chooses otherwise.
 
