@@ -34,6 +34,11 @@ appId: com.bfischetti.gladyouasked
 - tapOn:
     id: meetup-save
 
+# The first Meetup asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
+
 # The default time is later today or tomorrow, never in the past.
 - extendedWaitUntil:
     visible: '(Today|Tomorrow), .*, Ana and Ben, Bar Lucia'

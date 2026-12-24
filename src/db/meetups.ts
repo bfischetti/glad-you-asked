@@ -56,13 +56,15 @@ function toMeetups(rows: readonly AttendeeRow[]): Meetup[] {
 }
 
 /** Meetups that haven't started, soonest first, with their Friends in the order picked. */
-export async function listUpcomingMeetups(
-  db: SqlDatabase,
-  deps: RepoDeps = appDeps,
-): Promise<Meetup[]> {
+export function listUpcomingMeetups(db: SqlDatabase, deps: RepoDeps = appDeps): Promise<Meetup[]> {
+  return listMeetupsFrom(db, deps.now());
+}
+
+/** Meetups starting at `from` or later, in the same order. */
+export async function listMeetupsFrom(db: SqlDatabase, from: Date): Promise<Meetup[]> {
   const rows = await db.getAllAsync<AttendeeRow>(
     `${SELECT_ATTENDEES} WHERE m.starts_at >= ? ORDER BY m.starts_at, m.created_at, m.id, mf.position`,
-    [deps.now().toISOString()],
+    [from.toISOString()],
   );
   return toMeetups(rows);
 }

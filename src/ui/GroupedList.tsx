@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, type ComponentProps, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -97,12 +97,14 @@ export function Section({
 
 /** A label and its value: beside it on iOS, below it on Android. Pressable with `onPress`. */
 export function SettingRow({
+  icon,
   label,
   value,
   onPress,
   disabled = false,
   testID,
 }: {
+  icon?: ComponentProps<typeof Ionicons>['name'];
   label: string;
   value: string | null;
   onPress?: () => void;
@@ -132,6 +134,9 @@ export function SettingRow({
         isIos && pressed && { backgroundColor: colors.surfacePressed },
       ]}
     >
+      {icon ? (
+        <Ionicons name={icon} size={size.icon * iconScale} color={colors.textSecondary} />
+      ) : null}
       <View style={isIos ? [styles.iosContent, { columnGap: space.md }] : styles.fill}>
         <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
           {label}

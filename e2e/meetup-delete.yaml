@@ -23,6 +23,10 @@ appId: com.bfischetti.gladyouasked
 - inputText: Park
 - tapOn:
     id: meetup-save
+# The first Meetup asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
 - extendedWaitUntil:
     visible: '(Today|Tomorrow), .*, Ana, Park'
     timeout: 10000

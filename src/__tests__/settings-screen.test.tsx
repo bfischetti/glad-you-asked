@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Platform } from 'react-native';
 
 import SettingsScreen from '../../app/settings';
 import TimingScreen from '../../app/settings/[timing]';
@@ -21,6 +21,8 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
+let mockPermission = { granted: true, canAskAgain: true, status: 'granted' };
+jest.mock('expo-notifications', () => ({ getPermissionsAsync: async () => mockPermission }));
 jest.mock('expo-application', () => ({
   nativeApplicationVersion: '1.0.0',
   nativeBuildVersion: '12',
@@ -55,6 +57,7 @@ let db: ReturnType<typeof fakeDatabase>;
 beforeEach(() => {
   mockPush.mockClear();
   mockParams = {};
+  mockPermission = { granted: true, canAskAgain: true, status: 'granted' };
   db = fakeDatabase();
   mockDb = db;
 });
@@ -80,6 +83,31 @@ describe('Settings', () => {
     expect(await screen.findByLabelText(row(t('settings.backup'), soon))).toBeDisabled();
     expect(screen.getByLabelText(row(t('settings.appLock'), soon))).toBeDisabled();
     expect(screen.getByLabelText(row(t('settings.version'), '1.0.0 (12)'))).toBeOnTheScreen();
+  });
+
+  it('says reminders are off, opens the phone settings, and notices them back on', async () => {
+    mockPermission = { granted: false, canAskAgain: false, status: 'denied' };
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    const listen = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockReturnValue({ remove: jest.fn() } as never);
+    await render(<SettingsScreen />);
+    await fireEvent.press(
+      await screen.findByLabelText('Reminders are off for this app., Open phone settings'),
+    );
+    expect(open).toHaveBeenCalled();
+
+    mockPermission = { granted: true, canAskAgain: true, status: 'granted' };
+    await act(async () => listen.mock.calls.forEach(([, onChange]) => onChange('active')));
+    expect(screen.queryByTestId('settings-reminders-off')).toBeNull();
+  });
+
+  it('says nothing about reminders before the owner was asked', async () => {
+    mockPermission = { granted: false, canAskAgain: true, status: 'denied' };
+    await render(<SettingsScreen />);
+    await screen.findByLabelText(before('2 hours'));
+    await act(async () => {});
+    expect(screen.queryByTestId('settings-reminders-off')).toBeNull();
   });
 
   it('pushes the picker screen on iOS', async () => {

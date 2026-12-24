@@ -1,0 +1,242 @@
+import * as Notifications from 'expo-notifications';
+import { AppState, type NativeEventSubscription } from 'react-native';
+
+import { onFollowUpsChanged } from '@/db/followUpChanges';
+import { getMeetup, listMeetupsFrom, type Meetup } from '@/db/meetups';
+import {
+  countOpenFollowUps,
+  forgetReminders,
+  listPendingBeforeReminders,
+  listReminders,
+  storeReminder,
+  type ReminderKind,
+} from '@/db/reminders';
+import { getNotificationTimings, type NotificationTimings } from '@/db/settings';
+import type { SqlDatabase } from '@/db/tx';
+import { toLocalDate } from '@/domain/localDate';
+import {
+  afterNotification,
+  beforeNotification,
+  type NotificationContent,
+} from '@/domain/notificationText';
+import { afterNotificationTime, beforeNotificationTime } from '@/domain/notificationTiming';
+import { t } from '@/i18n';
+import { deviceFormatContext } from '@/i18n/device';
+import { formatTime } from '@/i18n/format';
+
+import { CHANNEL_ID, ensureChannel } from './channel';
+import { askReminderPermissionOnce, getReminderPermission } from './permission';
+
+export type ReminderOutcome = 'scheduled' | 'off' | 'failed';
+
+/** The same id every time, so a notification can always be found and cancelled again. */
+const osIdOf = (meetupId: string, kind: ReminderKind) => `${meetupId}:${kind}`;
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** One at a time: a tick right after a save must not mix with its cancelling and scheduling. */
+function inTurn<R>(work: () => Promise<R>): Promise<R> {
+  const run = queue.then(work);
+  queue = run.catch(() => {});
+  return run;
+}
+
+let foreground: NativeEventSubscription | null = null;
+
+/** Called when the notebook opens. */
+export function startReminders(db: SqlDatabase): void {
+  // Also shown while the app is open; otherwise that reminder would be lost.
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+  onFollowUpsChanged((friendId) => {
+    // The Note or tick is saved either way; at worst the reminder shows the old count.
+    refreshBeforeNotificationsForFriend(db, friendId).catch(() => {});
+  });
+  // Tried again the next time the app opens, so a failure needs no message.
+  const reconcile = () => void reconcileReminders(db).catch(() => {});
+  reconcile();
+  foreground?.remove();
+  foreground = AppState.addEventListener('change', (state) => {
+    if (state === 'active') reconcile();
+  });
+}
+
+/** No after notification comes later than this after the start, whatever the Settings. */
+const LATEST_AFTER_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Makes the phone match the notebook, once notifications are allowed: Meetups planned while
+ * they were off get theirs, any the phone lost come back at the same time, and before
+ * notifications get the current count, which may have changed while they were off.
+ */
+export function reconcileReminders(db: SqlDatabase): Promise<void> {
+  return inTurn(async () => {
+    if ((await getReminderPermission(db)) !== 'on') return;
+    const now = new Date();
+    const phone = await Notifications.getAllScheduledNotificationsAsync();
+    const onPhone = new Set(phone.map(({ identifier }) => identifier));
+    // Also those that started: their after notification can still be ahead.
+    const recent = await listMeetupsFrom(db, new Date(now.getTime() - LATEST_AFTER_MS));
+    const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
+    const settled = new Set<string>();
+    await ensureChannel();
+
+    for (const { meetupId, kind, osId, firesAt } of await listReminders(db)) {
+      const meetup = meetups.get(meetupId);
+      if (!meetup) {
+        await forgetReminders(db, meetupId);
+        continue;
+      }
+      // One that fired, or was skipped, stays on record: without it, a change in Settings
+      // could bring it up again.
+      settled.add(osIdOf(meetupId, kind));
+      if (firesAt > now && (kind === 'before' || !onPhone.has(osId))) {
+        await schedule(db, meetup, kind, firesAt);
+      }
+    }
+
+    const timings = await getNotificationTimings(db);
+    for (const meetup of recent) {
+      const { before, after } = reminderTimes(meetup.startsAt, timings, now);
+      if (!settled.has(osIdOf(meetup.id, 'before'))) await scheduleBefore(db, meetup, before, now);
+      if (!settled.has(osIdOf(meetup.id, 'after')) && after > now) {
+        await schedule(db, meetup, 'after', after);
+      }
+    }
+  });
+}
+
+/**
+ * After a Meetup is saved: asks for permission the first time, then schedules its before
+ * and after notifications in place of any it had. Never throws: the Meetup is saved.
+ */
+export function scheduleReminders(db: SqlDatabase, meetupId: string): Promise<ReminderOutcome> {
+  return inTurn(async (): Promise<ReminderOutcome> => {
+    try {
+      await cancelBoth(meetupId);
+      await forgetReminders(db, meetupId);
+      const allowed = await askReminderPermissionOnce(db);
+      if (!allowed) return 'off';
+      const meetup = await getMeetup(db, meetupId);
+      if (!meetup) return 'failed';
+      const timings = await getNotificationTimings(db);
+      const now = new Date();
+      const { before, after } = reminderTimes(meetup.startsAt, timings, now);
+      await ensureChannel();
+      await scheduleBefore(db, meetup, before, now);
+      await schedule(db, meetup, 'after', after);
+      return 'scheduled';
+    } catch {
+      return 'failed';
+    }
+  });
+}
+
+/** After a Meetup is deleted. Its stored rows went with it. */
+export function cancelReminders(meetupId: string): Promise<void> {
+  return inTurn(() => cancelBoth(meetupId));
+}
+
+/**
+ * Schedules the before notification of each upcoming Meetup this Friend attends again, at
+ * the same time but with the current count of open Follow-ups. One that already fired is
+ * left alone, and so is every after notification.
+ */
+export function refreshBeforeNotificationsForFriend(
+  db: SqlDatabase,
+  friendId: string,
+): Promise<void> {
+  return inTurn(async () => {
+    const pending = await listPendingBeforeReminders(db, friendId, new Date());
+    // While notifications are off, reconcileReminders catches up once they are on again.
+    if (pending.length === 0 || (await getReminderPermission(db)) !== 'on') return;
+    for (const { meetupId, firesAt } of pending) {
+      const meetup = await getMeetup(db, meetupId);
+      if (meetup) await schedule(db, meetup, 'before', firesAt);
+    }
+  });
+}
+
+/**
+ * Without a time it is too soon for one. That goes on record as if it had just fired, so a
+ * later change in Settings doesn't bring it up.
+ */
+async function scheduleBefore(
+  db: SqlDatabase,
+  meetup: Meetup,
+  before: Date | null,
+  now: Date,
+): Promise<void> {
+  if (before) return schedule(db, meetup, 'before', before);
+  const kind = 'before';
+  await storeReminder(db, {
+    meetupId: meetup.id,
+    kind,
+    osId: osIdOf(meetup.id, kind),
+    firesAt: now,
+  });
+}
+
+/** No before time when it has already passed. */
+function reminderTimes(startsAt: Date, timings: NotificationTimings, now: Date) {
+  return {
+    before: beforeNotificationTime({ startsAt, timing: timings.before, now }),
+    after: afterNotificationTime({ startsAt, timing: timings.after }),
+  };
+}
+
+async function cancelBoth(meetupId: string): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(osIdOf(meetupId, 'before'));
+  await Notifications.cancelScheduledNotificationAsync(osIdOf(meetupId, 'after'));
+}
+
+/**
+ * Replaces the one with the same id. Not cancelled first: if scheduling failed after that,
+ * there would be none at all.
+ */
+async function schedule(
+  db: SqlDatabase,
+  meetup: Meetup,
+  kind: ReminderKind,
+  firesAt: Date,
+): Promise<void> {
+  const { body, data } = await contentFor(db, meetup, kind, firesAt);
+  const osId = await Notifications.scheduleNotificationAsync({
+    identifier: osIdOf(meetup.id, kind),
+    // No title: the phone shows the app's name.
+    content: { body, data: { ...data }, sound: true, threadIdentifier: meetup.id },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: firesAt,
+      channelId: CHANNEL_ID,
+    },
+  });
+  await storeReminder(db, { meetupId: meetup.id, kind, osId, firesAt });
+}
+
+/** Names, a time and a count. Never what the owner wrote: it shows on the lock screen. */
+async function contentFor(
+  db: SqlDatabase,
+  { id, startsAt, friends }: Meetup,
+  kind: ReminderKind,
+  firesAt: Date,
+): Promise<NotificationContent> {
+  const names = friends.map(({ name }) => name);
+  if (kind === 'after') return afterNotification({ meetupId: id, names }, t);
+  return beforeNotification(
+    {
+      meetupId: id,
+      names,
+      time: formatTime(startsAt, deviceFormatContext()),
+      startsTomorrow: toLocalDate(firesAt) !== toLocalDate(startsAt),
+      openFollowUps: await countOpenFollowUps(db, id),
+    },
+    t,
+  );
+}

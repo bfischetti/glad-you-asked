@@ -108,6 +108,7 @@ describe('notebook schema', () => {
       'meetup_id',
       'kind',
       'os_notification_id',
+      'fires_at',
     ]);
     expect(columns(raw, 'setting')).toEqual(['key', 'value']);
   });
@@ -181,9 +182,9 @@ describe('notebook schema', () => {
       addMeetup(raw, 'm1', ['f1']);
       raw
         .prepare(
-          'INSERT INTO scheduled_notification (meetup_id, kind, os_notification_id) VALUES (?, ?, ?)',
+          'INSERT INTO scheduled_notification (meetup_id, kind, os_notification_id, fires_at) VALUES (?, ?, ?, ?)',
         )
-        .run('m1', 'before', 'os-1');
+        .run('m1', 'before', 'os-1', '2026-12-28T18:00:00.000Z');
 
       raw.prepare('DELETE FROM meetup WHERE id = ?').run('m1');
 
@@ -285,9 +286,9 @@ describe('notebook schema', () => {
       expect(() =>
         raw
           .prepare(
-            'INSERT INTO scheduled_notification (meetup_id, kind, os_notification_id) VALUES (?, ?, ?)',
+            'INSERT INTO scheduled_notification (meetup_id, kind, os_notification_id, fires_at) VALUES (?, ?, ?, ?)',
           )
-          .run('m1', 'during', 'os-1'),
+          .run('m1', 'during', 'os-1', '2026-12-28T18:00:00.000Z'),
       ).toThrow(/CHECK/);
     });
   });

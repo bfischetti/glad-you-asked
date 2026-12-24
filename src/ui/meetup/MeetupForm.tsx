@@ -21,6 +21,7 @@ import { toLocalDate } from '@/domain/localDate';
 import { TextButton } from '@/ui/TextButton';
 import { useFriendPicker } from '@/ui/useFriendPicker';
 
+import { ReminderPreview } from './ReminderPreview';
 import { WhenFields } from './WhenFields';
 
 interface MeetupFormProps {
@@ -161,7 +162,9 @@ export function MeetupForm({
               <AppText variant="footnote" color="danger" accessibilityLiveRegion="polite">
                 {t('meetup.pastTime')}
               </AppText>
-            ) : null}
+            ) : (
+              <ReminderPreview startsAt={startsAt} now={now} />
+            )}
           </Field>
 
           <Field label={t('meetup.where')}>

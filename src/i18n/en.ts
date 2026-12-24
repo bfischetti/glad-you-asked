@@ -143,6 +143,11 @@ export const en = {
     wherePlaceholder: 'Bar, park, video call…',
     pastTime:
       'Meetups are for the future. To write about a past conversation, use Write about… on Home.',
+    preview: 'Reminder at {{before}} · Note prompt at {{after}}',
+    previewNextDay: 'Reminder at {{before}} · Note prompt tomorrow at {{after}}',
+    previewTooSoon: 'No reminder (too soon) · Note prompt at {{after}}',
+    previewTooSoonNextDay: 'No reminder (too soon) · Note prompt tomorrow at {{after}}',
+    remindersOff: "Reminders are off for this app. You can turn them on in your phone's settings.",
     save: 'Save meetup',
     delete: 'Delete meetup',
     removeWithNote_one: "{{name}}'s note will be kept as a standalone note.",
@@ -158,6 +163,8 @@ export const en = {
   },
   snackbar: {
     meetupSaved: 'Meetup saved',
+    meetupSavedRemindersOff: 'Meetup saved. Reminders are off.',
+    meetupSavedScheduleFailed: "Meetup saved, but its reminders couldn't be set.",
     meetupDeleted: 'Meetup deleted',
     noteSaved: 'Note saved',
     notesSaved_one: '{{count}} note saved',
@@ -175,11 +182,15 @@ export const en = {
     followups_one: '{{count}} follow-up',
     followups_other: '{{count}} follow-ups',
     after: 'What do you remember about {{names}}?',
+    channelName: 'Meetup reminders',
+    channelDescription: 'Before and after a meetup you planned.',
   },
   settings: {
     title: 'Settings',
     rowA11y: '{{label}}, {{value}}',
     reminders: 'Reminders',
+    remindersOff: 'Reminders are off for this app.',
+    openPhoneSettings: 'Open phone settings',
     remindersFooter: "We'll never put what you wrote in a notification.",
     before: {
       title: 'Before a meetup',

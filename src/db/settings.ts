@@ -42,6 +42,22 @@ export async function setNotificationTiming<K extends keyof NotificationTimings>
   );
 }
 
+const PERMISSION_ASKED_KEY = 'notification_permission_asked';
+
+/** Whether the owner has ever been asked to allow notifications. */
+export async function wasNotificationPermissionAsked(db: SqlDatabase): Promise<boolean> {
+  return (await read(db, PERMISSION_ASKED_KEY)) === 'yes';
+}
+
+export async function markNotificationPermissionAsked(db: SqlDatabase): Promise<void> {
+  await writeTx(db, (tx) =>
+    tx.runAsync('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)', [
+      PERMISSION_ASKED_KEY,
+      'yes',
+    ]),
+  );
+}
+
 async function read(db: SqlDatabase, key: string): Promise<string | undefined> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM setting WHERE key = ?', [
     key,

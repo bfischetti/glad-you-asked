@@ -1,6 +1,7 @@
 import type { BriefBullet, BriefNote } from '@/domain/brief';
 import type { BulletState } from '@/domain/tags';
 
+import { followUpsChanged } from './followUpChanges';
 import { writeTx, type SqlDatabase } from './tx';
 
 interface NoteRow {
@@ -56,12 +57,17 @@ export async function setBulletDone(
   bulletId: string,
   doneAt: Date | null,
 ): Promise<void> {
-  const { changes } = await writeTx(db, (tx) =>
-    tx.runAsync('UPDATE bullet SET state = ?, done_at = ? WHERE id = ? AND kind IS NOT NULL', [
-      doneAt ? 'done' : 'open',
-      doneAt?.toISOString() ?? null,
-      bulletId,
-    ]),
-  );
-  if (changes === 0) throw new Error(`No Follow-up or Situation with id ${bulletId}.`);
+  const friendId = await writeTx(db, async (tx) => {
+    const { changes } = await tx.runAsync(
+      'UPDATE bullet SET state = ?, done_at = ? WHERE id = ? AND kind IS NOT NULL',
+      [doneAt ? 'done' : 'open', doneAt?.toISOString() ?? null, bulletId],
+    );
+    if (changes === 0) throw new Error(`No Follow-up or Situation with id ${bulletId}.`);
+    const note = await tx.getFirstAsync<{ friend_id: string }>(
+      'SELECT n.friend_id FROM note n JOIN bullet b ON b.note_id = n.id WHERE b.id = ?',
+      [bulletId],
+    );
+    return note?.friend_id;
+  });
+  if (friendId !== undefined) followUpsChanged(friendId);
 }
