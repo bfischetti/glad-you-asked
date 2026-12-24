@@ -50,13 +50,10 @@ appId: com.bfischetti.gladyouasked
           env:
             NAME: Zoe
       - inputText: Loves jazz
-      - swipe:
-          start: 50%, 0%
-          end: 50%, 80%
-      - extendedWaitUntil:
-          visible: 'Seeing Ana .*nothing to follow up'
-          timeout: 60000
-      - tapOn: 'Seeing Ana .*nothing to follow up'
+      - runFlow:
+          file: subflows/tap-next-notification.yaml
+          env:
+            TEXT: 'Seeing Ana .*nothing to follow up'
       - extendedWaitUntil:
           visible:
             id: bullet-0
