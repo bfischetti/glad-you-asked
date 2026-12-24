@@ -13,7 +13,9 @@ import { captureMeetupRoute } from '@/ui/captureRoute';
 
 /** Screens where something may be typed and not saved yet, or that show the Recovery phrase. */
 const isWriting = (pathname: string) =>
-  /^\/(capture|write|relation|meetup\/new|recovery-phrase(\/.+)?)$|\/(edit|rename)$/.test(pathname);
+  /^\/(capture|write|relation|meetup\/new|recovery-phrase(\/.+)?|settings\/backup\/phrase)$|\/(edit|rename)$/.test(
+    pathname,
+  );
 
 /**
  * Opens the right screen when a notification is tapped, also if the tap started the app. While

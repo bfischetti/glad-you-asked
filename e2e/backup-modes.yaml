@@ -1,0 +1,130 @@
+# Settings → Backup: switches mode, turns off and on again with the same Recovery phrase, and resets
+# it. Viewing the phrase needs the phone's passcode, so QA checks that by hand.
+# Run: maestro test -e METRO_PORT=<port> e2e/backup-modes.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+- tapOn:
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Off
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible:
+      id: backup-switch
+    timeout: 10000
+
+# On, Not encrypted.
+- tapOn:
+    id: backup-switch
+- extendedWaitUntil:
+    visible:
+      id: mode-plain
+    timeout: 10000
+- tapOn:
+    id: mode-plain
+- tapOn:
+    id: mode-continue
+- tapOn: (?i)Turn on
+- extendedWaitUntil:
+    visible: Backups kept, 1
+    timeout: 15000
+- assertVisible: Mode, Not encrypted
+- assertNotVisible: View recovery phrase
+
+# Switch to Encrypted: a new phrase, since there is none.
+- tapOn:
+    id: backup-mode
+- extendedWaitUntil:
+    visible: Backups you already have stay as they are.
+    timeout: 10000
+- tapOn:
+    id: mode-encrypted
+- tapOn:
+    id: mode-continue
+- extendedWaitUntil:
+    visible:
+      id: phrase-word-1
+    timeout: 10000
+- runFlow: subflows/write-down-phrase.yaml
+- assertVisible: Encrypt new backups
+- tapOn:
+    id: phrase-confirm
+- extendedWaitUntil:
+    visible: Mode, Encrypted
+    timeout: 15000
+- assertVisible: Backups kept, 2
+- assertVisible: View recovery phrase
+- takeScreenshot: backup-phrase-rows
+
+# Off: the backups and the phrase are kept.
+- tapOn:
+    id: backup-switch
+- extendedWaitUntil:
+    visible: Your recovery phrase is kept, for when you turn on encrypted backups again.
+    timeout: 10000
+- assertVisible: Backups kept, 2
+- assertNotVisible: View recovery phrase
+- takeScreenshot: backup-off-phrase-kept
+
+# On again: Encrypted is suggested, and the same phrase is used without showing it.
+- tapOn:
+    id: backup-switch
+- extendedWaitUntil:
+    visible:
+      id: mode-continue
+    timeout: 10000
+- tapOn:
+    id: mode-continue
+- extendedWaitUntil:
+    visible: Backups kept, 3
+    timeout: 15000
+- assertVisible: Mode, Encrypted
+
+# Reset: warns, then a new phrase.
+- tapOn:
+    id: backup-reset-phrase
+- extendedWaitUntil:
+    visible: Reset your recovery phrase\?
+    timeout: 10000
+- tapOn: (?i)Reset
+- extendedWaitUntil:
+    visible:
+      id: phrase-word-1
+    timeout: 10000
+- runFlow: subflows/write-down-phrase.yaml
+- assertVisible: Use new phrase
+- tapOn:
+    id: phrase-confirm
+- extendedWaitUntil:
+    visible: Backups kept, 4
+    timeout: 15000
+
+# Switch to Not encrypted: the phrase can still be viewed, for the older backups.
+- tapOn:
+    id: backup-mode
+- extendedWaitUntil:
+    visible:
+      id: mode-plain
+    timeout: 10000
+- tapOn:
+    id: mode-plain
+- tapOn:
+    id: mode-continue
+- extendedWaitUntil:
+    visible: Switch to not encrypted\?
+    timeout: 10000
+- tapOn: (?i)Switch
+- extendedWaitUntil:
+    visible: Mode, Not encrypted
+    timeout: 15000
+- assertVisible: View recovery phrase
+- assertNotVisible: Reset recovery phrase
+- takeScreenshot: backup-switched-plain

@@ -242,6 +242,7 @@ export const en = {
     title: 'Backup',
     switch: 'Back up this notebook',
     offFooter: "Your notes are only on this phone. If you lose it, they're gone.",
+    offPhraseKept: 'Your recovery phrase is kept, for when you turn on encrypted backups again.',
     value: {
       off: 'Off',
       encrypted: 'Encrypted',
@@ -261,6 +262,7 @@ export const en = {
     whenTodayInline: 'today at {{time}}',
     whenYesterdayInline: 'yesterday at {{time}}',
     modeTitle: 'Backup mode',
+    modeFooter: 'Backups you already have stay as they are.',
     encrypted: {
       title: 'Encrypted (recommended)',
       body: 'Only someone with your 12-word recovery phrase can read them. If you lose the phrase, nobody can.',
@@ -271,12 +273,17 @@ export const en = {
     },
     plainConfirm: {
       title: 'Turn on backups without encryption?',
+      switchTitle: 'Switch to not encrypted?',
       body: 'Anyone with access to your iCloud/Google account can read these notes.',
       turnOn: 'Turn on',
+      switch: 'Switch',
     },
     error: { make: "Couldn't make a backup. Try again." },
   },
   phrase: {
+    section: 'Recovery phrase',
+    view: 'View recovery phrase',
+    reset: 'Reset recovery phrase',
     title: 'Your recovery phrase',
     body: 'These 12 words are the only way to read your encrypted backups. If you lose them, nobody can get them back.',
     advice: 'Write them on paper, in this order, and keep them somewhere other than this phone.',
@@ -288,15 +295,26 @@ export const en = {
     wordFieldA11y: 'Word {{position}} of your recovery phrase',
     wrongWord: "That isn't word {{position}}.",
     confirmTurnOn: 'Turn on backups',
+    confirmSwitch: 'Encrypt new backups',
+    confirmReset: 'Use new phrase',
     stop: {
       title: 'Stop setting this up?',
       body: "The words you've seen won't work. You'll get new ones next time.",
       confirm: 'Stop',
       keep: 'Keep going',
     },
+    resetConfirm: {
+      title: 'Reset your recovery phrase?',
+      body: "Encrypted backups made until now can only be read with the old words. Without them, they can't be read at all.",
+      confirm: 'Reset',
+    },
   },
   snackbar: {
     backupsOn: 'Backups are on',
+    backupsOff: 'Backups are off. The ones you have are kept.',
+    backupsNowEncrypted: 'New backups will be encrypted',
+    backupsNowPlain: "New backups won't be encrypted",
+    phraseReset: 'Your new recovery phrase is in use.',
     meetupSaved: 'Meetup saved',
     meetupSavedRemindersOff: 'Meetup saved. Reminders are off.',
     meetupSavedScheduleFailed: "Meetup saved, but its reminders couldn't be set.",
@@ -312,6 +330,14 @@ export const en = {
     situationOver: 'Situation marked over',
     updateFailed: "Couldn't update. Try again.",
     settingFailed: "Couldn't save the setting. Try again.",
+  },
+  lock: {
+    prompt: { phrase: 'See your recovery phrase' },
+    noPasscode: {
+      title: 'Set a passcode first',
+      phrase:
+        'To see your recovery phrase, this phone needs a passcode, so that nobody else can see it.',
+    },
   },
   notif: {
     before: 'Seeing {{names}} at {{time}}, {{followups}}',

@@ -5,6 +5,8 @@ interface RecoveryPhraseSetup {
   readonly phrase: string;
   /** Which words to type, counted from 1. */
   readonly positions: readonly number[];
+  /** Of the button on step 2, which says what it does. */
+  readonly confirmLabel: string;
   /** Of the first backup. */
   readonly state: 'idle' | 'busy' | 'failed';
   /** Makes the first backup with the phrase, then closes both steps. */

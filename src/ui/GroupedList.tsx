@@ -114,7 +114,8 @@ export function SettingRow({
 }: {
   icon?: ComponentProps<typeof Ionicons>['name'];
   label: string;
-  value: string | null;
+  /** Null while it isn't known yet; leave it out for a row that has none. */
+  value?: string | null;
   onPress?: () => void;
   disabled?: boolean;
   testID?: string;
@@ -126,7 +127,7 @@ export function SettingRow({
       accessible
       testID={testID}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={value === null ? label : t('settings.rowA11y', { label, value })}
+      accessibilityLabel={value == null ? label : t('settings.rowA11y', { label, value })}
       accessibilityState={{ disabled }}
       disabled={disabled || !onPress}
       onPress={onPress}
@@ -149,9 +150,11 @@ export function SettingRow({
         <Text style={[type.body, { color: disabled ? colors.textSecondary : colors.text }]}>
           {label}
         </Text>
-        <Text style={[isIos ? type.body : type.callout, { color: colors.textSecondary }]}>
-          {value}
-        </Text>
+        {value === undefined ? null : (
+          <Text style={[isIos ? type.body : type.callout, { color: colors.textSecondary }]}>
+            {value}
+          </Text>
+        )}
       </View>
       {isIos && onPress && (
         <Ionicons

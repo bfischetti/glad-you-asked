@@ -11,6 +11,7 @@ import RecoveryPhraseLayout from '../../app/recovery-phrase/_layout';
 import ConfirmPhraseScreen from '../../app/recovery-phrase/confirm';
 import NewPhraseScreen from '../../app/recovery-phrase/new';
 import { startWithNewPhrase } from '@/backup/backups';
+import { getBackupMode } from '@/db/settings';
 import { haptic } from '@/ui/haptics';
 
 const mockRouter = { navigate: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
@@ -48,6 +49,7 @@ const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/backup/localBackupTarget', () => ({ localBackupTarget: {} }));
+jest.mock('@/db/settings', () => ({ getBackupMode: jest.fn() }));
 jest.mock('@/backup/backups', () => ({ startWithNewPhrase: jest.fn() }));
 
 const word = (position: number) =>
@@ -76,6 +78,7 @@ beforeEach(() => {
   mockByte = 0;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(startWithNewPhrase).mockResolvedValue();
+  jest.mocked(getBackupMode).mockResolvedValue(null);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -195,6 +198,28 @@ describe('Step 2', () => {
     mockStep = 'new';
     await rerender(<RecoveryPhraseLayout />);
     expect(word(1)).toBe(words[0]);
+  });
+});
+
+describe.each([
+  [null, 'Turn on backups', 'Backups are on', '/settings/backup/mode'],
+  ['plain', 'Encrypt new backups', 'New backups will be encrypted', '/settings/backup/mode'],
+  ['encrypted', 'Use new phrase', 'Your new recovery phrase is in use.', '/settings/backup'],
+] as const)('With backups in mode %s', (mode, button, message, stopsAt) => {
+  beforeEach(() => jest.mocked(getBackupMode).mockResolvedValue(mode));
+
+  it('says what step 2 does, and that it was done', async () => {
+    const { type } = await check();
+    for (const position of [3, 7, 11]) await type(position);
+    await fireEvent.press(screen.getByRole('button', { name: button }));
+    expect(mockShowSnackbar.mock.calls).toEqual([[message]]);
+  });
+
+  it('goes back to where it was opened when stopped', async () => {
+    await render(<RecoveryPhraseLayout />);
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    await answer('Stop');
+    expect(mockRouter.dismissTo.mock.calls).toEqual([[stopsAt]]);
   });
 });
 

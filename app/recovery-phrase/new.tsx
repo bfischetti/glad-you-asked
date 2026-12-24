@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { ModalHeader } from '@/ui/ModalHeader';
-import { PhraseWords } from '@/ui/PhraseWords';
+import { PhraseSheet } from '@/ui/PhraseSheet';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { useRecoveryPhraseSetup } from '@/ui/recoveryPhraseSetup';
 
@@ -34,11 +34,7 @@ export default function NewPhraseScreen() {
         <AppText variant="title" accessibilityRole="header">
           {t('phrase.title')}
         </AppText>
-        <AppText>{t('phrase.body')}</AppText>
-        <PhraseWords phrase={phrase} />
-        <AppText variant="callout" color="textSecondary">
-          {t('phrase.advice')}
-        </AppText>
+        <PhraseSheet phrase={phrase} />
       </ScrollView>
       <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
         <PrimaryButton

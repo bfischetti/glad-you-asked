@@ -20,7 +20,7 @@ import { TextField } from '@/ui/TextField';
 export default function ConfirmPhraseScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { phrase, positions, state, turnOn, retry, stop } = useRecoveryPhraseSetup();
+  const { phrase, positions, confirmLabel, state, turnOn, retry, stop } = useRecoveryPhraseSetup();
   const [answers, setAnswers] = useState<Readonly<Record<number, string>>>({});
   const [wrong, setWrong] = useState<readonly number[]>([]);
   const fields = useRef(new Map<number, ComponentRef<typeof TextInput> | null>());
@@ -100,7 +100,7 @@ export default function ConfirmPhraseScreen() {
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
           <PrimaryButton
             testID="phrase-confirm"
-            label={t('phrase.confirmTurnOn')}
+            label={confirmLabel}
             disabled={!complete}
             busy={state === 'busy'}
             onPress={submit}

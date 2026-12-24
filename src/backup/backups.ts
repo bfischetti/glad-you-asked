@@ -3,6 +3,7 @@ import { getRandomBytes } from 'expo-crypto';
 
 import { exportNotebook } from '@/db/notebook';
 import {
+  clearBackupMode,
   forgetUnfinishedPhrase,
   getBackupMode,
   getLastSnapshotAt,
@@ -26,7 +27,7 @@ import type { BackupTarget } from './target';
 
 const listeners = new Set<() => void>();
 
-/** Calls back when a Snapshot was taken or failed, and when backups are turned on. Returns the unsubscribe. */
+/** Calls back when a Snapshot was taken or failed, and when backups are turned on or off. Returns the unsubscribe. */
 export function onBackupsChanged(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -64,7 +65,10 @@ export async function takeAutomaticSnapshot(db: SqlDatabase, target: BackupTarge
   }).catch(() => {});
 }
 
-/** Takes the first Snapshot, then turns Not encrypted backups on. If it fails, they stay off. */
+/**
+ * Takes a Snapshot, then turns Not encrypted backups on, or switches to them. If it fails,
+ * backups stay off or in the old mode. The Recovery phrase is kept for older Snapshots.
+ */
 export function turnOnPlainBackups(db: SqlDatabase, target: BackupTarget): Promise<void> {
   return turnOn(db, target, 'plain');
 }
@@ -78,6 +82,17 @@ function turnOn(db: SqlDatabase, target: BackupTarget, mode: BackupMode): Promis
   return inTurn(async () => {
     await snapshot(db, target, mode);
     await setBackupMode(db, mode);
+    changed();
+  });
+}
+
+/**
+ * No more automatic Snapshots. Those taken and the Recovery phrase are kept. In turn, so that a
+ * switch of mode still going on can't turn backups on again.
+ */
+export function turnOffBackups(db: SqlDatabase): Promise<void> {
+  return inTurn(async () => {
+    await clearBackupMode(db);
     changed();
   });
 }
@@ -132,6 +147,11 @@ async function dropUnfinished(db: SqlDatabase, target: BackupTarget): Promise<vo
 export async function getRecoveryPhrase(db: SqlDatabase): Promise<string | null> {
   const slot = await getPhraseSlot(db);
   return slot && readPhrase(slot);
+}
+
+/** Whether there is one that can be read. */
+export async function hasRecoveryPhrase(db: SqlDatabase): Promise<boolean> {
+  return (await getRecoveryPhrase(db).catch(() => null)) !== null;
 }
 
 function inTurn(task: () => Promise<void>): Promise<void> {
