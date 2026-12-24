@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
+import { BackHandler, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RelationDetails } from '@/db/relations';
@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/useTheme';
 import { AppText } from './AppText';
 import { confirm } from './dialogs';
 import { ErrorBanner } from './ErrorBanner';
+import { FormScrollView } from './FormScrollView';
 import { haptic } from './haptics';
 import { KeyboardFrame } from './KeyboardFrame';
 import { ModalHeader } from './ModalHeader';
@@ -139,15 +140,7 @@ export function RelationForm({
         {failed ? <ErrorBanner message={t('relation.error.save')} /> : null}
       </View>
       <KeyboardFrame>
-        <ScrollView
-          style={styles.fill}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingHorizontal: theme.size.screenPadding,
-            paddingVertical: theme.space.lg,
-            gap: theme.space.lg,
-          }}
-        >
+        <FormScrollView>
           <TextField
             testID="relation-name"
             label={t('relation.name')}
@@ -186,7 +179,7 @@ export function RelationForm({
               onPress={() => remove(onRemove)}
             />
           ) : null}
-        </ScrollView>
+        </FormScrollView>
       </KeyboardFrame>
     </SafeAreaView>
   );
