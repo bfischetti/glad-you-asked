@@ -376,6 +376,31 @@ describe('Settings → Backup, saving to Google Drive', () => {
     expect(drive.size).toBe(1);
   });
 
+  it.each([
+    ['accessLost', /^The last 10 are kept on this phone\. If you lose it/, 'Copying…'],
+    // Signed in all along, so what was there still is.
+    ['full', /new ones are copied to Google Drive/, 'Today at .*'],
+  ] as const)('after signing in again when it was %s', async (why, footer, value) => {
+    await saving('plain');
+    await setCloudProblem(mockDb, why);
+    let found = (_: never[]) => {};
+    jest
+      .spyOn(driveTarget, 'listBackups')
+      .mockReturnValueOnce(new Promise((done) => (found = done)));
+    await render(<BackupScreen />);
+    let connected: Promise<unknown> = Promise.resolve();
+    await act(async () => void (connected = connectCloud(mockDb)));
+    try {
+      expect(await screen.findByText(footer)).toBeOnTheScreen();
+      expect(screen.getByLabelText(new RegExp(`^In Google Drive, ${value}`))).toBeOnTheScreen();
+    } finally {
+      await act(async () => {
+        found([]);
+        await connected;
+      });
+    }
+  });
+
   it('disconnects at once, and says that the ones there are kept', async () => {
     await saving('plain');
     await render(<BackupScreen />);
