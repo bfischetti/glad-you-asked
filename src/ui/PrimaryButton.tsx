@@ -15,6 +15,8 @@ interface PrimaryButtonProps {
   disabled?: boolean;
   /** `dock`: full-width, 56 high. `compact`: the accessory-bar size. */
   size?: 'dock' | 'compact';
+  /** For a button that deletes. */
+  destructive?: boolean;
   testID?: string;
 }
 
@@ -26,9 +28,11 @@ export function PrimaryButton({
   trailingIcon,
   disabled,
   size = 'dock',
+  destructive = false,
   testID,
 }: PrimaryButtonProps) {
   const theme = useTheme();
+  const content = destructive ? 'onDanger' : 'onAccent';
   return (
     <Pressable
       accessibilityRole="button"
@@ -36,27 +40,31 @@ export function PrimaryButton({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      android_ripple={{ color: theme.colors.accentPressed }}
+      android_ripple={{ color: destructive ? theme.colors.dangerSoft : theme.colors.accentPressed }}
       style={({ pressed }) => [
         styles.base,
         {
           minHeight: size === 'dock' ? theme.size.primaryButtonHeight : theme.size.minTapTarget,
           paddingHorizontal: size === 'dock' ? theme.space.xl : theme.space.lg,
           borderRadius: theme.radius.pill,
-          backgroundColor: pressed ? theme.colors.accentPressed : theme.colors.accent,
-          opacity: disabled ? 0.4 : 1,
+          backgroundColor: destructive
+            ? theme.colors.danger
+            : pressed
+              ? theme.colors.accentPressed
+              : theme.colors.accent,
+          opacity: disabled ? 0.4 : destructive && pressed ? 0.8 : 1,
         },
       ]}
     >
       <View style={[styles.content, { gap: theme.space.sm }]}>
         {icon ? (
-          <Ionicons name={icon} size={theme.size.icon} color={theme.colors.onAccent} />
+          <Ionicons name={icon} size={theme.size.icon} color={theme.colors[content]} />
         ) : null}
-        <AppText variant="bodyStrong" color="onAccent">
+        <AppText variant="bodyStrong" color={content}>
           {label}
         </AppText>
         {trailingIcon ? (
-          <Ionicons name={trailingIcon} size={theme.size.iconSmall} color={theme.colors.onAccent} />
+          <Ionicons name={trailingIcon} size={theme.size.iconSmall} color={theme.colors[content]} />
         ) : null}
       </View>
     </Pressable>

@@ -24,19 +24,21 @@ import { toLocalDate, type LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { formatLocalDate } from '@/i18n/format';
-import { friendDetail, openItemDetail } from '@/i18n/labels';
+import { friendDetail, noteHeading, openItemDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
 import { useBrief } from '@/ui/brief/useBrief';
-import { captureRoute } from '@/ui/captureRoute';
+import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
+import { showMenu } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { PrimaryButton } from '@/ui/PrimaryButton';
 import { ScreenMessage } from '@/ui/ScreenMessage';
 import { SkeletonRows } from '@/ui/SkeletonRows';
 import { useSnackbar } from '@/ui/SnackbarHost';
 import { haptic } from '@/ui/haptics';
+import { useDeleteNote } from '@/ui/useDeleteNote';
 import { useHeaderOptions } from '@/ui/useHeaderOptions';
 
 /** How long a source Note stays highlighted after a long-press on its open item. */
@@ -44,8 +46,8 @@ const HIGHLIGHT_MS = 2000;
 
 /**
  * The Brief (docs/design/screens/04): open Follow-ups, open Situations, recent Notes.
- * Relations (#21) go between Situations and Notes; the ⋯ menus and the Tag filter
- * come with #19, #20 and archive/delete.
+ * Relations (#21) go between Situations and Notes; the header's ⋯ menu and
+ * the Tag filter come with archive/delete and #20.
  */
 export default function BriefScreen() {
   const { id, name: passedName } = useLocalSearchParams<{ id: string; name?: string }>();
@@ -54,6 +56,7 @@ export default function BriefScreen() {
   const headerOptions = useHeaderOptions();
   const { data, problem, lingering, refresh, setDone, unarchive } = useBrief(id);
   const showSnackbar = useSnackbar();
+  const deleteNote = useDeleteNote();
   /** Hides the latest "Follow-up done · Undo". */
   const hideUndo = useRef(() => {});
 
@@ -82,6 +85,20 @@ export default function BriefScreen() {
   const onUnarchive = async () => {
     if (!(await unarchive())) showSnackbar(t('snackbar.updateFailed'));
   };
+
+  const onDeleteNote = async (noteId: string) => {
+    if (await deleteNote(noteId)) void refresh();
+  };
+
+  const onNoteMore = (noteId: string, heading: string) =>
+    showMenu(heading, [
+      { label: t('brief.note.edit'), onPress: () => router.push(editNoteRoute(noteId)) },
+      {
+        label: t('brief.note.delete'),
+        destructive: true,
+        onPress: () => void onDeleteNote(noteId),
+      },
+    ]);
 
   const header = (
     <Stack.Screen options={{ ...headerOptions, title: '', headerBackTitle: t('common.home') }} />
@@ -131,6 +148,7 @@ export default function BriefScreen() {
           lingering={lingering}
           today={today}
           onSetDone={(bulletId, done) => void onSetDone(bulletId, done)}
+          onNoteMore={onNoteMore}
         />
         <View style={{ paddingHorizontal: theme.space.lg, paddingVertical: theme.space.sm }}>
           <PrimaryButton
@@ -154,6 +172,7 @@ interface BriefBodyProps {
   lingering: ReadonlySet<string>;
   today: LocalDate;
   onSetDone: (bulletId: string, done: boolean) => void;
+  onNoteMore: (noteId: string, heading: string) => void;
 }
 
 function BriefBody({
@@ -164,6 +183,7 @@ function BriefBody({
   lingering,
   today,
   onSetDone,
+  onNoteMore,
 }: BriefBodyProps) {
   const theme = useTheme();
   const formats = deviceFormatContext();
@@ -289,6 +309,7 @@ function BriefBody({
                 formats={formats}
                 highlighted={highlighted === note.id}
                 onSetDone={onSetDone}
+                onMore={() => onNoteMore(note.id, noteHeading(note, formats))}
                 onLayout={(e) => {
                   noteTops.current.set(note.id, e.nativeEvent.layout.y);
                   if (scrollTarget.current === note.id) scrollToNote(note.id);

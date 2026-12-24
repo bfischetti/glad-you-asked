@@ -5,17 +5,27 @@ import { useCallback, useMemo, useRef } from 'react';
 import { saveStandaloneNote } from '@/db/notes';
 import { notesSavedMessage } from '@/i18n/labels';
 import { CaptureSequence, type CapturedNote } from '@/ui/CaptureSequence';
-import type { CaptureParams } from '@/ui/captureRoute';
+import type { CaptureParams, EditNoteParams } from '@/ui/captureRoute';
+import { EditNote } from '@/ui/EditNote';
 import { haptic } from '@/ui/haptics';
 import { useSnackbar } from '@/ui/SnackbarHost';
 
-/** Capture: one Standalone note for each Friend picked in "Write about…" (docs/design/screens/03). */
+/** Capture (docs/design/screens/03): edits a Note, or writes new ones. */
 export default function CaptureScreen() {
+  const params = useLocalSearchParams<CaptureParams | EditNoteParams>();
+  return 'noteId' in params ? (
+    <EditNote noteId={params.noteId} />
+  ) : (
+    <WriteNotes friendIds={params.friendIds} spokeOn={params.spokeOn} />
+  );
+}
+
+/** One Standalone note for each Friend. */
+function WriteNotes({ friendIds: joinedIds, spokeOn }: CaptureParams) {
   const db = useSQLiteContext();
   const router = useRouter();
   const showSnackbar = useSnackbar();
-  const params = useLocalSearchParams<CaptureParams>();
-  const friendIds = useMemo(() => params.friendIds.split(','), [params.friendIds]);
+  const friendIds = useMemo(() => joinedIds.split(','), [joinedIds]);
   /** How many Notes were really saved: an empty one isn't. */
   const saved = useRef(0);
 
@@ -41,7 +51,7 @@ export default function CaptureScreen() {
   return (
     <CaptureSequence
       friendIds={friendIds}
-      initialSpokeOn={params.spokeOn}
+      initialSpokeOn={spokeOn}
       saveNote={save}
       onClose={close}
     />

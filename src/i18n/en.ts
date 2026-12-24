@@ -100,9 +100,12 @@ export const en = {
     tagA11y: 'Tag {{tag}}',
     discard: {
       title: 'Discard this note?',
+      editTitle: 'Discard changes?',
       confirm: 'Discard',
       keep: 'Keep writing',
     },
+    deleteNote: 'Delete note',
+    notFound: "This note isn't in your notebook any more.",
     error: {
       save: "Couldn't save this note. Your text is still here.",
     },
@@ -118,6 +121,11 @@ export const en = {
     addNote: 'Add note',
     note: {
       spokeOnPlace: 'Spoke on {{date}} · {{place}}',
+      moreA11y: 'More options, {{note}}',
+      edit: 'Edit note',
+      delete: 'Delete note',
+      deleteTitle: 'Delete this note?',
+      deleteBody: 'Its follow-ups and situations go too.',
     },
     menu: {
       unarchive: 'Unarchive',
@@ -167,6 +175,7 @@ export const en = {
     meetupSavedScheduleFailed: "Meetup saved, but its reminders couldn't be set.",
     meetupDeleted: 'Meetup deleted',
     noteSaved: 'Note saved',
+    noteDeleted: 'Note deleted',
     notesSaved_one: '{{count}} note saved',
     notesSaved_other: '{{count}} notes saved',
     followupDone: 'Follow-up done',

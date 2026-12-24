@@ -1,5 +1,5 @@
 import { daysBetween, type LocalDate } from './localDate';
-import { parseBullet, reconcileBulletState, type BulletKind } from './tags';
+import { parseBullet, reconcileBulletState, type BulletKind, type BulletState } from './tags';
 
 /** A Bullet as it will be stored for a new Note. */
 export interface BulletToSave {
@@ -26,12 +26,60 @@ export function bulletsToSave(texts: readonly string[]): BulletToSave[] {
     });
 }
 
+/** A Bullet in the editor: which stored Bullet it is, or null for a new one. */
+export interface EditedBullet {
+  readonly id: string | null;
+  readonly text: string;
+}
+
+export type BulletToUpdate = BulletState & {
+  /** Null for a new Bullet. */
+  readonly id: string | null;
+  readonly position: number;
+  readonly text: string;
+  readonly tags: readonly string[];
+};
+
+/**
+ * What to store when a Note is edited. Tags are read from the text again; a Bullet that
+ * is still a Follow-up or Situation stays Open or Done as it was.
+ */
+export function updatedBullets(
+  stored: readonly (BulletState & { readonly id: string })[],
+  edited: readonly EditedBullet[],
+): { bullets: BulletToUpdate[]; removedIds: string[] } {
+  const left = new Map(stored.map((bullet) => [bullet.id, bullet]));
+  const bullets = edited
+    .map(({ id, text }) => ({ id, text: text.trim() }))
+    .filter(({ text }) => text !== '')
+    .map(({ id, text }, position): BulletToUpdate => {
+      const before = id === null ? undefined : left.get(id);
+      if (before) left.delete(before.id);
+      const { tags, kind } = parseBullet(text);
+      const previous =
+        before &&
+        ({ kind: before.kind, state: before.state, doneAt: before.doneAt } as BulletState);
+      return {
+        ...reconcileBulletState(previous ?? null, kind),
+        id: before?.id ?? null,
+        position,
+        text,
+        tags,
+      };
+    });
+  return { bullets, removedIds: [...left.keys()] };
+}
+
 /**
  * The Capture editor: one string per Bullet, and where the cursor is. With text
  * selected, `cursor` is the selection's start and `selectionEnd` its end.
  */
 export interface EditorState {
   readonly bullets: readonly string[];
+  /** The stored Bullet each one is, when editing a Note. */
+  readonly ids?: readonly (string | null)[];
+  /** The stored Bullets that are Done. */
+  readonly doneIds?: ReadonlySet<string>;
   readonly focus: {
     readonly index: number;
     readonly cursor: number;
@@ -42,17 +90,47 @@ export interface EditorState {
 const endOf = (focus: EditorState['focus']) => Math.max(focus.cursor, focus.selectionEnd ?? 0);
 
 /**
+ * Which of two parts of a Bullet is the stored one: the part that has its Follow-up or
+ * Situation Tag, so its Done state goes with it; otherwise the first with any text.
+ */
+function mainPart(first: string, second: string): 0 | 1 {
+  const { kind } = parseBullet(`${first} ${second}`);
+  const [a, b] = [first, second].map((text) => parseBullet(text).kind);
+  if (kind !== null && a !== b) return a === kind ? 0 : 1;
+  return first.trim() === '' && second.trim() !== '' ? 1 : 0;
+}
+
+/**
+ * Which of two joined Bullets goes on: one that is Open, if any, so that joining it to a
+ * Done one never hides it; otherwise the main part.
+ */
+function joinedId(
+  parts: readonly [string, string],
+  ids: readonly [string | null, string | null],
+  doneIds: ReadonlySet<string> | undefined,
+): string | null {
+  const open = parts.findIndex((text, i) => {
+    const id = ids[i] ?? null;
+    return parseBullet(text).kind !== null && !(id !== null && doneIds?.has(id));
+  });
+  return ids[open === -1 ? mainPart(...parts) : open] ?? null;
+}
+
+/**
  * Return: split the focused Bullet at the cursor (replacing any selected text); the
  * rest starts a new Bullet below.
  */
-export function splitBullet({ bullets, focus }: EditorState): EditorState {
+export function splitBullet({ bullets, ids, focus }: EditorState): EditorState {
   const text = bullets[focus.index] ?? '';
+  const first = text.slice(0, focus.cursor);
+  const second = text.slice(endOf(focus));
+  const id = ids?.[focus.index] ?? null;
   return {
-    bullets: [
-      ...bullets.slice(0, focus.index),
-      text.slice(0, focus.cursor),
-      text.slice(endOf(focus)),
-      ...bullets.slice(focus.index + 1),
+    bullets: [...bullets.slice(0, focus.index), first, second, ...bullets.slice(focus.index + 1)],
+    ids: ids && [
+      ...ids.slice(0, focus.index),
+      ...(mainPart(first, second) === 0 ? [id, null] : [null, id]),
+      ...ids.slice(focus.index + 1),
     ],
     focus: { index: focus.index + 1, cursor: 0 },
   };
@@ -64,14 +142,24 @@ export function splitBullet({ bullets, focus }: EditorState): EditorState {
  * on the first Bullet, or when text is selected (the key deletes the selection).
  */
 export function backspaceAtStart(state: EditorState): EditorState {
-  const { bullets, focus } = state;
+  const { bullets, ids, doneIds, focus } = state;
   if (focus.index === 0 || focus.cursor !== 0 || endOf(focus) !== 0) return state;
   const previous = bullets[focus.index - 1] ?? '';
+  const current = bullets[focus.index] ?? '';
   return {
     bullets: [
       ...bullets.slice(0, focus.index - 1),
-      previous + (bullets[focus.index] ?? ''),
+      previous + current,
       ...bullets.slice(focus.index + 1),
+    ],
+    ids: ids && [
+      ...ids.slice(0, focus.index - 1),
+      joinedId(
+        [previous, current],
+        [ids[focus.index - 1] ?? null, ids[focus.index] ?? null],
+        doneIds,
+      ),
+      ...ids.slice(focus.index + 1),
     ],
     focus: { index: focus.index - 1, cursor: previous.length },
   };

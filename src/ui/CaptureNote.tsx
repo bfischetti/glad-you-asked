@@ -9,9 +9,11 @@ import {
   backspaceAtStart,
   mergesOnBackspace,
   splitBullet,
+  type EditedBullet,
   type EditorState,
   type TextSelection,
 } from '@/domain/capture';
+import type { NoteToEdit } from '@/db/notes';
 import type { LocalDate } from '@/domain/localDate';
 import { chipTags, insertTag } from '@/domain/tagChips';
 import { parseBullet } from '@/domain/tags';
@@ -37,19 +39,27 @@ interface CaptureNoteProps {
   friendId: string;
   /** Which Friend this is (from 1) when there are several; adds the counter and Skip. */
   position?: { readonly index: number; readonly total: number };
+  /** Set when editing a saved Note instead of writing a new one. */
+  editing?: {
+    readonly bullets: NoteToEdit['bullets'];
+    /** Offered instead of Save once no Bullet has text. */
+    readonly onDelete: () => void;
+  };
   spokeOn: LocalDate;
-  onSpokeOnChange: (date: LocalDate) => void;
+  /** Left out for a Note that belongs to a Meetup: the date is then only shown. */
+  onSpokeOnChange?: (date: LocalDate) => void;
   /** Writes the Note. When it fails, the text stays on screen with an error. */
-  onSave: (bullets: readonly string[]) => Promise<void>;
+  onSave: (bullets: readonly EditedBullet[]) => Promise<void>;
   /** Goes on without saving. Only offered when there are several Friends. */
   onSkip: () => void;
   onCancel: () => void;
 }
 
-/** Write the Bullets of one Note about one Friend (docs/design/screens/03). */
+/** Write or edit the Bullets of one Note about one Friend (docs/design/screens/03). */
 export function CaptureNote({
   friendId,
   position,
+  editing,
   spokeOn,
   onSpokeOnChange,
   onSave,
@@ -60,15 +70,27 @@ export function CaptureNote({
   const theme = useTheme();
 
   const [friend, setFriend] = useState<FriendListItem | null>(null);
-  const [bullets, setBullets] = useState<readonly string[]>(['']);
+  const [initial] = useState(() => ({
+    texts: editing?.bullets.map(({ text }) => text) ?? [''],
+    doneIds: new Set(editing?.bullets.filter(({ done }) => done).map(({ id }) => id)),
+    spokeOn,
+  }));
+  const [bullets, setBullets] = useState<readonly string[]>(initial.texts);
+  /** Which stored Bullet each one is; null for new ones. */
+  const [ids, setIds] = useState<readonly (string | null)[]>(
+    () => editing?.bullets.map(({ id }) => id) ?? [null],
+  );
   /** The Bullet the cursor is in, or was last in; Tag chips act on it. */
-  const [focused, setFocused] = useState(0);
+  const [focused, setFocused] = useState(initial.texts.length - 1);
   const [tags, setTags] = useState(() => chipTags([]));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   /** Where the cursor goes once an edit other than typing changes the Bullets. */
-  const pendingFocus = useRef<Focus | null>({ index: 0, cursor: 0 });
+  const pendingFocus = useRef<Focus | null>({
+    index: initial.texts.length - 1,
+    cursor: initial.texts.at(-1)?.length ?? 0,
+  });
   const selections = useRef<TextSelection[]>([]);
   /** Each Bullet's latest text change and the selection just before it (see mergesOnBackspace). */
   const lastChanges = useRef<({ at: number; selectionBefore: TextSelection } | null)[]>([]);
@@ -112,26 +134,35 @@ export function CaptureNote({
     lastChanges.current = [];
     const next = edit({
       bullets,
+      ids,
+      doneIds: initial.doneIds,
       focus: { index, cursor: selection.start, selectionEnd: selection.end },
     });
     if (next.bullets !== bullets) {
       pendingFocus.current = next.focus;
       setBullets(next.bullets);
+      setIds(next.ids ?? []);
     }
   };
 
   const hasText = bullets.some((b) => b.trim() !== '');
+  const isEdit = editing !== undefined;
+  const hasChanges = isEdit
+    ? spokeOn !== initial.spokeOn ||
+      bullets.length !== initial.texts.length ||
+      bullets.some((text, i) => text !== initial.texts[i])
+    : hasText;
 
   const close = useCallback(() => {
-    if (!hasText) {
+    if (!hasChanges) {
       onCancel();
       return;
     }
-    Alert.alert(t('capture.discard.title'), undefined, [
+    Alert.alert(t(isEdit ? 'capture.discard.editTitle' : 'capture.discard.title'), undefined, [
       { text: t('capture.discard.keep'), style: 'cancel' },
       { text: t('capture.discard.confirm'), style: 'destructive', onPress: onCancel },
     ]);
-  }, [hasText, onCancel]);
+  }, [hasChanges, isEdit, onCancel]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -148,7 +179,7 @@ export function CaptureNote({
     setSaving(true);
     setFailed(false);
     try {
-      await onSave(bullets);
+      await onSave(bullets.map((text, i) => ({ id: ids[i] ?? null, text })));
     } catch {
       setFailed(true);
       setSaving(false);
@@ -180,7 +211,7 @@ export function CaptureNote({
                 : undefined
             }
           />
-          {failed ? (
+          {failed && (hasText || !isEdit) ? (
             <ErrorBanner message={t('capture.error.save')} onRetry={() => void save()} />
           ) : null}
         </View>
@@ -194,7 +225,7 @@ export function CaptureNote({
           }}
         >
           <AppText variant="title" accessibilityRole="header">
-            {friend ? t('capture.prompt', { name: friend.name }) : ''}
+            {friend ? (isEdit ? friend.name : t('capture.prompt', { name: friend.name })) : ''}
           </AppText>
           <View style={{ gap: theme.space.xs }}>
             <SpokeOnChip value={spokeOn} onChange={onSpokeOnChange} />
@@ -276,15 +307,27 @@ export function CaptureNote({
             selected={parseBullet(bullets[focused] ?? '').tags}
             onPress={(tag) => apply((state) => insertTag(state, tag), focused)}
           />
-          <PrimaryButton
-            testID="capture-save"
-            size="compact"
-            label={t(position && position.index < position.total ? 'capture.next' : 'capture.save')}
-            onPress={() => {
-              if (!isDoubleTap()) void save();
-            }}
-            disabled={saving}
-          />
+          {editing && !hasText ? (
+            <PrimaryButton
+              testID="capture-delete"
+              size="compact"
+              destructive
+              label={t('capture.deleteNote')}
+              onPress={editing.onDelete}
+            />
+          ) : (
+            <PrimaryButton
+              testID="capture-save"
+              size="compact"
+              label={t(
+                position && position.index < position.total ? 'capture.next' : 'capture.save',
+              )}
+              onPress={() => {
+                if (!isDoubleTap()) void save();
+              }}
+              disabled={saving}
+            />
+          )}
         </View>
       </KeyboardFrame>
     </SafeAreaView>

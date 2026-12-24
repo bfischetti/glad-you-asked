@@ -1,0 +1,72 @@
+# Edit a Note: remove #followup from a Bullet, add a Situation with Return, then delete the
+# Note from its menu on the Brief. Cancelling keeps it.
+# Run: maestro test -e METRO_PORT=<port> e2e/edit-note.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: 'Ask about Rome #followup'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 10000
+- tapOn: '.*Ana.*in touch today.*'
+- extendedWaitUntil:
+    visible:
+      id: 'open-item-.*'
+    timeout: 10000
+
+# Editing opens with the cursor at the end of the last Bullet.
+- tapOn:
+    id: 'note-more-.*'
+- tapOn: (?i)Edit note
+- extendedWaitUntil:
+    visible:
+      id: bullet-0
+    timeout: 10000
+- eraseText: 10
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: bullet-1
+    timeout: 5000
+- inputText: 'New job #situation'
+- takeScreenshot: edit-note
+- tapOn:
+    id: capture-save
+
+# The Follow-up is a plain Bullet now, and there is an open Situation.
+- extendedWaitUntil:
+    visible: Nothing to follow up.
+    timeout: 10000
+- assertVisible:
+    id: 'open-item-.*'
+    text: New job
+    checked: false
+- assertVisible: Ask about Rome
+- takeScreenshot: edit-note-saved
+
+- tapOn:
+    id: 'note-more-.*'
+- tapOn: (?i)Delete note
+- assertVisible: Delete this note\?
+- tapOn: (?i)Cancel
+- assertVisible: Ask about Rome
+
+- tapOn:
+    id: 'note-more-.*'
+- tapOn: (?i)Delete note
+- tapOn: (?i)Delete
+- extendedWaitUntil:
+    visible: No notes about Ana yet.
+    timeout: 10000
+- takeScreenshot: edit-note-deleted

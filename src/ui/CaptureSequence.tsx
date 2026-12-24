@@ -57,7 +57,7 @@ export function CaptureSequence({
       spokeOn={spokeOn}
       onSpokeOnChange={setSpokeOn}
       onSave={async (bullets) => {
-        await saveNote({ friendId, spokeOn, bullets });
+        await saveNote({ friendId, spokeOn, bullets: bullets.map(({ text }) => text) });
         next();
       }}
       onSkip={next}
