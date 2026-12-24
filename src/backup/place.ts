@@ -89,9 +89,17 @@ export function startCopying(db: SqlDatabase, phone: BackupTarget): void {
   foreground?.remove();
   clearInterval(retry);
   if (!offeredCloud()) return;
-  void signOutIfUnused(db, phone).then(() => copyToCloud(db, phone));
+  const catchUp = async () => {
+    await copyToCloud(db, phone);
+    // Asking iCloud costs nothing, and the owner may have changed the account or emptied it.
+    if (offeredCloud()?.sendsLater && (await getBackupPlace(db)) === 'cloud') {
+      await lookForArrived(db);
+    }
+  };
+  const inBackground = () => void catchUp().catch(() => {});
+  void signOutIfUnused(db, phone).then(inBackground);
   foreground = AppState.addEventListener('change', (state) => {
-    if (state === 'active') void copyToCloud(db, phone);
+    if (state === 'active') inBackground();
   });
   const tryAgain = async () => {
     if (AppState.currentState !== 'active' || isCopying()) return;

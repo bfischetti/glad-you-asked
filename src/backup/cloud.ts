@@ -6,6 +6,7 @@ import {
   isDriveOffered,
 } from './drive/googleAccount';
 import { driveBackupTarget } from './drive/driveBackupTarget';
+import { icloudDrive } from './icloud/icloudDrive';
 import { pretendCloud } from './pretendCloud';
 import type { BackupTarget } from './target';
 
@@ -22,6 +23,11 @@ export interface Cloud {
   readonly place: CloudPlace;
   /** Its failures are `CloudError`s. */
   readonly target: BackupTarget;
+  /**
+   * Whether the system goes on sending a file after `upload` gave up on it. If so, a copy that
+   * hasn't arrived stays there, and `upload` with the same name only looks how it went.
+   */
+  readonly sendsLater: boolean;
   /** Whether this phone has what it needs. */
   isUsable(): Promise<boolean>;
   /** May open a sign-in: only after a tap that asks for it. Rejects with a `CloudError`. */
@@ -33,6 +39,7 @@ export interface Cloud {
 const googleDrive: Cloud = {
   place: 'google',
   target: driveBackupTarget(googleAccess),
+  sendsLater: false,
   isUsable: hasGoogleServices,
   connect: connectGoogle,
   disconnect: disconnectGoogle,
@@ -40,5 +47,5 @@ const googleDrive: Cloud = {
 
 /** The one this build can use. Null if none is configured: then nothing may mention a cloud. */
 export function offeredCloud(): Cloud | null {
-  return pretendCloud() ?? (isDriveOffered() ? googleDrive : null);
+  return pretendCloud() ?? (isDriveOffered() ? googleDrive : icloudDrive());
 }

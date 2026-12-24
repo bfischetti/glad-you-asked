@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, BackHandler } from 'react-native';
+import { Alert, AppState, BackHandler } from 'react-native';
 
 import RestoreLayout from '../../app/restore/_layout';
 import ChooseBackupScreen from '../../app/restore/index';
@@ -131,6 +131,7 @@ beforeEach(async () => {
   jest.mocked(offeredCloud).mockReturnValue({
     place: 'google',
     target: driveTarget,
+    sendsLater: false,
     isUsable,
     connect,
     disconnect,
@@ -494,5 +495,74 @@ describe('Restore', () => {
     await answer('Replace');
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('on an iPhone', () => {
+  const comeBack = () =>
+    act(async () => {
+      jest
+        .mocked(AppState.addEventListener)
+        .mock.calls.filter(([event]) => event === 'change')
+        .forEach(([, listener]) => listener('active'));
+    });
+  beforeEach(() => {
+    connect.mockResolvedValue({ result: 'connected', email: null });
+    jest.mocked(offeredCloud).mockReturnValue({
+      place: 'icloud',
+      target: driveTarget,
+      sendsLater: true,
+      isUsable,
+      connect,
+      disconnect,
+    });
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: () => {} } as never);
+  });
+
+  it('offers iCloud Drive without a sign-in, once it is on', async () => {
+    isUsable.mockResolvedValue(false);
+    await render(<BackupPlaceScreen />);
+    expect(await screen.findByTestId('place-cloud')).toBeDisabled();
+    expect(
+      screen.getByText("Turn on iCloud Drive in the phone's settings to use it."),
+    ).toBeOnTheScreen();
+    isUsable.mockResolvedValue(true);
+    await comeBack();
+    expect(await screen.findByTestId('place-cloud')).toBeEnabled();
+    expect(screen.getByText(/you can restore on another iPhone\.$/)).toBeOnTheScreen();
+    expect(screen.queryByText(/Google/)).toBeNull();
+  });
+
+  it('shows iCloud Drive in Backup, with no account', async () => {
+    await saving('plain');
+    await render(<BackupScreen />);
+    expect(await screen.findByLabelText(/^In iCloud Drive, Today at/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('backup-disconnect')).toBeNull();
+    expect(screen.queryByText(/Google/)).toBeNull();
+  });
+
+  it('says at once that iCloud Drive is off, with nothing to press', async () => {
+    await saving('plain');
+    isUsable.mockResolvedValue(false);
+    const view = await render(<BackupScreen />);
+    expect(
+      await screen.findByText(/^iCloud Drive is off on this phone, so backups/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('backup-reconnect')).toBeNull();
+    await view.unmount();
+    await render(<SettingsScreen />);
+    expect(await screen.findByLabelText('Backup, iCloud Drive is off')).toBeOnTheScreen();
+  });
+
+  it('looks again in Restore when iCloud Drive was turned on', async () => {
+    isUsable.mockResolvedValue(false);
+    await render(<RestoreLayout />);
+    expect(
+      await screen.findByText(/^iCloud Drive is off on this phone\. Turn it on/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('restore-cloud-connect')).toBeNull();
+    isUsable.mockResolvedValue(true);
+    await comeBack();
+    expect(await screen.findByText('No backups in iCloud Drive.')).toBeOnTheScreen();
   });
 });

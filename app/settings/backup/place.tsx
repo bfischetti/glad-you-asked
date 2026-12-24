@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { saveToCloudToo } from '@/backup/backups';
@@ -61,6 +61,17 @@ export default function BackupPlaceScreen() {
     );
   }, [cloud, db]);
   useEffect(read, [read]);
+  // iCloud Drive can be turned on in the phone's settings meanwhile.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      cloud?.isUsable().then(
+        (usable) => setBefore((now) => (typeof now === 'string' ? now : { ...now, usable })),
+        () => {},
+      );
+    });
+    return () => sub.remove();
+  }, [cloud]);
 
   const loaded = before !== 'loading' && before !== 'failed' ? before : null;
   const turningOn = loaded?.mode === null;

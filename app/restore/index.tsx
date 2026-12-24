@@ -80,6 +80,8 @@ export default function ChooseBackupScreen() {
                 disabled={working !== null}
                 onPress={() => connect(cloud.look)}
               />
+            ) : cloud.found === 'off' ? (
+              <SettingRow label={t('restore.cloudIcloudOff')} />
             ) : cloud.found === 'looking' ? (
               <SettingRow
                 label={t('restore.cloudLooking', { place: placeName(cloud.place) })}
