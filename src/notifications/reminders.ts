@@ -306,8 +306,9 @@ async function schedule(
       body,
       data: { ...data },
       sound: true,
-      // Not on Android: expo-notifications adds a summary there, and tapping it does nothing.
-      ...(Platform.OS === 'ios' && { threadIdentifier: meetup.id }),
+      // Never two in one group on Android: tapping a stack there opens neither of them. Not
+      // without a group either, or Android stacks them itself.
+      threadIdentifier: Platform.OS === 'ios' ? meetup.id : osIdOf(meetup.id, kind),
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,

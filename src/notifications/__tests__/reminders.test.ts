@@ -142,20 +142,23 @@ describe('scheduleReminders', () => {
   });
 
   it.each(['ios', 'android'] as const)(
-    'groups the two of a Meetup on iPhone only: %s',
+    'stacks those of a Meetup on iPhone only: %s',
     async (os) => {
       const platform = jest.replaceProperty(Platform, 'OS', os);
-      const { db, ana, plan } = await notebook();
-      const id = await plan(at(24, 19), ana);
-      await scheduleReminders(db, id);
+      const { db, ana, ben, plan } = await notebook();
+      const first = await plan(at(24, 19), ana);
+      const second = await plan(at(25, 19), ben);
+      await scheduleReminders(db, first);
+      await scheduleReminders(db, second);
       platform.restore();
-      const contents = jest
+      const threads = jest
         .mocked(Notifications.scheduleNotificationAsync)
-        .mock.calls.map(([{ content }]) => content);
-      expect(contents).toHaveLength(2);
-      for (const content of contents) {
-        if (os === 'ios') expect(content.threadIdentifier).toBe(id);
-        else expect(content).not.toHaveProperty('threadIdentifier');
+        .mock.calls.map(([{ content }]) => content.threadIdentifier);
+      if (os === 'ios') expect(threads).toEqual([first, first, second, second]);
+      else {
+        // Each has one: Android stacks those without.
+        expect(threads).not.toContain(undefined);
+        expect(new Set(threads).size).toBe(4);
       }
     },
   );
