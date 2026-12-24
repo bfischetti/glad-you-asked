@@ -1,0 +1,84 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+import type { DriveAccess } from './driveBackupTarget';
+import { DriveError } from './driveError';
+
+const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+
+/** `extra.googleClientId` in app.json. Not a secret. Missing until the owner has made one (#43). */
+function clientId(): string | undefined {
+  const id: unknown = Constants.expoConfig?.extra?.googleClientId;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+/** Whether this build can keep backups in Google Drive. If not, nothing may mention it. */
+export const isDriveOffered = (): boolean => Platform.OS === 'android' && clientId() !== undefined;
+
+let configured = false;
+
+/** Loaded when first needed: the iPhone app doesn't contain it, and loading it there throws. */
+function google() {
+  if (!isDriveOffered()) throw new DriveError('failed', 'not in this build');
+  const { GoogleSignin } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Jest can't run import()
+    require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+  if (!configured) GoogleSignin.configure({ webClientId: clientId(), scopes: [SCOPE] });
+  configured = true;
+  return GoogleSignin;
+}
+
+/** Whether the phone has the Google services that signing in needs. */
+export async function hasGoogleServices(): Promise<boolean> {
+  const signin = google();
+  return signin.hasPlayServices({ showPlayServicesUpdateDialog: false }).catch(() => false);
+}
+
+export type GoogleConnection =
+  | { readonly result: 'connected'; readonly email: string }
+  /** `notAllowed`: signed in, but without allowing the app's folder in Drive. */
+  | { readonly result: 'cancelled' | 'notAllowed' };
+
+/** Opens Google's sign-in: only after a tap that asks for it. Rejects with a `DriveError`. */
+export async function connectGoogle(): Promise<GoogleConnection> {
+  const signin = google();
+  const answer = await signin.signIn().catch(rethrow);
+  if (answer.type !== 'success') return { result: 'cancelled' };
+  if (!answer.data.scopes.includes(SCOPE)) {
+    await disconnectGoogle().catch(() => {});
+    return { result: 'notAllowed' };
+  }
+  return { result: 'connected', email: answer.data.user.email };
+}
+
+/**
+ * Forgets the account on this phone; the Snapshots in Drive stay. Never use `revokeAccess` for
+ * this: Google may then delete the app's folder, with the Snapshots of all the owner's phones.
+ */
+export async function disconnectGoogle(): Promise<void> {
+  await google().signOut();
+}
+
+/** Google Play services' code for no connection. */
+const NETWORK_ERROR = '7';
+
+function rethrow(error: unknown): never {
+  const offline = (error as { code?: unknown } | null)?.code === NETWORK_ERROR;
+  throw new DriveError(offline ? 'offline' : 'failed', 'signing in did not work');
+}
+
+export const googleAccess: DriveAccess = {
+  async accessToken() {
+    const signin = google();
+    // First, because `getTokens` can open a Google screen when access was taken away.
+    const account = await signin.signInSilently().catch(rethrow);
+    if (account.type !== 'success' || !account.data.scopes.includes(SCOPE)) {
+      throw new DriveError('accessLost', 'not signed in');
+    }
+    return (await signin.getTokens().catch(rethrow)).accessToken;
+  },
+
+  async forgetToken(token) {
+    await google().clearCachedAccessToken(token);
+  },
+};
