@@ -36,6 +36,8 @@ export function CaptureMeetup({ meetupId }: { meetupId: string }) {
   const read = useCallback(() => {
     Promise.all([getMeetup(db, meetupId), listMeetupNotes(db, meetupId)]).then(
       ([meetup, notes]) => {
+        // Its Capture has a Cancel of its own, which would close the screen underneath.
+        if (closed.current) return;
         if (meetup && meetup.friends.length > 0) setLoad({ meetup, notes });
         else close(() => router.dismissTo('/'));
       },
