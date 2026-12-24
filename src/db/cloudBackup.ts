@@ -104,6 +104,13 @@ export async function getArrivedCopy(db: SqlDatabase): Promise<ArrivedCopy | nul
   return stored && { ...stored, at: new Date(stored.at) };
 }
 
+/** What was found when looking in the cloud; null for nothing of this phone. */
+export async function noteArrivedCopy(db: SqlDatabase, arrived: ArrivedCopy | null): Promise<void> {
+  await writeTx(db, (tx) =>
+    arrived ? put(tx, KEYS.arrived, JSON.stringify(arrived)) : remove(tx, KEYS.arrived),
+  );
+}
+
 /** It is in the cloud and may stay there. A newer one may be waiting by now. */
 export async function setArrivedCopy(
   db: SqlDatabase,

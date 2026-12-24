@@ -12,7 +12,7 @@ import type { SqlDatabase } from '@/db/tx';
 
 import { backupsChanged } from './changes';
 import { offeredCloud, type CloudConnection } from './cloud';
-import { copyToCloud, isCopying } from './cloudCopy';
+import { copyToCloud, isCopying, lookForArrived } from './cloudCopy';
 import { CloudError } from './cloudError';
 import type { BackupTarget } from './target';
 
@@ -27,6 +27,8 @@ export async function connectCloud(db: SqlDatabase): Promise<CloudConnection['re
   if (connection.result === 'connected') {
     await setCloudAccount(db, connection.email);
     backupsChanged();
+    // Before anything is said about what is there.
+    await within(LOOK_MS, lookForArrived(db));
   }
   return connection.result;
 }
@@ -44,6 +46,15 @@ export async function saveToPhoneOnly(db: SqlDatabase, phone: BackupTarget): Pro
   return (await getArrivedCopy(db)) !== null;
 }
 
+/** Looking goes on after this, but the owner doesn't wait for it any longer. */
+const LOOK_MS = 5000;
+
+async function within(ms: number, work: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise((resolve) => (timer = setTimeout(resolve, ms)))]);
+  clearTimeout(timer);
+}
+
 /** Signing out needs no connection, so a slow one may hold it up only this long. */
 const TAKE_BACK_MS = 5000;
 
@@ -52,12 +63,7 @@ export async function signOutIfUnused(db: SqlDatabase, phone: BackupTarget): Pro
   try {
     if (!offeredCloud() || !(await isUnused(db))) return;
     // While still signed in: takes back a copy that was on its way.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      copyToCloud(db, phone),
-      new Promise((resolve) => (timer = setTimeout(resolve, TAKE_BACK_MS))),
-    ]);
-    clearTimeout(timer);
+    await within(TAKE_BACK_MS, copyToCloud(db, phone));
     // It may have been chosen meanwhile.
     if (!(await isUnused(db))) return;
     await offeredCloud()?.disconnect();

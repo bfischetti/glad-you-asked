@@ -6,6 +6,7 @@ import {
   getPhoneId,
   getUnsettledFile,
   getWaitingCopy,
+  noteArrivedCopy,
   setArrivedCopy,
   setCloudProblem,
   setUnsettledFile,
@@ -63,6 +64,30 @@ export async function copyToCloud(db: SqlDatabase, phone: BackupTarget): Promise
         const copy = await getWaitingCopy(db);
         if (copy && (await isAllowed(db, copy))) await setCloudProblem(db, problem);
       }
+    })
+    .catch(() => {})
+    .then(backupsChanged);
+  await queue;
+}
+
+/**
+ * Looks in the cloud for the newest Snapshot this phone has there: after signing in it isn't known
+ * any more, or it may be another account. Never rejects. If it can't look, what was known stays.
+ */
+export async function lookForArrived(db: SqlDatabase): Promise<void> {
+  const cloud = offeredCloud()?.target;
+  if (!cloud) return;
+  queue = queue
+    .then(async () => {
+      const [phoneId, unsettled] = [await thisPhoneId(db), await getUnsettledFile(db)];
+      const own = (await cloud.listBackups()).flatMap(({ name, createdAt }) => {
+        const file = readCloudFileName(name);
+        // One that may still be taken back doesn't count.
+        if (file?.phone !== phoneId || name === unsettled) return [];
+        return [{ at: createdAt, mode: file.mode }];
+      });
+      own.sort((a, b) => b.at.getTime() - a.at.getTime());
+      await noteArrivedCopy(db, own[0] ?? null);
     })
     .catch(() => {})
     .then(backupsChanged);

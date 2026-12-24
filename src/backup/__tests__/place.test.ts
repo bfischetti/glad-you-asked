@@ -10,6 +10,7 @@ import {
   getUnsettledFile,
   getWaitingCopy,
   setBackupPlace,
+  setUnsettledFile,
 } from '@/db/cloudBackup';
 import { addFriend } from '@/db/friends';
 import { exportNotebook } from '@/db/notebook';
@@ -17,7 +18,12 @@ import { getSnapshotFailedAt } from '@/db/settings';
 import { openTestDatabase } from '@/db/testing/node-sqlite';
 import type { SqlDatabase } from '@/db/tx';
 import { generateRecoveryPhrase } from '@/domain/recoveryPhrase';
-import { readCloudFileName, snapshotTimeFromName } from '@/domain/snapshotSchedule';
+import {
+  cloudFileName,
+  readCloudFileName,
+  snapshotFileName,
+  snapshotTimeFromName,
+} from '@/domain/snapshotSchedule';
 
 import {
   restoreSnapshot,
@@ -230,9 +236,35 @@ describe('accounts', () => {
     await turnOnPlainBackups(db, phone.target);
     await savingToCloud();
     await settled();
-    await connectCloud(db);
-    expect(await getArrivedCopy(db)).not.toBeNull();
     connect.mockResolvedValue({ result: 'connected', email: 'other@example.com' });
+    drive.files.clear();
+    await connectCloud(db);
+    expect(await getArrivedCopy(db)).toBeNull();
+  });
+
+  it('finds what this phone has there after signing in again', async () => {
+    await turnOnPlainBackups(db, phone.target);
+    await savingToCloud();
+    await settled();
+    const arrived = await getArrivedCopy(db);
+    await saveToPhoneOnly(db, phone.target);
+    const newer = snapshotFileName(new Date(Date.now() + 86_400_000));
+    drive.files.set(cloudFileName(newer, 'bbbbbbbb', 'encrypted'), new Uint8Array());
+    await connectCloud(db);
+    expect(arrived).not.toBeNull();
+    // Not the newer one, which another phone made.
+    expect(await getArrivedCopy(db)).toEqual(arrived);
+  });
+
+  it('claims nothing if it cannot look, or for one still to be taken back', async () => {
+    await turnOnPlainBackups(db, phone.target);
+    await savingToCloud();
+    await settled();
+    await saveToPhoneOnly(db, phone.target);
+    drive.target.listBackups.mockRejectedValueOnce(new CloudError('offline', 'x'));
+    expect(await connectCloud(db)).toBe('connected');
+    expect(await getArrivedCopy(db)).toBeNull();
+    await setUnsettledFile(db, [...drive.files.keys()][0]!);
     await connectCloud(db);
     expect(await getArrivedCopy(db)).toBeNull();
   });
