@@ -7,9 +7,15 @@ export const en = {
     name: 'Glad You Asked',
   },
   common: {
+    cancel: 'Cancel',
+    close: 'Close',
+    save: 'Save',
+    discard: 'Discard',
+    tryAgain: 'Try again',
+    today: 'Today',
+    yesterday: 'Yesterday',
     namesTwo: '{{a}} and {{b}}',
     namesMore: '{{a}}, {{b}} +{{count}}',
-    cancel: 'Cancel',
     comingSoon: 'Coming soon',
     home: 'Home',
   },
@@ -18,6 +24,7 @@ export const en = {
     spokeOn: 'Spoke on {{date}}',
     done: 'done {{date}}',
     from: 'from {{date}}',
+    spokeOnChip: 'Spoke on {{date}}',
     inTouch: 'in touch {{relative}}',
     noNotesYet: 'no notes yet',
     inTouchNoNotes: 'in touch {{relative}} · no notes yet',
@@ -36,6 +43,37 @@ export const en = {
   home: {
     settings: 'Settings',
     placeholder: 'Your notebook is ready.',
+    writeAbout: 'Write about…',
+    error: {
+      title: "Couldn't open your notebook.",
+    },
+  },
+  write: {
+    title: 'Write about…',
+    searchPlaceholder: 'Search or add a friend',
+    recent: 'Recent',
+    add: 'Add “{{name}}”',
+    addAnother: 'Add another “{{name}}”',
+    archivedMatch: '“{{name}}” is archived · Unarchive',
+    noFriends: 'Type a name to add your first friend.',
+    error: {
+      add: "Couldn't add {{name}}. Try again.",
+    },
+  },
+  capture: {
+    prompt: 'What do you remember about {{name}}?',
+    spokeOnA11y: 'Spoke on {{date}}. Change date',
+    save: 'Save',
+    placeholder: 'What did you talk about?',
+    bulletA11y: 'Bullet {{index}}',
+    discard: {
+      title: 'Discard this note?',
+      confirm: 'Discard',
+      keep: 'Keep writing',
+    },
+    error: {
+      save: "Couldn't save this note. Your text is still here.",
+    },
   },
   notif: {
     before: 'Seeing {{names}} at {{time}}, {{followups}}',

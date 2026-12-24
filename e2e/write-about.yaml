@@ -1,0 +1,44 @@
+# Write about… one Friend: add Ana, write two Bullets (one #followup), save,
+# then find Ana again from search.
+# Run: maestro test -e METRO_PORT=<port> e2e/write-about.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 60000
+
+- tapOn:
+    id: write-about
+- extendedWaitUntil:
+    visible: Type a name to add your first friend.
+    timeout: 10000
+- inputText: Ana
+- tapOn:
+    id: write-add
+
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- assertVisible: '.*Spoke on Today.*'
+- inputText: Loves jazz
+- pressKey: Enter
+- assertVisible:
+    id: bullet-1
+- inputText: 'Ask about Rome #followup'
+- tapOn:
+    id: capture-save
+
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 10000
+- tapOn:
+    id: write-about
+- inputText: Ana
+- assertVisible: Ana
+- assertVisible: '.*in touch today.*'
+- assertVisible: Add another “Ana”
+- takeScreenshot: write-about-found
