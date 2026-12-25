@@ -91,7 +91,7 @@ Confirmed for the M2 screens (PR #97; details in `docs/design/screens/11`–`14`
 - **The first launch shows a welcome screen**, once: the app's name, one line on what it's for, and "Get started" (#135, `docs/design/screens/16-welcome.md`). It counts as answered only on Get started and never comes back, also after a restore. It doesn't mention accounts or where notes are kept, for now.
 - **Restore's confirmation** also says so when it will change the backup mode or the stored phrase.
 - **A first Snapshot is taken right after a restore**, in the restored mode. If only that fails, the notebook stays restored and backups are off.
-- **Reinstalling on iOS:** when Get started is tapped on the welcome screen, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
+- **Reinstalling on iOS:** when Get started is tapped on the welcome screen, any Recovery phrase or key left in the Keychain by a deleted install is cleared. Nothing is cleared if the notebook has a phrase in use or being set up, also when backups are off: it still opens the older Snapshots.
 - **App lock when the phone no longer has a passcode:** the app stays locked and asks for one to be set in the phone's settings. It never unlocks by itself.
 
 Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-cloud-backup.md`). These win over #45 and #46 where they differ:
@@ -123,7 +123,7 @@ Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-
 
 - **Notification timings in Settings (M1):** Before = 1 h / **2 h** / 3 h / morning of (09:00); After = 1 h / 2 h / **3 h** / next morning (09:00). The 23:00 cutoff and 09:00 are fixed constants.
 - **Friends with no Notes** show **"no notes yet"** on their home row (alongside "in touch …" if a past Meetup exists). Friends with no Last in touch sort at the bottom. Archived friends are hidden.
-- **Notification permission** is requested the first time a Meetup or an Important date is saved, not on first launch. If denied, it still saves and a one-line hint explains reminders are off. After a restore, it is also requested if the restored notebook has an upcoming Meetup or any Important date and it was never decided; if it was denied, it isn't asked again.
+- **Notification permission** is requested the first time a Meetup or an Important date is saved, not on first launch. If denied, it still saves and a one-line hint explains reminders are off. After a restore, it is also requested if the restored notebook has an upcoming Meetup, or an Important date of a Friend who isn't archived, and it was never decided; if it was denied, it isn't asked again.
 - **Brief notes:** the 3 most recent Notes in full, then "show more" loads older ones 10 at a time.
 - **Capture:** Enter starts a new bullet; empty bullets are dropped on save; a Note with zero bullets is not saved (counts as skip). Notes and bullets remain editable later from the Brief.
 - **Out of v1:** full-text search across notes. In: Friend search, and filtering a Friend's notes by free-form tag on their Brief.

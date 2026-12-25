@@ -84,7 +84,7 @@ The tapped row's value, or the Continue button, shows a spinner; everything else
 - **Success:** everything closes and Home shows the restored notebook. Haptic `success`. Snackbar "Notebook restored. Backups are on, encrypted." or "Notebook restored. Backups are on, not encrypted."
 - **A first backup is made right after restoring**, in the restored backup's mode, before the snackbar. So "Last backup" and "Backups kept" are never empty while backups are on, including after restoring from a file.
 - If only that backup fails, the notebook stays restored and backups are off. Snackbar "Notebook restored, but backups are off. Turn them on in Settings." A phrase typed for this restore stays stored, because it opens the backup the owner has.
-- Then, once on Home, notification permission is asked for if the restored notebook has an upcoming Meetup or any Important date and it was never decided. If already denied, nothing is asked.
+- Then, once on Home, notification permission is asked for if the restored notebook has an upcoming Meetup, or an Important date of a Friend who isn't archived, and it was never decided. If already denied, nothing is asked.
 
 ## Errors
 
