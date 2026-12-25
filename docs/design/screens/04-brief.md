@@ -1,6 +1,6 @@
 # 04 · Brief
 
-Route: `app/friend/[id].tsx`. A Friend's page, read in the minute before you see them. Order is fixed by the spec: open Follow-ups, Relations, recent Notes.
+Route: `app/friend/[id].tsx`. A Friend's page, read in the minute before you see them. Order is fixed by the spec: open Follow-ups, Important dates, Relations, recent Notes.
 
 ## Layout (populated)
 
@@ -17,6 +17,10 @@ Route: `app/friend/[id].tsx`. A Friend's page, read in the minute before you see
 │    2 Dec                                │
 │ ☐  Did he send the novel to agents?     │  textFaded
 │    from 4 Jul                           │  faded: older than 90 days
+│                                         │
+│ 📅 Important dates             [+ Add]  │
+│ Birthday · 14 March                     │
+│ in 5 days · turns 35                    │
 │                                         │
 │ 👥 Relations                   [+ Add]  │
 │ Sofía · daughter                        │  bodyStrong · callout
@@ -60,6 +64,9 @@ Route: `app/friend/[id].tsx`. A Friend's page, read in the minute before you see
 - Long-press → scrolls to and highlights the source Note (expanding "show more" if needed).
 - Empty: section stays with a one-line `textSecondary` "Nothing to follow up." (So the owner knows it's checked, not missing.)
 
+## Important dates
+- See [17](./17-important-dates.md).
+
 ## Relations
 - Heading "Relations" with `people-outline` and a "+ Add" text button (a11y "Add relation") → Relation edit sheet (screen 06).
 - Rows: "{name} · {relation}" and the note on a second line. Either relation or note may be empty: omit the " · " / second line.
@@ -84,7 +91,7 @@ Route: `app/friend/[id].tsx`. A Friend's page, read in the minute before you see
 
 | State | What shows |
 | --- | --- |
-| Brand-new Friend (no Notes, no Relations) | Follow-ups "Nothing to follow up.", Relations empty prompt, Notes "No notes about Sam yet." Subtitle "no notes yet". |
+| Brand-new Friend (no Notes, Important dates or Relations) | Follow-ups "Nothing to follow up.", Important dates empty prompt, Relations empty prompt, Notes "No notes about Sam yet." Subtitle "no notes yet". |
 | Many open Follow-ups (15+) | Show all; no collapse. This is the screen's purpose. |
 | Long bullet text | Wraps; never truncated. |
 | Long / accented name | Title wraps over 2–3 lines; back label truncates natively. |

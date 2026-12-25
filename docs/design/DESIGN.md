@@ -36,7 +36,7 @@ The owner opens this app on the bus home, tired, with one hand, and wants to get
 
 Like a thoughtful friend's handwriting in the margin: short, plain, warm, never cute.
 
-- **Use the glossary.** Friend, Note, Brief, Follow-up, Relation, Meetup, Spoke on, Last in touch. Never "contact", "entry", "todo", "event", "profile". See [CONTEXT.md](../../CONTEXT.md).
+- **Use the glossary.** Friend, Note, Brief, Follow-up, Important date, Relation, Meetup, Spoke on, Last in touch. Never "contact", "entry", "todo", "event", "profile". See [CONTEXT.md](../../CONTEXT.md).
 - **Sentence case** everywhere, including buttons and titles. "Write about…", not "Write About…".
 - **Second person, present tense, no exclamation marks.** "Nothing to follow up." not "You're all caught up!"
 - **Name people.** "What do you remember about Martín?" beats "Add a note".
@@ -187,6 +187,7 @@ Use **Ionicons** from `@expo/vector-icons` (ships with Expo, no extra dependency
 | Back | Native stack header (don't draw your own) | |
 | Close (modal) | iOS text button "Cancel"; Android `close` | Platform-specific |
 | Follow-up section | `chatbubble-ellipses-outline` | Section heading icon |
+| Important dates section | `calendar-number-outline` | Section heading icon |
 | Relations section | `people-outline` | |
 | Notes section | `document-text-outline` | |
 | Sensitive marker | `hand-left-outline` in `sensitive` | "Handle with care". Never a lock (that means App lock) or a warning triangle (too alarming). |
@@ -258,7 +259,7 @@ On Capture and "Write about…", a bar directly above the keyboard. Holds chips 
 ### Rows
 
 - **Friend row**: name (`bodyStrong`) + second line (`callout`, `textSecondary`): "in touch 3 weeks ago", "no notes yet", or both "in touch yesterday · no notes yet". Min height 64. Whole row taps to the Brief. No chevron on Android; chevron on iOS.
-- **Meetup row** (Upcoming): left: day + time stacked (`footnote` / `bodyStrong`, tabular), right: names ("Martín, Lucía +1") and place. Today's Meetups get an `accentSoft` background.
+- **Meetup row** (Upcoming): left: day + time stacked (`footnote` / `bodyStrong`, tabular), right: names ("Martín, Lucía +1") and place. Today's Meetups get an `accentSoft` background. Important dates use the same row, with no time ([17](./screens/17-important-dates.md)).
 - **Settings row**: label + value on the right (iOS) / label with value below (Android, Material list row).
 
 ### Checkbox row (Follow-up)
@@ -289,7 +290,7 @@ Pill, 36 high, `label` text. Unselected: `surfaceMuted` fill, `text`. Selected /
 
 ### Sheets and dialogs
 
-- **Sheets** for short forms (Relation edit, Spoke on date, Meetup friend picker). iOS: native page sheet with grabber. Android: modal bottom sheet. Top corners `radius.lg`.
+- **Sheets** for short forms (Relation edit, Important date, Spoke on date, Meetup friend picker). iOS: native page sheet with grabber. Android: modal bottom sheet. Top corners `radius.lg`.
 - **Dialogs** only for destructive confirmation, plus two M2 cases: accepting backups without encryption, and explaining that the phone needs a passcode. Use native `Alert` (iOS) / Material dialog (Android). The destructive button is labelled with the verb ("Delete"), styled destructive on iOS, and is never the default. On Android it has our accent colour, like every dialog button: the theme sets one colour for all of them, and a custom dialog isn't worth it (#105). The title and the verb carry the warning. Menus and buttons in our own screens still use `danger` for Delete.
 
 ### Snackbar
@@ -317,7 +318,7 @@ Same layout and copy on both; platform-native chrome where it differs.
 | Home title | Large title "Glad You Asked" collapsing on scroll | Top app bar, title left |
 | Back | Native back with previous title | Native up arrow + system back gesture |
 | Modal close | "Cancel" text button top-left | `close` icon top-left |
-| Modal confirm in header | Only where no dock exists (Relation edit: "Save" top-right) | Same, as text button |
+| Modal confirm in header | Only where no dock exists (Relation edit, Important date: "Save" top-right) | Same, as text button |
 | Overflow menu | `ellipsis-horizontal-circle-outline` → native context menu / action sheet | `ellipsis-vertical` → Material menu |
 | Destructive confirm | `Alert` with destructive style | Material dialog, accent text button |
 | Pressed feedback | `surfacePressed` highlight | Ripple in `surfacePressed` |
@@ -325,7 +326,7 @@ Same layout and copy on both; platform-native chrome where it differs.
 | Swipe actions on rows | None in v1 (discoverability; menus suffice) | None |
 | Switches | Native `Switch`, `accent` track on | Native `Switch`, `accent` track and `switchThumb` on; `borderStrong` track off, because Android's own almost disappears in dark |
 | Haptics | Taptic as in §8 | Same intents; skip if device has none |
-| Notification permission | Asked on first Meetup save | Same (Android 13+ runtime permission) |
+| Notification permission | Asked when the first Meetup or Important date is saved | Same (Android 13+ runtime permission) |
 
 ## 11. Accessibility
 
@@ -350,6 +351,7 @@ Home (index)
 ├── Brief /friend/[id]
 │     ├── Add note ──► Capture (Friend preselected)
 │     ├── Edit note ──► Capture (edit mode)
+│     ├── Important date (sheet)
 │     ├── Relation edit (sheet)
 │     └── ⋯ Rename (sheet) · Archive · Delete (dialog)
 ├── Meetup create (modal) / Meetup edit /meetup/[id] (modal)
@@ -370,6 +372,7 @@ From notifications:
   Before, one Friend ──► Brief
   Before, group      ──► Combined brief /meetup/[id]/brief ──► Brief
   After              ──► Capture sequence for the Meetup's attendees
+  Important date     ──► Brief, at that section
 ```
 
 ## 13. Screen index
@@ -392,6 +395,7 @@ From notifications:
 | 14 | App lock (M2) | [screens/14-app-lock.md](./screens/14-app-lock.md) |
 | 15 | Where backups are saved (M3) | [screens/15-cloud-backup.md](./screens/15-cloud-backup.md) |
 | 16 | Welcome (M4) | [screens/16-welcome.md](./screens/16-welcome.md) |
+| 17 | Important dates (M4) | [screens/17-important-dates.md](./screens/17-important-dates.md) |
 | — | All copy | [copy.md](./copy.md) |
 
 ### Reading the wireframes

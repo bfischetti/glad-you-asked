@@ -18,8 +18,12 @@ _Avoid_: Inactive, hidden, former friend
 Someone in a **Friend**'s life the owner wants to remember (name, how they relate, a short note: "Sofía · daughter · born 2022"). Hand-edited on the Friend's **Brief**; never derived from **Bullets**, never a Friend itself, never linked to one.
 _Avoid_: Person, contact, family member
 
+**Important date**:
+A day and month in a **Friend**'s life worth remembering every year: their Birthday, or one the owner names ("Anniversary"), with an optional year. Shown on the **Brief**, and on home in the 14 days before; reminded at 09:00 on the day. Never a **Meetup**.
+_Avoid_: Event, special date, reminder
+
 **Brief**:
-A **Friend**'s page: open **Follow-ups**, **Relations**, then recent **Notes**. Built from tags so the owner never scrolls old notes to prepare.
+A **Friend**'s page: open **Follow-ups**, **Important dates**, **Relations**, then recent **Notes**. Built from tags so the owner never scrolls old notes to prepare.
 _Avoid_: Person page, profile, friend detail
 
 **Combined brief**:

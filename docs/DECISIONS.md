@@ -32,6 +32,17 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 
 - Relations are a **hand-edited** section on the Brief (add, edit, remove: name, relation, note). No promotion from bullets, no suggestions. Never linked to Friends.
 
+## Important dates
+
+Owner, 2026-12-25 (#136); details in `docs/design/screens/17-important-dates.md`.
+
+- A Friend can have any number of **Important dates**: a Birthday, or one with the owner's own label. Each has a day and month and an optional year, which gives "turns 35" or "5 years".
+- On the Brief they come after Follow-ups. On home they are in Upcoming, next to Meetups, from 14 days before until the end of the day.
+- **Reminder at 09:00 on the day, every year.** Not a setting. 29 February is reminded on 28 February in years without one.
+- **The notification names a Birthday but never the owner's own label** ("An important date for Martín today"): notification text never has anything the owner wrote.
+- Archived friends' dates give no reminders and aren't on home; unarchiving brings both back.
+- They are in Snapshots. Older Snapshots restore with none.
+
 ## Meetups and notifications
 
 - **Meetups can only be created for a future time.** Past conversations go through "Write about…".
@@ -53,7 +64,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - The add row is always last. If the query exactly equals (accent/case-insensitive) an existing Friend's name, it reads **Add another "Martín"** (two friends can share a name). If the exact match is an Archived friend, show **"Martín" is archived · Unarchive** (unarchives and picks them) above the add row.
 - Rename from the Brief. **No merge in v1.**
 - **Archive** (v1): hides a Friend from home and from "Write about…" search; reachable via "show archived" on home; all data kept; reversible.
-- **Delete**: permanent; removes the Friend's Notes, Bullets and Relations and their Meetup attendance. A Meetup left with no attendees is deleted with its scheduled notifications. Confirmation names the Friend and note count ("Delete Martín and 14 notes?"). Older backups still hold the data.
+- **Delete**: permanent; removes the Friend's Notes, Bullets, Relations and Important dates and their Meetup attendance. A Meetup left with no attendees is deleted with its scheduled notifications. Confirmation names the Friend and note count ("Delete Martín and 14 notes?"). Older backups still hold the data.
 
 ## Backups (M2 local + file, M3 cloud targets)
 
@@ -112,7 +123,7 @@ Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-
 
 - **Notification timings in Settings (M1):** Before = 1 h / **2 h** / 3 h / morning of (09:00); After = 1 h / 2 h / **3 h** / next morning (09:00). The 23:00 cutoff and 09:00 are fixed constants.
 - **Friends with no Notes** show **"no notes yet"** on their home row (alongside "in touch …" if a past Meetup exists). Friends with no Last in touch sort at the bottom. Archived friends are hidden.
-- **Notification permission** is requested the first time a Meetup is saved, not on first launch. If denied, the Meetup still saves and a one-line hint explains reminders are off. After a restore, it is also requested if the restored notebook has an upcoming Meetup and it was never decided; if it was denied, it isn't asked again.
+- **Notification permission** is requested the first time a Meetup or an Important date is saved, not on first launch. If denied, it still saves and a one-line hint explains reminders are off. After a restore, it is also requested if the restored notebook has an upcoming Meetup or any Important date and it was never decided; if it was denied, it isn't asked again.
 - **Brief notes:** the 3 most recent Notes in full, then "show more" loads older ones 10 at a time.
 - **Capture:** Enter starts a new bullet; empty bullets are dropped on save; a Note with zero bullets is not saved (counts as skip). Notes and bullets remain editable later from the Brief.
 - **Out of v1:** full-text search across notes. In: Friend search, and filtering a Friend's notes by free-form tag on their Brief.
