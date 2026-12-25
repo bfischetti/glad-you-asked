@@ -37,7 +37,7 @@ appId: com.bfischetti.gladyouasked
     index: 2
 - assertVisible:
     id: 'open-item-.*'
-    text: Visa news
+    text: 'Visa news #home'
 - assertVisible:
     id: 'open-item-.*'
     text: 'Sensitive: Test results'
@@ -51,7 +51,7 @@ appId: com.bfischetti.gladyouasked
 # Tick a Follow-up, then Undo it.
 - tapOn:
     id: 'open-item-.*'
-    text: Visa news
+    text: 'Visa news #home'
 - assertVisible: Follow-up done
 - tapOn: Undo
 - extendedWaitUntil:
@@ -59,4 +59,4 @@ appId: com.bfischetti.gladyouasked
     timeout: 5000
 - assertVisible:
     id: 'open-item-.*'
-    text: Visa news
+    text: 'Visa news #home'
