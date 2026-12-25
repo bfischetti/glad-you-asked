@@ -15,11 +15,11 @@ Route: `app/capture.tsx` (params: friend ids in order, Spoke on date or Meetup i
 │ •  Started at the new job, likes team   │  body; each bullet a multiline TextInput
 │ •  #followup ask how the apartment      │  tags tinted inline where feasible
 │    search went                          │
-│ •  Mum's surgery next week #situation   │
+│ •  Mum's surgery next week #family      │
 │ •  |                                    │  cursor on the new bullet
 │                                         │
 ├─────────────────────────────────────────┤
-│ (#followup)(#situation)(#sensitive)(#ca›│ [Save] │  accessory bar
+│ (#followup)(#sensitive)(#call)(#family ›│ [Save] │  accessory bar
 ├─────────────────────────────────────────┤
 │               keyboard                  │
 └─────────────────────────────────────────┘
@@ -49,12 +49,12 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 - **Backspace on an empty bullet** removes it and moves focus to the end of the previous one. Backspace at the start of a non-empty bullet merges it into the previous.
 - No reordering in v1.
 - Text is free; the `#word` tags inside it are the only structure. Tags are re-parsed on save (domain rule), so the editor never stores tag state separately.
-- Inline tag tint (nice to have): `#followup` in `followup`, `#situation` in `situation`, `#sensitive` in `sensitive`, others in `tagText`. If styled TextInput children prove flaky on either platform, plain text is acceptable.
+- Inline tag tint (nice to have): `#followup` in `followup`, `#sensitive` in `sensitive`, others in `tagText`. If styled TextInput children prove flaky on either platform, plain text is acceptable.
 - Placeholder on the first empty bullet only: "What did you talk about?"
 
 ## Tag chips (accessory bar)
 
-- Order: `#followup`, `#situation`, `#sensitive` (in their colour roles), then the owner's most-used free-form tags (up to 8, by use count, ties alphabetical).
+- Order: `#followup`, `#sensitive` (in their colour roles), then the owner's most-used free-form tags (up to 8, by use count, ties alphabetical).
 - Tap inserts the tag at the cursor in the focused bullet, with a space before if needed and a trailing space. If the bullet already contains that tag, tapping does nothing (and the chip shows selected for the focused bullet).
 - Scrolls horizontally; the Save/Next button is fixed at the right and never scrolls away.
 - Haptic `selection`.
@@ -64,7 +64,7 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 - Empty bullets (after trim) are dropped. If no bullets remain, **nothing is saved** and it counts as a skip (no error, no toast).
 - Save is optimistic: dismiss/advance immediately, write in the background. Haptic `success`.
 - Done: return to where the run started (Home, Brief, or wherever the notification landed). Snackbar: "Note saved", or "{n} notes saved" for a sequence (only counting non-empty Notes). If every screen was skipped/empty: no snackbar.
-- Edit mode: Save writes changes; removing all bullets is not a delete. If all bullets are removed, the button becomes "Delete note" (`danger`) and asks: "Delete this note? Its follow-ups and situations go too." [Delete] [Cancel].
+- Edit mode: Save writes changes; removing all bullets is not a delete. If all bullets are removed, the button becomes "Delete note" (`danger`) and asks: "Delete this note? Its follow-ups go too." [Delete] [Cancel].
 
 ## Leaving
 
@@ -88,7 +88,7 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 | Long text in a bullet | Bullet grows; the list scrolls; the focused bullet is kept above the accessory bar. |
 | Many bullets (30+) | Plain scroll; no virtualisation needed. |
 | Long / accented name | Prompt wraps; no truncation. |
-| No free-form tags yet | Only the three fixed chips. |
+| No free-form tags yet | Only the two fixed chips. |
 | Save fails | Stay on screen (no dismissal), error banner "Couldn't save this note. Your text is still here." [Try again]. Haptic `error`. |
 | Opened from notification while App lock is on (M2) | Unlock first, then this screen. |
 | Large text | Prompt and bullets scale; chips cap at their multiplier; accessory bar stays one row and scrolls. |

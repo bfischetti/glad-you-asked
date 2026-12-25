@@ -19,18 +19,29 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 
 ## Bullets and tags
 
-- Tags are parsed from bullet text on every save; text is the source of truth. Several tags per bullet are allowed. Removing `#followup`/`#situation` from the text removes the checkbox.
-- Fixed tags: `#followup`, `#situation`, `#sensitive`. **`#person` is not a fixed tag** (it's free-form if typed).
-- A bullet with both `#followup` and `#situation` is listed under Follow-ups.
-- Ticking moves an item out of the Brief's open lists; it stays struck through in its Note with "done 3 Jan" and can be unticked from either place.
+- Tags are parsed from bullet text on every save; text is the source of truth. Several tags per bullet are allowed. Removing `#followup` from the text removes the checkbox.
+- Fixed tags: `#followup`, `#sensitive`. **`#person` is not a fixed tag** (it's free-form if typed).
+- **There are no Situations** (owner, 2026-12-25, #134). `#situation` is a free-form tag like any other: shown in the text, offered as a filter, and among the tag chips only if the owner uses it enough, with no rule of its own. Bullets that have it keep their text and lose their checkbox; whether they were Open or Done is dropped. With `#followup` as well, a Bullet is still a Follow-up. Older Snapshots restore the same way.
+- Ticking moves an item out of the Brief's open list; it stays struck through in its Note with "done 3 Jan" and can be unticked from either place.
 - Merging two Bullets (Backspace at the start of a Bullet) where one is Open and one is Done gives an **Open** Bullet: never hide an open item by accident.
 - Open Follow-ups older than **90 days** (from their Note's Spoke on date) are shown faded. Tunable constant.
 - Sensitive Follow-ups still count in notification text ("2 follow-ups"); notification text never includes content.
-- Tag chips above the keyboard: the three fixed tags first, then the owner's most-used free-form tags.
+- Tag chips above the keyboard: the two fixed tags first, then the owner's most-used free-form tags.
 
 ## Relations
 
 - Relations are a **hand-edited** section on the Brief (add, edit, remove: name, relation, note). No promotion from bullets, no suggestions. Never linked to Friends.
+
+## Important dates
+
+Owner, 2026-12-25 (#136); details in `docs/design/screens/17-important-dates.md`.
+
+- A Friend can have any number of **Important dates**: a Birthday, or one with the owner's own label. Each has a day and month and an optional year, which gives "turns 35" or "5 years".
+- On the Brief they come after Follow-ups. On home they are in Upcoming, next to Meetups, from 14 days before until the end of the day.
+- **Reminder at 09:00 on the day, every year.** Not a setting. 29 February is reminded on 28 February in years without one.
+- **The notification names a Birthday but never the owner's own label** ("An important date for Martín today"): notification text never has anything the owner wrote.
+- Archived friends' dates give no reminders and aren't on home; unarchiving brings both back.
+- They are in Snapshots. Older Snapshots restore with none.
 
 ## Meetups and notifications
 
@@ -42,7 +53,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 
 ## Group meetups
 
-- **Combined brief** (opened from a group *before* notification): one scrolling screen with a compact section per attendee (name, open Follow-ups with checkboxes, open Situations). No Relations or old notes; tapping a name opens that Friend's full Brief. A single-friend Meetup opens the full Brief directly.
+- **Combined brief** (opened from a group *before* notification): one scrolling screen with a compact section per attendee (name, open Follow-ups with checkboxes). No Relations or old notes; tapping a name opens that Friend's full Brief. A single-friend Meetup opens the full Brief directly.
 - Notification text: at most 2 names then "+N": "Seeing Martín, Lucía +1 at 20:00, 5 follow-ups"; with none, "… · nothing to follow up". Never content.
 - After-prompt: one capture screen per attendee in the order they were added, each with skip. Quitting midway keeps the notes saved so far; there is no later reminder.
 
@@ -53,7 +64,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - The add row is always last. If the query exactly equals (accent/case-insensitive) an existing Friend's name, it reads **Add another "Martín"** (two friends can share a name). If the exact match is an Archived friend, show **"Martín" is archived · Unarchive** (unarchives and picks them) above the add row.
 - Rename from the Brief. **No merge in v1.**
 - **Archive** (v1): hides a Friend from home and from "Write about…" search; reachable via "show archived" on home; all data kept; reversible.
-- **Delete**: permanent; removes the Friend's Notes, Bullets and Relations and their Meetup attendance. A Meetup left with no attendees is deleted with its scheduled notifications. Confirmation names the Friend and note count ("Delete Martín and 14 notes?"). Older backups still hold the data.
+- **Delete**: permanent; removes the Friend's Notes, Bullets, Relations and Important dates and their Meetup attendance. A Meetup left with no attendees is deleted with its scheduled notifications. Confirmation names the Friend and note count ("Delete Martín and 14 notes?"). Older backups still hold the data.
 
 ## Backups (M2 local + file, M3 cloud targets)
 
@@ -66,7 +77,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - The phrase can be viewed again while backups are on, behind app lock or the device passcode (deliberate change from the spec's "shown once").
 - Snapshot file: same format for both modes, with a versioned header stating encrypted/unencrypted; restore detects the mode and only asks for the 12 words when needed.
 - **Export backup** (share sheet) is available while backups are on, in the current mode.
-- **Restore from backup** is always available: on the first-launch screen ("Restore from backup" / "Start fresh") and in Settings. It replaces everything (confirm if the notebook isn't empty) and turns backups on in the restored file's mode.
+- **Restore from backup** is always available in **Settings → Backup**, and only there: a new install doesn't offer it (owner, 2026-12-25, #135). It replaces everything (confirm if the notebook isn't empty) and turns backups on in the restored file's mode.
 - Automatic snapshots: after a Note save, throttled to at most once an hour, last 10 kept.
 - **M2** writes snapshots to the app's own storage and delivers export/restore from file. **M3** adds iCloud Drive (iOS) and Google Drive appdata (Android) as `BackupTarget`s.
 - A human-readable (Markdown/JSON) export is **out of v1** (later idea).
@@ -77,10 +88,10 @@ Confirmed for the M2 screens (PR #97; details in `docs/design/screens/11`–`14`
 - **Backups are on only once the first Snapshot is written.** If it fails, they stay off (or in the old mode), with a retry. A new Recovery phrase also counts only from then: if the owner leaves first, it is dropped with its key, and after a reset the old one stays.
 - Until M3, the Backup screen says that Snapshots are on this phone only and go with it.
 - **View recovery phrase** shows while backups are on and a phrase is stored, in either mode. **Reset recovery phrase** shows only in Encrypted mode.
-- **The first-launch screen** counts as answered on "Start fresh" or a finished restore. Cancelling a restore comes back to it.
+- **The first launch shows a welcome screen**, once: the app's name, one line on what it's for, and "Get started" (#135, `docs/design/screens/16-welcome.md`). It counts as answered only on Get started and never comes back, also after a restore. It doesn't mention accounts or where notes are kept, for now.
 - **Restore's confirmation** also says so when it will change the backup mode or the stored phrase.
 - **A first Snapshot is taken right after a restore**, in the restored mode. If only that fails, the notebook stays restored and backups are off.
-- **Reinstalling on iOS:** on the first launch with a new, empty notebook, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
+- **Reinstalling on iOS:** when Get started is tapped on the welcome screen, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
 - **App lock when the phone no longer has a passcode:** the app stays locked and asks for one to be set in the phone's settings. It never unlocks by itself.
 
 Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-cloud-backup.md`). These win over #45 and #46 where they differ:
@@ -106,13 +117,13 @@ Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-
 
 - UI is **English only** in v1, but **every user-facing string goes through an i18n layer** from day one (no hardcoded copy), so locales can be added later as translation files.
 - Dates and times follow the device locale and 12/24 h setting; never hardcoded formats.
-- Fixed tags stay ASCII/English (`#followup`, `#situation`, `#sensitive`) regardless of UI language.
+- Fixed tags stay ASCII/English (`#followup`, `#sensitive`) regardless of UI language.
 
 ## Small defaults
 
 - **Notification timings in Settings (M1):** Before = 1 h / **2 h** / 3 h / morning of (09:00); After = 1 h / 2 h / **3 h** / next morning (09:00). The 23:00 cutoff and 09:00 are fixed constants.
 - **Friends with no Notes** show **"no notes yet"** on their home row (alongside "in touch …" if a past Meetup exists). Friends with no Last in touch sort at the bottom. Archived friends are hidden.
-- **Notification permission** is requested the first time a Meetup is saved, not on first launch. If denied, the Meetup still saves and a one-line hint explains reminders are off. After a restore, it is also requested if the restored notebook has an upcoming Meetup and it was never decided; if it was denied, it isn't asked again.
+- **Notification permission** is requested the first time a Meetup or an Important date is saved, not on first launch. If denied, it still saves and a one-line hint explains reminders are off. After a restore, it is also requested if the restored notebook has an upcoming Meetup or any Important date and it was never decided; if it was denied, it isn't asked again.
 - **Brief notes:** the 3 most recent Notes in full, then "show more" loads older ones 10 at a time.
 - **Capture:** Enter starts a new bullet; empty bullets are dropped on save; a Note with zero bullets is not saved (counts as skip). Notes and bullets remain editable later from the Brief.
 - **Out of v1:** full-text search across notes. In: Friend search, and filtering a Friend's notes by free-form tag on their Brief.

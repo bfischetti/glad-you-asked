@@ -1,6 +1,6 @@
 # 10 · Notifications
 
-Local notifications scheduled when a Meetup is saved. Timing rules live in DECISIONS.md and `src/domain`. **No Note content, ever** — only names, times and counts.
+Local notifications scheduled when a Meetup is saved. Important dates have their own, in [17](./17-important-dates.md). Timing rules live in DECISIONS.md and `src/domain`. **No Note content, ever** — only names, times and counts.
 
 ## Copy patterns
 
@@ -34,9 +34,10 @@ Tap → Capture sequence (screen 03).
 ### Very long names
 OS truncates. Don't pre-truncate names in the string; the OS handles it per platform.
 
-## Android channel
+## Android channels
 
-- One channel: id `meetups`, name "Meetup reminders", description "Before and after a meetup you planned." Importance default (sound, no heads-up insistence).
+- Meetups: id `meetups`, name "Meetup reminders", description "Before and after a meetup you planned." Importance default (sound, no heads-up insistence).
+- Important dates: id `important-dates`, name "Important dates", description "On the day, every year." Importance default.
 - Small icon: monochrome app glyph; accent colour `#A84B24`.
 
 ## iOS
@@ -45,6 +46,6 @@ OS truncates. Don't pre-truncate names in the string; the OS handles it per plat
 
 ## Permission
 
-- Requested on the first Meetup save (screen 07), never at launch.
+- Requested when the first Meetup (screen 07) or Important date (screen 17) is saved, never at launch.
 - Denied: Meetup saves; snackbar "Meetup saved. Reminders are off."; Meetup form preview and Settings show the off hint with "Open phone settings".
 - No pre-permission explainer screen in v1 (the request comes right after the owner chose to plan a Meetup, so the context is clear).

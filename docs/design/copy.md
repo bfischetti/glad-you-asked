@@ -112,8 +112,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.menu.delete` | Delete |
 | `brief.followups` | Follow-ups |
 | `brief.followupsEmpty` | Nothing to follow up. |
-| `brief.situations` | Situations |
-| `brief.situationsEmpty` | Nothing ongoing. |
 | `brief.relations` | Relations |
 | `brief.addRelation` | + Add |
 | `brief.addRelationA11y` | Add relation |
@@ -130,7 +128,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.note.edit` | Edit note |
 | `brief.note.delete` | Delete note |
 | `brief.note.deleteTitle` | Delete this note? |
-| `brief.note.deleteBody` | Its follow-ups and situations go too. |
+| `brief.note.deleteBody` | Its follow-ups go too. |
 | `brief.note.spokeOnPlace` | Spoke on {{date}} Â· {{place}} |
 | `brief.sensitiveA11y` | Sensitive: {{text}} |
 | `brief.fadedA11y` | {{text}}, from {{date}} |
@@ -138,7 +136,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.notFound` | This friend isn't in your notebook any more. |
 | `brief.error.load` | Couldn't load {{name}}'s brief. |
 | `snackbar.followupDone` | Follow-up done |
-| `snackbar.situationOver` | Situation marked over |
 | `snackbar.updateFailed` | Couldn't update. Try again. |
 
 ## Combined brief
@@ -150,7 +147,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `combined.openBriefA11y` | Open {{name}}'s brief |
 | `combined.openArchivedBriefA11y` | Open {{name}}'s brief, archived |
 | `combined.followupA11y` | Follow-up: {{text}} |
-| `combined.situationA11y` | Situation: {{text}} |
 | `combined.archived` | archived |
 | `combined.meetupDeleted` | This meetup was deleted. |
 
@@ -171,6 +167,45 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `relation.discardTitle` | Discard changes? |
 | `relation.keepEditing` | Keep editing |
 | `relation.error.save` | Couldn't save. Try again. |
+
+## Important dates
+
+`{{date}}`, `{{leapDay}}` and `{{dayBefore}}` are a day and month. `{{month}}` is a month's full name, with the year if there is one. `{{min}}` and `{{max}}` are passed as text, so they get no thousands separator. Discarding uses `relation.discardTitle` and `relation.keepEditing`; reminders that are off use `meetup.remindersOff`.
+
+| Key | English |
+| --- | --- |
+| `dates.today` | today |
+| `dates.tomorrow` | tomorrow |
+| `dates.inDays_other` | in {{count}} days |
+| `dates.turns` | turns {{count}} |
+| `dates.years_one` | {{count}} year |
+| `dates.years_other` | {{count}} years |
+| `dates.title` | Important dates |
+| `dates.add` | + Add |
+| `dates.addA11y` | Add important date |
+| `dates.empty` | No important dates yet. Add {{name}}'s birthday to get a reminder on the day. |
+| `dates.birthday` | Birthday |
+| `dates.birthdayOf` | {{name}}'s birthday |
+| `dates.addTitle` | Add date |
+| `dates.editTitle` | Edit date |
+| `dates.subtitle` | in {{name}}'s life |
+| `dates.what` | What |
+| `dates.other` | Something else |
+| `dates.otherPlaceholder` | Anniversary, started new jobâ€¦ |
+| `dates.month` | Month |
+| `dates.day` | Day |
+| `dates.year` | Year (optional) |
+| `dates.preview` | {{date}} Â· Reminder at {{time}} on the day, every year |
+| `dates.previewLeapDay` | In years without {{leapDay}}, it's on {{dayBefore}}. |
+| `dates.previewArchived` | No reminders while {{name}} is archived. |
+| `dates.badDay_other` | {{month}} has {{count}} days. |
+| `dates.badYear` | Enter a year from {{min}} to {{max}}. |
+| `dates.delete` | Delete date |
+| `dates.deleteTitle` | Delete this date? |
+| `dates.deleteBody` | Its reminder goes too. |
+| `dates.error.save` | Couldn't save. Try again. |
+| `snackbar.dateSavedRemindersOff` | Date saved. Reminders are off. |
+| `snackbar.dateSavedScheduleFailed` | Date saved, but its reminder couldn't be set. |
 
 ## Meetup
 
@@ -323,14 +358,12 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `phrase.resetConfirm.confirm` | Reset |
 | `snackbar.phraseReset` | Your new recovery phrase is in use. |
 
-## First launch and Restore (M2)
+## Welcome and Restore
 
 | Key | English |
 | --- | --- |
 | `welcome.body` | Write down what your friends tell you, and read it before you see them again. |
-| `welcome.privacy` | Your notes stay on this phone. There's no account. |
-| `welcome.start` | Start fresh |
-| `welcome.restore` | Restore from backup |
+| `welcome.start` | Get started |
 | `restore.title` | Restore from backup |
 | `restore.onPhone` | On this phone |
 | `restore.chooseFile` | Choose a file |
@@ -389,7 +422,7 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `friend.deleteTitle_one` | Delete {{name}} and {{count}} note? |
 | `friend.deleteTitle_other` | Delete {{name}} and {{count}} notes? |
 | `friend.deleteBodyEmpty` | This can't be undone. |
-| `friend.deleteBody` | Their relations and follow-ups go too. This can't be undone. |
+| `friend.deleteBody` | Their relations, important dates and follow-ups go too. This can't be undone. |
 | `friend.deleteMeetups_one` | They'll be removed from {{count}} upcoming meetup. |
 | `friend.deleteMeetups_other` | They'll be removed from {{count}} upcoming meetups. |
 | `archived.title` | Archived friends |
@@ -414,6 +447,10 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | `notif.followups_one` | {{count}} follow-up |
 | `notif.followups_other` | {{count}} follow-ups |
 | `notif.after` | What do you remember about {{names}}? |
+| `notif.birthday` | {{name}}'s birthday today |
+| `notif.importantDate` | An important date for {{name}} today |
+| `notif.datesChannelName` | Important dates |
+| `notif.datesChannelDescription` | On the day, every year. |
 | `notif.channelName` | Meetup reminders |
 | `notif.channelDescription` | Before and after a meetup you planned. |
 
@@ -424,7 +461,6 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | Key | English |
 | --- | --- |
 | `a11y.checkboxFollowup` | Follow-up |
-| `a11y.checkboxSituation` | Situation |
 | `a11y.sensitive` | Sensitive |
 | `a11y.place` | Place |
 | `a11y.back` | Back |

@@ -44,9 +44,9 @@ Route: `app/index.tsx`. The first screen on every launch. Two jobs: start writin
 - Right: Settings icon button (`settings-outline`, label "Settings") → Settings.
 
 ### Upcoming
-- Shown only when there is at least one future Meetup. Hidden entirely otherwise; the "Plan a meetup" action then moves to below the Friends list (see empty states).
+- Lists future Meetups, and Important dates in the next 14 days ([17](./17-important-dates.md) says how those rows look and sort). Shown only when there is at least one of either. Hidden entirely otherwise; the "Plan a meetup" action then moves to below the Friends list (see empty states).
 - Heading "Upcoming" with a right-aligned text button "+ Plan" (a11y label "Plan a meetup") → Meetup create.
-- Rows sorted by start time, soonest first. Show all (Meetups are few); if more than 5, show 5 and a "Show all (8)" text button that expands in place.
+- Meetups sorted by start time, soonest first. Show all (they are few); if more than 5, show 5 and a "Show all (8)" text button that expands in place.
 - Row left column: day label + time, tabular. Day label: "Today", "Tomorrow", then weekday + day ("Sat 28") within 7 days, then locale short date ("3 Jan"). Time in locale format (12/24 h).
 - Row right column: attendee names, at most 2 then "+N" ("Martín, Lucía +1"), `bodyStrong`; place on a second line with `location-outline` if present.
 - Today's rows: `accentSoft` background.
@@ -95,9 +95,9 @@ Route: `app/index.tsx`. The first screen on every launch. Two jobs: start writin
 └─────────────────────────────────────────┘
 ```
 
-M1 launches straight here: no onboarding. (M2 adds a first-launch "Restore from backup / Start fresh" screen before this; it is out of scope for this spec.)
+The first time, the welcome screen ([16](./16-welcome.md)) comes before this.
 
-### Friends but no upcoming Meetups
+### Friends but nothing upcoming
 Upcoming section hidden. After the Friends list (and Show archived), a text button "Plan a meetup" (`calendar-outline`).
 
 ### Upcoming Meetups but no Friends with Notes

@@ -230,13 +230,12 @@ A restore takes on the backup's mode, so it can end with Not encrypted backups g
 
 - **Settings, About footer:** once a backup has arrived in the cloud, and backups are on, "Your notes stay on this phone, and in your backups in Google Drive."
 - **Backups off, with some in the cloud:** the off footer becomes "New notes are only on this phone. The backups in Google Drive are kept." The phrase sentence from 11 follows it when a phrase is stored. "Backups kept" then has no footer of its own: "on this phone only" would be untrue, and the footer above already says it.
-- **First launch** keeps "Your notes stay on this phone. There's no account.": true until the owner chooses otherwise.
 
 ## For the developer
 
 - **Copy when:** right after a backup, on opening the app, and when the connection comes back while the app is open. Only the newest one waiting is sent. No promise of copying in the background.
 - **Waiting copies must be taken back**, not just skipped, when the owner switches to Encrypted or to This phone only. On iOS a file written to the container is sent by the system later, so delete the ones that haven't arrived from the container (ADR-0005). On Android, drop them from the queue and stop one in progress.
-- **Keep 10 per phone, not per account.** Put a random ID for this install in the cloud file's name (iOS has nowhere else to keep it), and delete only files with that ID. `FILE_NAME` in `src/domain/snapshotSchedule.ts` must accept such names, and older ones without an ID. To list a backup once, compare the names without the ID, and only for this install's own files. Otherwise a new phone where the owner tapped Start fresh would push out the old phone's backups, just when they're needed. Restore lists all of them.
+- **Keep 10 per phone, not per account.** Put a random ID for this install in the cloud file's name (iOS has nowhere else to keep it), and delete only files with that ID. `FILE_NAME` in `src/domain/snapshotSchedule.ts` must accept such names, and older ones without an ID. To list a backup once, compare the names without the ID, and only for this install's own files. Otherwise a new phone where the owner tapped Get started would push out the old phone's backups, just when they're needed. Restore lists all of them.
 - **iCloud "arrived"** means iOS reports the file as uploaded, not that it was written to the container. If the module from #44 can't tell, say so on #45: the "In iCloud Drive" row must then go, not guess.
 - **iCloud files may not be on the phone yet** when listed; download before reading.
 - Keep the iCloud folder out of the Files app, so nobody deletes a backup by mistake. Export is the way to get a file.
