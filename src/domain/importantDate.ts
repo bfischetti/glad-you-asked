@@ -128,6 +128,13 @@ export function dateReminder(date: DayAndMonth, now: Date): DateReminder {
   return isLeapDay(next) ? { repeats: false, firesAt: next.firesAt } : { repeats: true, ...next };
 }
 
+/** Today's reminder once its time has come: the phone may be late in showing it. */
+export function dueToday(date: DayAndMonth, now: Date): DateReminder | null {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const next = dateReminder(date, midnight);
+  return next.firesAt <= now ? next : null;
+}
+
 /** What is wrong with the day or year typed so far; null for nothing, or if it is empty. */
 export interface DateProblems {
   /** The month doesn't have that day. */

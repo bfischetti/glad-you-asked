@@ -1,6 +1,7 @@
 import {
   comingDate,
   dateReminder,
+  dueToday,
   daysInMonth,
   isRealDate,
   nextTime,
@@ -90,6 +91,23 @@ describe('the reminder', () => {
     expect(dateReminder(leapDay, at(2027, 2, 28, 10))).toEqual(inLeapYear);
     expect(dateReminder(leapDay, at(2028, 2, 28, 10))).toEqual(inLeapYear);
     expect(dateReminder(leapDay, at(2028, 2, 29, 10)).firesAt).toEqual(at(2029, 2, 28));
+  });
+});
+
+describe('the one due today', () => {
+  it.each([
+    ['before 09:00', new Date(2027, 2, 14, 8, 59), null],
+    ['at 09:00', new Date(2027, 2, 14, 9), 2027],
+    ['at the end of the day', new Date(2027, 2, 14, 23, 59), 2027],
+    ['the day after', new Date(2027, 2, 15), null],
+  ])('%s', (_, now, year) => {
+    expect(dueToday(birthday, now)?.firesAt ?? null).toEqual(year && new Date(year, 2, 14, 9));
+  });
+
+  it('is on 28 February for the 29th, except in a leap year', () => {
+    expect(dueToday(leapDay, new Date(2027, 1, 28, 10))).toMatchObject({ repeats: true, day: 28 });
+    expect(dueToday(leapDay, new Date(2028, 1, 28, 10))).toBeNull();
+    expect(dueToday(leapDay, new Date(2028, 1, 29, 10))).toMatchObject({ repeats: false });
   });
 });
 

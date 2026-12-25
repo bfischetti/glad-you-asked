@@ -56,6 +56,8 @@ const mockNextYearly = ({ month, day, hour, minute }: YearlyOnPhone) => {
 /** The phone: what it would show, by notification id. */
 const mockPhone = {
   scheduled: new Map<string, Scheduled>(),
+  /** As Android gives them back: what was asked for, with a date as a number. */
+  triggers: new Map<string, unknown>(),
   permission: { granted: true, canAskAgain: true, status: 'granted' },
 };
 
@@ -74,6 +76,10 @@ jest.mock('expo-notifications', () => ({
     }) => {
       const { identifier, content, trigger } = request;
       const at = 'date' in trigger ? trigger.date : mockNextYearly(trigger);
+      mockPhone.triggers.set(
+        identifier,
+        'date' in trigger ? { type: 'date', value: trigger.date.getTime() } : trigger,
+      );
       mockPhone.scheduled.set(identifier, {
         body: content.body,
         at,
@@ -83,7 +89,10 @@ jest.mock('expo-notifications', () => ({
     },
   ),
   getAllScheduledNotificationsAsync: jest.fn(async () =>
-    [...mockPhone.scheduled.keys()].map((identifier) => ({ identifier })),
+    [...mockPhone.scheduled.keys()].map((identifier) => ({
+      identifier,
+      trigger: mockPhone.triggers.get(identifier) ?? null,
+    })),
   ),
   cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
     mockPhone.scheduled.delete(id);
@@ -816,10 +825,72 @@ describe('Important dates', () => {
     const id = await add(ana, { ...birthday, month: 2, day: 29 });
     await scheduleDateReminder(db, id);
     expect(phone()).toEqual({ [`date:${id}`]: yearly("Ana's birthday today", 2027, 2, 28) });
-    jest.setSystemTime(new Date(2027, 1, 28, 10));
+    jest.setSystemTime(new Date(2027, 2, 1, 10));
     await reconcileReminders(db);
     expect(phone()).toEqual({
       [`date:${id}`]: { body: "Ana's birthday today", at: new Date(2028, 1, 29, 9) },
+    });
+  });
+
+  describe('on the day, when Android is late', () => {
+    const march = (hour: number, minute = 0, day = 14) => new Date(2027, 2, day, hour, minute);
+    const thisYear = yearly("Ana's birthday today", 2027, 3, 14);
+    async function late() {
+      const book = await dated();
+      const id = await book.add(book.ana);
+      await scheduleDateReminder(book.db, id);
+      return { ...book, id };
+    }
+
+    it('keeps the one still to be shown, whatever makes it look again, all day', async () => {
+      const { db, ben, add, id } = await late();
+      for (const now of [march(9), march(9, 5), march(23, 59)]) {
+        jest.setSystemTime(now);
+        await reconcileReminders(db);
+        await scheduleDateReminder(db, await add(ben, secret));
+        expect(phone()[`date:${id}`]).toEqual(thisYear);
+      }
+      jest.setSystemTime(march(0, 0, 15));
+      await reconcileReminders(db);
+      expect(phone()[`date:${id}`]).toEqual(yearly("Ana's birthday today", 2028, 3, 14));
+    });
+
+    it('keeps that of a 29 February, and sets the next one once it was shown', async () => {
+      const { db, ana, add } = await dated();
+      jest.setSystemTime(new Date(2028, 1, 1));
+      const id = await add(ana, { ...birthday, month: 2, day: 29 });
+      await scheduleDateReminder(db, id);
+      const pending = phone();
+      jest.setSystemTime(new Date(2028, 1, 29, 9, 5));
+      await reconcileReminders(db);
+      expect(phone()).toEqual(pending);
+      // Shown: it was for one day, so the phone no longer has it.
+      mockPhone.scheduled.clear();
+      await reconcileReminders(db);
+      expect(phone()).toEqual({ [`date:${id}`]: yearly("Ana's birthday today", 2029, 2, 28) });
+    });
+
+    it('still moves one that is changed to another day, or to today', async () => {
+      const { db, ana, add, id } = await late();
+      const other = await add(ana, { ...birthday, month: 9 });
+      await scheduleDateReminder(db, other);
+      jest.setSystemTime(march(9, 5));
+      await updateImportantDate(db, id, { ...birthday, day: 20 });
+      await scheduleDateReminder(db, id);
+      await updateImportantDate(db, other, birthday);
+      await scheduleDateReminder(db, other);
+      expect(phone()).toEqual({
+        [`date:${id}`]: yearly("Ana's birthday today", 2027, 3, 20),
+        [`date:${other}`]: yearly("Ana's birthday today", 2028, 3, 14),
+      });
+    });
+
+    it('still cancels it when the date is deleted', async () => {
+      const { db, id } = await late();
+      jest.setSystemTime(march(9, 5));
+      await removeImportantDate(db, id);
+      await refreshDateReminders(db);
+      expect(phone()).toEqual({});
     });
   });
 

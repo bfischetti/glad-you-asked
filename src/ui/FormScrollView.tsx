@@ -37,8 +37,9 @@ interface FormScroll {
 export const FormScrollContext = createContext<FormScroll | null>(null);
 
 /**
- * Scrolls a form of `TextField`s, which must be its direct children or in a `FieldRow`, and keeps the one being
- * typed in above the keyboard. Goes inside a `KeyboardFrame`. Android scrolls by itself.
+ * Scrolls a form of `TextField`s, which must be its direct children or in a `FieldRow`, and
+ * keeps the one being typed in above the keyboard. Goes inside a `KeyboardFrame`. Android scrolls
+ * by itself.
  */
 export function FormScrollView({
   children,

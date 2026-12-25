@@ -6,7 +6,8 @@ import { notifySoonForTesting } from '@/notifications/reminders';
 
 /**
  * For QA, in dev builds only: brings the notification of the earliest Meetup, or with
- * `kind=date` of the next Important date, forward, so it can be tapped without waiting. Everything else about it is real. See README.
+ * `kind=date` of the next Important date, forward, so it can be tapped
+ * without waiting. Everything else about it is real. See README.
  * `gladyouasked://dev/notify?kind=before&seconds=10`
  */
 export default function DevNotifyScreen() {

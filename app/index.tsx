@@ -56,7 +56,8 @@ export default function IndexScreen() {
 }
 
 /**
- * Home (docs/design/screens/01): upcoming Meetups and Important dates, Friends by Last in touch, and "Write about…".
+ * Home (docs/design/screens/01): upcoming Meetups and Important dates, Friends by Last in
+ * touch, and "Write about…".
  */
 function HomeScreen() {
   const db = useSQLiteContext();

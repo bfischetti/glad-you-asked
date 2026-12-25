@@ -16,7 +16,7 @@ import {
 } from '@/db/reminders';
 import { getNotificationTimings, type NotificationTimings } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
-import { dateReminder } from '@/domain/importantDate';
+import { dateReminder, dueToday, type DateReminder } from '@/domain/importantDate';
 import { toLocalDate } from '@/domain/localDate';
 import {
   afterNotification,
@@ -96,7 +96,8 @@ export function reconcileReminders(db: SqlDatabase): Promise<void> {
 /**
  * After the notebook is restored from a Snapshot: replaces every notification with those of the
  * restored Meetups that are still to come, and of the restored Important dates of Friends who
- * aren't Archived. If there are any and the owner was never asked, asks to allow notifications. If they are off, `reconcileReminders` catches up once they are on.
+ * aren't Archived. If there are any and the owner was never asked, asks to allow notifications. If
+ * they are off, `reconcileReminders` catches up once they are on.
  */
 export function notebookRestored(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
@@ -309,9 +310,9 @@ const SPARE_FOR_MEETUPS = 10;
  */
 async function syncDates(db: SqlDatabase): Promise<ReadonlySet<string>> {
   const now = new Date();
-  const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).map(
-    ({ identifier }) => identifier,
-  );
+  const requests = await Notifications.getAllScheduledNotificationsAsync();
+  const triggers = new Map(requests.map(({ identifier, trigger }) => [identifier, trigger]));
+  const scheduled = [...triggers.keys()];
   const others = scheduled.filter((osId) => !isDateOsId(osId)).length;
   const room =
     Platform.OS === 'ios' ? Math.max(0, IOS_MAX_SCHEDULED - SPARE_FOR_MEETUPS - others) : Infinity;
@@ -332,20 +333,42 @@ async function syncDates(db: SqlDatabase): Promise<ReadonlySet<string>> {
   if (wanted.length === 0 || (await getReminderPermission(db)) !== 'on') return refused;
   await ensureChannels();
   for (const { date, reminder } of wanted) {
-    const trigger: Notifications.SchedulableNotificationTriggerInput = reminder.repeats
-      ? {
-          type: Notifications.SchedulableTriggerInputTypes.YEARLY,
-          // Expo counts months from 0.
-          month: reminder.month - 1,
-          day: reminder.day,
-          hour: reminder.firesAt.getHours(),
-          minute: reminder.firesAt.getMinutes(),
-          channelId: DATES_CHANNEL_ID,
-        }
-      : dateTrigger(reminder.firesAt, DATES_CHANNEL_ID);
-    await scheduleDate(date, trigger).catch(() => refused.add(date.id));
+    // Android can be late: setting next year's now would replace the one it has yet to show. If it
+    // was shown, a yearly one has moved on by itself. A new name in it waits until tomorrow.
+    const due = dueToday(date, now);
+    if (due && isSetFor(triggers.get(dateOsIdOf(date.id)), due)) continue;
+    await scheduleDate(date, triggerFor(reminder)).catch(() => refused.add(date.id));
   }
   return refused;
+}
+
+function triggerFor(reminder: DateReminder): Notifications.SchedulableNotificationTriggerInput {
+  if (!reminder.repeats) return dateTrigger(reminder.firesAt, DATES_CHANNEL_ID);
+  return {
+    type: Notifications.SchedulableTriggerInputTypes.YEARLY,
+    // Expo counts months from 0.
+    month: reminder.month - 1,
+    day: reminder.day,
+    hour: reminder.firesAt.getHours(),
+    minute: reminder.firesAt.getMinutes(),
+    channelId: DATES_CHANNEL_ID,
+  };
+}
+
+/**
+ * Whether what Android has scheduled is this reminder. iOS describes its own differently, and is
+ * on time, so there it never is.
+ */
+function isSetFor(
+  trigger: Notifications.NotificationTrigger | undefined,
+  reminder: DateReminder,
+): boolean {
+  if (!trigger || !('type' in trigger)) return false;
+  return reminder.repeats
+    ? trigger.type === 'yearly' &&
+        trigger.month === reminder.month - 1 &&
+        trigger.day === reminder.day
+    : trigger.type === 'date' && 'value' in trigger && trigger.value === reminder.firesAt.getTime();
 }
 
 const dateTrigger = (date: Date, channelId: string) =>
