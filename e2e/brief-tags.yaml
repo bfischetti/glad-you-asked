@@ -41,12 +41,19 @@ appId: com.bfischetti.gladyouasked
 - assertVisible:
     id: 'open-item-.*'
     text: 'Sensitive: Test results'
-- assertVisible:
-    id: 'note-item-.*'
-    text: 'Sensitive: Test results'
+# The Notes start below the fold.
+- scrollUntilVisible:
+    element:
+      id: 'note-item-.*'
+      text: 'Sensitive: Test results'
 - assertVisible:
     id: filter-tag-home
 - takeScreenshot: brief-tags-sections
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: 'open-item-.*'
+      text: 'Visa news #home'
 
 # Tick a Follow-up, then Undo it.
 - tapOn:
