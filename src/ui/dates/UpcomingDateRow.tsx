@@ -14,7 +14,10 @@ interface UpcomingDateRowProps {
 
 /** An Important date in Home's Upcoming: "Martín's birthday", "turns 35". */
 export function UpcomingDateRow({ date, now, testID, onPress }: UpcomingDateRowProps) {
-  const day = upcomingDayLabel(daysAfter(now, date.daysUntil), now, deviceFormatContext());
+  const day = upcomingDayLabel(daysAfter(now, date.daysUntil), now, deviceFormatContext(), {
+    // At most two weeks ahead, and it wouldn't fit the column.
+    neverYear: true,
+  });
   const { title, details } = upcomingDateLabels(date);
   return (
     <UpcomingRowFrame
@@ -24,7 +27,8 @@ export function UpcomingDateRow({ date, now, testID, onPress }: UpcomingDateRowP
       accessibilityLabel={[day, title, ...details].join(', ')}
       onPress={onPress}
     >
-      <AppText variant="bodyStrong" numberOfLines={2}>
+      {/* "'s birthday" comes last, so that title is never cut. */}
+      <AppText variant="bodyStrong" numberOfLines={date.kind === 'birthday' ? undefined : 2}>
         {title}
       </AppText>
       {details.length > 0 ? (
