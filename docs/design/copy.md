@@ -319,14 +319,12 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `phrase.resetConfirm.confirm` | Reset |
 | `snackbar.phraseReset` | Your new recovery phrase is in use. |
 
-## First launch and Restore (M2)
+## Welcome and Restore
 
 | Key | English |
 | --- | --- |
 | `welcome.body` | Write down what your friends tell you, and read it before you see them again. |
-| `welcome.privacy` | Your notes stay on this phone. There's no account. |
-| `welcome.start` | Start fresh |
-| `welcome.restore` | Restore from backup |
+| `welcome.start` | Get started |
 | `restore.title` | Restore from backup |
 | `restore.onPhone` | On this phone |
 | `restore.chooseFile` | Choose a file |

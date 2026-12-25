@@ -1,33 +1,6 @@
-# 13 · First launch and Restore from backup
+# 13 · Restore from backup
 
-Issue #39. The first launch screen has no route: `app/index.tsx` draws it in Home's place (`src/ui/Welcome.tsx`), so Home can't flash by. Routes: `app/restore/index.tsx` (choose) and `app/restore/phrase.tsx` as one modal stack, opened from the first launch and from Settings → Backup.
-
-## First launch
-
-Shown instead of Home when the notebook is empty and neither choice has been made.
-
-```
-┌─────────────────────────────────────────┐
-│                                         │
-│                                         │
-│ Glad You Asked                          │  largeTitle
-│ Write down what your friends tell you,  │  body, textSecondary
-│ and read it before you see them again.  │
-│                                         │
-│ Your notes stay on this phone. There's  │  callout, textSecondary
-│ no account.                             │
-│                                         │
-├─────────────────────────────────────────┤
-│ ┌─────────────────────────────────────┐ │
-│ │        Start fresh                  │ │  primary dock
-│ └─────────────────────────────────────┘ │
-│          Restore from backup            │  text button
-└─────────────────────────────────────────┘
-```
-
-- **Start fresh** → Home's empty state. No tour, no permission requests.
-- **Restore from backup** → the choose screen. Closing it without restoring comes back here: the choice counts as made only on Start fresh or a finished restore. Otherwise one stray tap would hide the easiest way to restore.
-- Never shown to someone who already has Friends, for instance after an update.
+Issue #39. Opened only from Settings → Backup, also with backups off and an empty notebook. The welcome screen doesn't offer it ([16](./16-welcome.md), #135). Routes: `app/restore/index.tsx` (choose) and `app/restore/phrase.tsx` as one modal stack.
 
 ## Choose a backup
 
@@ -134,7 +107,7 @@ The banner goes away on the next choice. Haptic `error`.
 | No backups on this phone | Only "Choose a file". No empty message. |
 | Reading the list | Nothing for 300 ms, then skeleton rows. "Choose a file" works meanwhile. |
 | A listed backup is damaged | It is listed; the error appears on tapping it. |
-| Large text | The mode moves under the date. First launch scrolls above its dock. |
+| Large text | The mode moves under the date. |
 
 ## Accessibility
 
@@ -144,5 +117,5 @@ The banner goes away on the next choice. Haptic `error`.
 
 ## For the developer and QA
 
-- Every Maestro flow that starts with `clearState` will meet the first launch screen and needs a "Start fresh" step first. One shared subflow keeps that in one place.
-- `testID`s: `welcome-start`, `welcome-restore`, `restore-file`, `restore-backup-0`…, `restore-phrase`, `restore-continue`.
+- Every Maestro flow that starts with `clearState` meets the welcome screen first; one shared subflow answers it.
+- `testID`s: `restore-file`, `restore-backup-0`…, `restore-phrase`, `restore-continue`.

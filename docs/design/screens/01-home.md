@@ -95,7 +95,7 @@ Route: `app/index.tsx`. The first screen on every launch. Two jobs: start writin
 └─────────────────────────────────────────┘
 ```
 
-M1 launches straight here: no onboarding. (M2 adds a first-launch "Restore from backup / Start fresh" screen before this; it is out of scope for this spec.)
+The first time, the welcome screen ([16](./16-welcome.md)) comes before this.
 
 ### Friends but no upcoming Meetups
 Upcoming section hidden. After the Friends list (and Show archived), a text button "Plan a meetup" (`calendar-outline`).

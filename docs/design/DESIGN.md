@@ -362,8 +362,7 @@ Home (index)
             └── Restore from backup (modal) ──► Home
 
 First launch, empty notebook:
-  Welcome ──► Start fresh ──► Home
-          └─► Restore from backup (modal) ──► Home
+  Welcome ──► Get started ──► Home
 
 With App lock on, the lock screen covers all of the above until unlocked.
 
@@ -389,9 +388,10 @@ From notifications:
 | 10 | Notifications | [screens/10-notifications.md](./screens/10-notifications.md) |
 | 11 | Settings → Backup, mode, export (M2) | [screens/11-backup.md](./screens/11-backup.md) |
 | 12 | Recovery phrase: show, check, view, reset (M2) | [screens/12-recovery-phrase.md](./screens/12-recovery-phrase.md) |
-| 13 | First launch, Restore from backup (M2) | [screens/13-restore.md](./screens/13-restore.md) |
+| 13 | Restore from backup (M2) | [screens/13-restore.md](./screens/13-restore.md) |
 | 14 | App lock (M2) | [screens/14-app-lock.md](./screens/14-app-lock.md) |
 | 15 | Where backups are saved (M3) | [screens/15-cloud-backup.md](./screens/15-cloud-backup.md) |
+| 16 | Welcome (M4) | [screens/16-welcome.md](./screens/16-welcome.md) |
 | — | All copy | [copy.md](./copy.md) |
 
 ### Reading the wireframes

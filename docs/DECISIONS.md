@@ -66,7 +66,7 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 - The phrase can be viewed again while backups are on, behind app lock or the device passcode (deliberate change from the spec's "shown once").
 - Snapshot file: same format for both modes, with a versioned header stating encrypted/unencrypted; restore detects the mode and only asks for the 12 words when needed.
 - **Export backup** (share sheet) is available while backups are on, in the current mode.
-- **Restore from backup** is always available: on the first-launch screen ("Restore from backup" / "Start fresh") and in Settings. It replaces everything (confirm if the notebook isn't empty) and turns backups on in the restored file's mode.
+- **Restore from backup** is always available in **Settings → Backup**, and only there: a new install doesn't offer it (owner, 2026-12-25, #135). It replaces everything (confirm if the notebook isn't empty) and turns backups on in the restored file's mode.
 - Automatic snapshots: after a Note save, throttled to at most once an hour, last 10 kept.
 - **M2** writes snapshots to the app's own storage and delivers export/restore from file. **M3** adds iCloud Drive (iOS) and Google Drive appdata (Android) as `BackupTarget`s.
 - A human-readable (Markdown/JSON) export is **out of v1** (later idea).
@@ -77,10 +77,10 @@ Confirmed for the M2 screens (PR #97; details in `docs/design/screens/11`–`14`
 - **Backups are on only once the first Snapshot is written.** If it fails, they stay off (or in the old mode), with a retry. A new Recovery phrase also counts only from then: if the owner leaves first, it is dropped with its key, and after a reset the old one stays.
 - Until M3, the Backup screen says that Snapshots are on this phone only and go with it.
 - **View recovery phrase** shows while backups are on and a phrase is stored, in either mode. **Reset recovery phrase** shows only in Encrypted mode.
-- **The first-launch screen** counts as answered on "Start fresh" or a finished restore. Cancelling a restore comes back to it.
+- **The first launch shows a welcome screen**, once: the app's name, one line on what it's for, and "Get started" (#135, `docs/design/screens/16-welcome.md`). It counts as answered only on Get started and never comes back, also after a restore. It doesn't mention accounts or where notes are kept, for now.
 - **Restore's confirmation** also says so when it will change the backup mode or the stored phrase.
 - **A first Snapshot is taken right after a restore**, in the restored mode. If only that fails, the notebook stays restored and backups are off.
-- **Reinstalling on iOS:** on the first launch with a new, empty notebook, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
+- **Reinstalling on iOS:** when Get started is tapped on the welcome screen, any Recovery phrase or key left in the Keychain by a deleted install is cleared.
 - **App lock when the phone no longer has a passcode:** the app stays locked and asks for one to be set in the phone's settings. It never unlocks by itself.
 
 Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-cloud-backup.md`). These win over #45 and #46 where they differ:
