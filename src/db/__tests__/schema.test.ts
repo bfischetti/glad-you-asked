@@ -71,7 +71,7 @@ function addBullet(
 }
 
 describe('notebook schema', () => {
-  it('creates every M1 table with its columns', async () => {
+  it('creates every table with its columns', async () => {
     const { raw } = await freshNotebook();
 
     expect(columns(raw, 'friend')).toEqual(['id', 'name', 'created_at', 'archived_at']);
@@ -82,6 +82,16 @@ describe('notebook schema', () => {
       'relation',
       'note',
       'position',
+      'created_at',
+    ]);
+    expect(columns(raw, 'important_date')).toEqual([
+      'id',
+      'friend_id',
+      'kind',
+      'label',
+      'month',
+      'day',
+      'year',
       'created_at',
     ]);
     expect(columns(raw, 'meetup')).toEqual(['id', 'starts_at', 'place', 'created_at']);
@@ -295,6 +305,23 @@ describe('notebook schema', () => {
       addFriend(raw, 'f1');
       addNote(raw, 'n1', 'f1', null);
       expect(() => addBullet(raw, 'b1', 'n1', 'text', kind, state, doneAt)).toThrow(/CHECK/);
+    });
+
+    it.each([
+      ['a day the month does not have', 'birthday', null, 4, 31],
+      ['30 February', 'birthday', null, 2, 30],
+      ['month 13', 'birthday', null, 13, 1],
+      ['no label', 'other', null, 3, 14],
+      ['a label on a Birthday', 'birthday', 'Mum', 3, 14],
+      ['an unknown kind', 'funeral', 'Mum', 3, 14],
+    ])('rejects an Important date with %s', async (_, kind, label, month, day) => {
+      const { raw } = await freshNotebook();
+      addFriend(raw, 'f1');
+      const add = raw.prepare(
+        'INSERT INTO important_date (id, friend_id, kind, label, month, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      );
+      add.run('fine', 'f1', 'birthday', null, 2, 29, NOW);
+      expect(() => add.run('d1', 'f1', kind, label, month, day, NOW)).toThrow(/CHECK/);
     });
 
     it('accepts a done Follow-up and a plain Bullet', async () => {

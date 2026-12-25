@@ -6,6 +6,7 @@ import { SnapshotError } from './snapshot';
 export const PAYLOAD_TABLES = [
   'friend',
   'relation',
+  'important_date',
   'meetup',
   'meetup_friend',
   'note',
@@ -59,6 +60,7 @@ export const payloadMigrations: readonly PayloadMigration[] = [
   { version: 3, up: unchanged },
   // Situations became plain Bullets.
   { version: 4, up: withoutSituations },
+  { version: 5, up: (tables) => ({ ...tables, important_date: [] }) },
 ];
 
 /** The payload as the bytes `encodeSnapshot` takes. */

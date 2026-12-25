@@ -102,7 +102,7 @@ export async function renameFriend(db: SqlDatabase, id: string, name: string): P
   });
 }
 
-/** Hides a Friend from home and search. Their Notes, Relations and Meetups stay as they are. */
+/** Hides a Friend from home and search. Their Notes, Relations, Important dates and Meetups stay. */
 export async function archiveFriend(
   db: SqlDatabase,
   id: string,
@@ -141,8 +141,8 @@ export interface MeetupsAfterDelete {
 }
 
 /**
- * Deletes a Friend for good. The schema takes their Notes, Bullets, Tags, Relations and
- * attendance along; Meetups left with no one go too.
+ * Deletes a Friend for good. The schema takes their Notes, Bullets, Tags, Relations,
+ * Important dates and attendance along; Meetups left with no one go too.
  */
 export function deleteFriend(db: SqlDatabase, id: string): Promise<MeetupsAfterDelete> {
   return writeTx(db, async (tx) => {

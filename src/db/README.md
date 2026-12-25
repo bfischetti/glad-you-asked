@@ -24,6 +24,8 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
   NULL. Both are set or both are NULL; `done_at` is set exactly when `state = 'done'`.
   Tags, including the fixed ones, are also rows in `bullet_tag`, re-derived from the
   bullet text on every save.
+- An **Important date** (`important_date`) is `month`, `day` and maybe `year` as numbers, never a
+  timestamp. `label` is NULL for a Birthday, which is a `kind`.
 - `position` columns order rows within their parent. In `meetup_friend` it is the order
   Friends were added, which is the after-prompt order.
 
@@ -33,7 +35,7 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
 | --- | --- |
 | Deleting a Meetup keeps its Notes as Standalone notes (ADR-0001) | `note.meetup_id … ON DELETE SET NULL` |
 | Removing a Friend from a Meetup makes their Note standalone | trigger `note_standalone_when_attendance_removed` |
-| Deleting a Friend removes their Notes, Bullets, Tags, Relations and attendance; Meetups stay | `ON DELETE CASCADE` chains |
+| Deleting a Friend removes their Notes, Bullets, Tags, Relations, Important dates and attendance; Meetups stay | `ON DELETE CASCADE` chains |
 | Deleting a Meetup removes its scheduled notifications | `ON DELETE CASCADE` (then cancel the OS ones: `cancelReminders`) |
 | At most one Note per Friend per Meetup | partial unique index `note_one_per_friend_per_meetup` |
 

@@ -20,6 +20,7 @@ export const SCHEMA_VERSION = migrations.length;
 const COLUMNS: Readonly<Record<PayloadTable, readonly string[]>> = {
   friend: ['id', 'name', 'created_at', 'archived_at'],
   relation: ['id', 'friend_id', 'name', 'relation', 'note', 'position', 'created_at'],
+  important_date: ['id', 'friend_id', 'kind', 'label', 'month', 'day', 'year', 'created_at'],
   meetup: ['id', 'starts_at', 'place', 'created_at'],
   meetup_friend: ['meetup_id', 'friend_id', 'position'],
   note: ['id', 'friend_id', 'meetup_id', 'spoke_on', 'written_at', 'updated_at'],
