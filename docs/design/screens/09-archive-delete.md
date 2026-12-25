@@ -31,7 +31,8 @@ Friend lifecycle actions from the Brief's ⋯ menu, and the Archived friends lis
 
 | Case | Title | Message |
 | --- | --- | --- |
-| 0 Notes | "Delete Martín?" | "This can't be undone." |
+| 0 Notes, no Important dates | "Delete Martín?" | "This can't be undone." |
+| 0 Notes, with Important dates | "Delete Martín?" | "Their relations, important dates and follow-ups go too. This can't be undone." |
 | 1 Note | "Delete Martín and 1 note?" | "Their relations, important dates and follow-ups go too. This can't be undone." |
 | n Notes | "Delete Martín and 14 notes?" | "Their relations, important dates and follow-ups go too. This can't be undone." |
 | In upcoming Meetups (adds a line) | — | "They'll be removed from 2 upcoming meetups." |

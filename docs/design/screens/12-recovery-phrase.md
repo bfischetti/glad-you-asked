@@ -11,7 +11,7 @@ Routes: `app/recovery-phrase/new.tsx` and `confirm.tsx` as one modal stack; `app
 - Screenshots are blocked on both platforms while the words are shown or typed, and work again after leaving (`expo-screen-capture`).
 - Words can't be selected and there is no Copy button: a clipboard may sync to other devices.
 - While these screens or Restore are open, a tapped notification waits, as it does for forms. Add their routes to the list in `NotificationTaps.tsx`, or a Brief could open on top of the words.
-- **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. When Get started is tapped on the welcome screen ([16](./16-welcome.md)), clear any phrase or key left by the deleted install, before anything can use it (#36, #135). Android already does this on uninstall, and the words on paper still open the old backups.
+- **Reinstalling on iOS:** the Keychain outlives the app, so an old phrase could be reused without the owner ever seeing it. When Get started is tapped on the welcome screen ([16](./16-welcome.md)), clear any phrase or key left by the deleted install, before anything can use it (#36, #135). Never one that this notebook uses or is setting up. Android already does this on uninstall, and the words on paper still open the old backups.
 - Word inputs: no autocorrect, no capitals, no spell check, no autofill.
 
 ## Step 1: your recovery phrase

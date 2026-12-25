@@ -138,10 +138,10 @@ At 09:00 on the day, every year, in the phone's timezone. 09:00 is fixed; it isn
 - One notification per date, never merged.
 - Tap → the Friend's Brief, scrolled to the section. With App lock on, unlock first, as for Meetups.
 - Saved on the day itself: before 09:00 it still reminds today; after, from next year.
-- **Permission:** asked when the first date is saved, if it was never decided, once the sheet has closed. The date is saved whatever the answer. If reminders are off: snackbar "Date saved. Reminders are off."
+- **Permission:** asked when the first date is saved, if it was never decided, once the sheet has closed. Not for an Archived friend, whose dates give no reminders. The date is saved whatever the answer. If reminders are off: snackbar "Date saved. Reminders are off."
 - If scheduling fails: "Date saved, but its reminder couldn't be set."
 - Renaming the Friend changes the text of the reminder. Archiving cancels it and unarchiving brings it back. Deleting the date or the Friend cancels it.
-- After a restore, reminders are set again for the restored dates. Permission is asked for if there is an upcoming Meetup **or any Important date** and it was never decided.
+- After a restore, reminders are set again for the restored dates. Permission is asked for if there is an upcoming Meetup, **or an Important date of a Friend who isn't archived**, and it was never decided.
 
 Android has a second channel, "Important dates", so that either kind can be turned off alone.
 

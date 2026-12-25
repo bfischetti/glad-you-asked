@@ -30,7 +30,7 @@ That is all of it: the name, one line, one button.
 - Leaving without tapping (closing the app, Android's back) answers nothing: it is there again next time.
 - **No Restore here** (owner, 2026-12-25). Restoring starts from Settings → Backup → Restore from backup ([13](./13-restore.md)), which works with backups off and an empty notebook.
 - **No line about where notes are kept or accounts.** The owner will review it later, so remove the string too.
-- **Reinstalling on iOS:** any Recovery phrase or key left in the Keychain by a deleted install is cleared when Get started is tapped, before Home opens ([12](./12-recovery-phrase.md)).
+- **Reinstalling on iOS:** any Recovery phrase or key left in the Keychain by a deleted install is cleared when Get started is tapped, before the answer is stored and Home opens. **Nothing is cleared if the notebook has a phrase in use or being set up**, also when backups are off, because it still opens the older ones. This screen can come back (see States), and must not delete that phrase ([12](./12-recovery-phrase.md)).
 
 ## States
 
