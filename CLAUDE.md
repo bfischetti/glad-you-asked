@@ -4,7 +4,7 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
 
 ## Read first, in this order
 
-1. `CONTEXT.md`: the glossary. **Use its terms** in code, UI copy, issues and PRs (Friend, Note, Standalone note, Spoke on, Last in touch, Brief, Combined brief, Follow-up, Situation, Relation, Snapshot, Recovery phrase…). Never use its `_Avoid_` words.
+1. `CONTEXT.md`: the glossary. **Use its terms** in code, UI copy, issues and PRs (Friend, Note, Standalone note, Spoke on, Last in touch, Brief, Combined brief, Follow-up, Relation, Snapshot, Recovery phrase…). Never use its `_Avoid_` words.
 2. `docs/DECISIONS.md`: resolved behaviour. **Wins over `docs/SPEC.md`** where they differ.
 3. `docs/SPEC.md`: the original v1 spec.
 4. `docs/adr/`: hard-to-reverse decisions. Don't "fix" them without a new ADR.

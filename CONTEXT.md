@@ -19,11 +19,11 @@ Someone in a **Friend**'s life the owner wants to remember (name, how they relat
 _Avoid_: Person, contact, family member
 
 **Brief**:
-A **Friend**'s page: open **Follow-ups**, open **Situations**, **Relations**, then recent **Notes**. Built from tags so the owner never scrolls old notes to prepare.
+A **Friend**'s page: open **Follow-ups**, **Relations**, then recent **Notes**. Built from tags so the owner never scrolls old notes to prepare.
 _Avoid_: Person page, profile, friend detail
 
 **Combined brief**:
-The condensed view for a group **Meetup**: each attendee's open **Follow-ups** and **Situations**, one section per **Friend**, linking to each full **Brief**.
+The condensed view for a group **Meetup**: each attendee's open **Follow-ups**, one section per **Friend**, linking to each full **Brief**.
 _Avoid_: Group brief, group page
 
 **Last in touch**:
@@ -51,19 +51,15 @@ One line of a **Note**. Its text is the source of truth for its **Tags**: they a
 _Avoid_: Item, line, entry
 
 **Tag**:
-A `#word` inside a **Bullet**. A Bullet may carry several. Three are fixed (`#followup`, `#situation`, `#sensitive`); any other is free-form and used only for filtering.
+A `#word` inside a **Bullet**. A Bullet may carry several. Two are fixed (`#followup`, `#sensitive`); any other is free-form and used only for filtering.
 _Avoid_: Label, category
 
 **Follow-up**:
-A **Bullet** tagged `#followup`: something to ask next time. Is **Open** until ticked, then **Done**. A Bullet tagged both `#followup` and `#situation` is treated as a Follow-up.
+A **Bullet** tagged `#followup`: something to ask next time. Is **Open** until ticked, then **Done**.
 _Avoid_: Todo, reminder, action item
 
-**Situation**:
-A **Bullet** tagged `#situation`: something ongoing in the Friend's life. **Open** until ticked as over, then **Done**.
-_Avoid_: Status, update
-
 **Open** / **Done**:
-The two states of a **Follow-up** or **Situation**. Done items leave the **Brief**'s open lists but stay, struck through, in their Note; they can be reopened. An Open Follow-up older than 90 days is shown faded.
+The two states of a **Follow-up**. Done items leave the **Brief**'s open list but stay, struck through, in their Note; they can be reopened. An Open Follow-up older than 90 days is shown faded.
 _Avoid_: Resolved, closed, completed
 
 **Sensitive**:

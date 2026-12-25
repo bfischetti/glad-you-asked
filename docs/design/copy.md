@@ -112,8 +112,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.menu.delete` | Delete |
 | `brief.followups` | Follow-ups |
 | `brief.followupsEmpty` | Nothing to follow up. |
-| `brief.situations` | Situations |
-| `brief.situationsEmpty` | Nothing ongoing. |
 | `brief.relations` | Relations |
 | `brief.addRelation` | + Add |
 | `brief.addRelationA11y` | Add relation |
@@ -130,7 +128,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.note.edit` | Edit note |
 | `brief.note.delete` | Delete note |
 | `brief.note.deleteTitle` | Delete this note? |
-| `brief.note.deleteBody` | Its follow-ups and situations go too. |
+| `brief.note.deleteBody` | Its follow-ups go too. |
 | `brief.note.spokeOnPlace` | Spoke on {{date}} Â· {{place}} |
 | `brief.sensitiveA11y` | Sensitive: {{text}} |
 | `brief.fadedA11y` | {{text}}, from {{date}} |
@@ -138,7 +136,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.notFound` | This friend isn't in your notebook any more. |
 | `brief.error.load` | Couldn't load {{name}}'s brief. |
 | `snackbar.followupDone` | Follow-up done |
-| `snackbar.situationOver` | Situation marked over |
 | `snackbar.updateFailed` | Couldn't update. Try again. |
 
 ## Combined brief
@@ -150,7 +147,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `combined.openBriefA11y` | Open {{name}}'s brief |
 | `combined.openArchivedBriefA11y` | Open {{name}}'s brief, archived |
 | `combined.followupA11y` | Follow-up: {{text}} |
-| `combined.situationA11y` | Situation: {{text}} |
 | `combined.archived` | archived |
 | `combined.meetupDeleted` | This meetup was deleted. |
 
@@ -424,7 +420,6 @@ Note: i18next only uses `_zero` when the language's plural rules have it (Englis
 | Key | English |
 | --- | --- |
 | `a11y.checkboxFollowup` | Follow-up |
-| `a11y.checkboxSituation` | Situation |
 | `a11y.sensitive` | Sensitive |
 | `a11y.place` | Place |
 | `a11y.back` | Back |

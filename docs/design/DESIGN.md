@@ -36,7 +36,7 @@ The owner opens this app on the bus home, tired, with one hand, and wants to get
 
 Like a thoughtful friend's handwriting in the margin: short, plain, warm, never cute.
 
-- **Use the glossary.** Friend, Note, Brief, Follow-up, Situation, Relation, Meetup, Spoke on, Last in touch. Never "contact", "entry", "todo", "event", "profile". See [CONTEXT.md](../../CONTEXT.md).
+- **Use the glossary.** Friend, Note, Brief, Follow-up, Relation, Meetup, Spoke on, Last in touch. Never "contact", "entry", "todo", "event", "profile". See [CONTEXT.md](../../CONTEXT.md).
 - **Sentence case** everywhere, including buttons and titles. "Write about…", not "Write About…".
 - **Second person, present tense, no exclamation marks.** "Nothing to follow up." not "You're all caught up!"
 - **Name people.** "What do you remember about Martín?" beats "Add a note".
@@ -47,7 +47,7 @@ Like a thoughtful friend's handwriting in the margin: short, plain, warm, never 
 
 ## 3. Colour
 
-A warm, paper-and-ink palette. One accent (terracotta) for primary actions and Follow-ups; a sage green for Situations; a muted plum for Sensitive. The app follows the OS light/dark setting; there is no in-app theme switch in v1.
+A warm, paper-and-ink palette. One accent (terracotta) for primary actions and Follow-ups; a muted plum for Sensitive. The app follows the OS light/dark setting; there is no in-app theme switch in v1.
 
 Components use **roles**, never raw hex. All text roles meet WCAG AA (4.5:1) against `background` and `surface`; non-text UI (checkbox borders, input outlines, focus ring) meets 3:1.
 
@@ -72,7 +72,6 @@ Components use **roles**, never raw hex. All text roles meet WCAG AA (4.5:1) aga
 | `accentSoft` | `#F6E4D9` | `#47302A` | Selected chips, picked Friends, today's Meetup |
 | `accentPressed` | `#8E3D1B` | `#D27C55` | Pressed primary button |
 | `followup` / `followupSoft` | `#A84B24` / `#F6E4D9` | `#E8916A` / `#47302A` | Ticked Follow-up checkbox, `#followup` chip |
-| `situation` / `situationSoft` | `#2F6656` / `#DDEDE7` | `#7FC2AC` / `#23382F` | Ticked Situation checkbox, `#situation` chip |
 | `sensitive` / `sensitiveSoft` | `#7D4A72` / `#F1E3EE` | `#D9A6CE` / `#3D2A39` | Sensitive marker, `#sensitive` chip |
 | `tagText` | `#5D6170` | `#AEB2C0` | Free-form tags inside bullets |
 | `danger` / `onDanger` / `dangerSoft` | `#B3261E` / `#FFFFFF` / `#F9DEDC` | `#F2B8B5` / `#601410` / `#4A2523` | Delete, errors |
@@ -89,18 +88,17 @@ Components use **roles**, never raw hex. All text roles meet WCAG AA (4.5:1) aga
 | textFaded / background | 4.6 | 5.7 |
 | onAccent / accent | 5.7 | 7.4 |
 | accentText / surface | 6.2 | 7.4 |
-| situation / surface | 6.7 | 7.9 |
 | sensitive / surface | 6.8 | 7.9 |
 | danger / surface | 6.5 | 9.5 |
 | borderStrong / surface (non-text, ≥3) | 3.6 | 3.5 |
 
-All 34 role pairs used in the specs were checked (≥4.5 for text, ≥3 for non-text). If you change a token, re-check its pairs.
+All role pairs used in the specs were checked (≥4.5 for text, ≥3 for non-text). If you change a token, re-check its pairs.
 
 **One exception:** in dark, `switchThumb` is 2.1 against its `accent` track. It is 15.2 against the background and larger than the track, so its shape is clear, and on or off is shown by its position and the track (7.4 against the background). Don't use `onAccent` for it: in dark that is the background's colour, and the thumb disappears.
 
 ### Rules
 
-- **Colour never carries meaning alone.** Follow-ups and Situations are distinguished by their section heading and icon; Sensitive by an icon *and* the word "Sensitive" for screen readers; faded Follow-ups by colour *and* the "from 4 Jul" date line.
+- **Colour never carries meaning alone.** Sensitive is marked by an icon *and* the word "Sensitive" for screen readers; faded Follow-ups by colour *and* the "from 4 Jul" date line.
 - **Fading uses `textFaded`, not opacity**, so it stays readable.
 - **One filled accent button per screen.** Everything else is a text button, outline button or row.
 - No pure black or pure white backgrounds; they look harsh at night.
@@ -189,7 +187,6 @@ Use **Ionicons** from `@expo/vector-icons` (ships with Expo, no extra dependency
 | Back | Native stack header (don't draw your own) | |
 | Close (modal) | iOS text button "Cancel"; Android `close` | Platform-specific |
 | Follow-up section | `chatbubble-ellipses-outline` | Section heading icon |
-| Situation section | `leaf-outline` | Section heading icon; "something ongoing" |
 | Relations section | `people-outline` | |
 | Notes section | `document-text-outline` | |
 | Sensitive marker | `hand-left-outline` in `sensitive` | "Handle with care". Never a lock (that means App lock) or a warning triangle (too alarming). |
@@ -213,7 +210,7 @@ Motion confirms, it doesn't decorate. Durations: `fast 120` · `base 200` · `sl
 
 | Moment | Motion | Haptic |
 | --- | --- | --- |
-| Tick a Follow-up / Situation | Checkbox fills (`fast`), text strikes through, row lingers `tickLingerMs` (600) then collapses out of the open list (`base`). Snackbar "Follow-up done · Undo". | `selection` |
+| Tick a Follow-up | Checkbox fills (`fast`), text strikes through, row lingers `tickLingerMs` (600) then collapses out of the open list (`base`). Snackbar "Follow-up done · Undo". | `selection` |
 | Untick | Reverse; row returns to its date-ordered place | `selection` |
 | Pick a Friend in "Write about…" | Check icon scales in (`fast`) | `selection` |
 | Select a tag chip | Chip fill (`fast`), tag text inserted at cursor | `selection` |
@@ -253,7 +250,7 @@ On Capture and "Write about…", a bar directly above the keyboard. Holds chips 
 
 ```
 ├─────────────────────────────────────────┤
-│ [#followup][#situation][#sensitive][#ca›│ Save │
+│ [#followup][#sensitive][#call][#family ›│ Save │
 ├─────────────────────────────────────────┤
 │              keyboard                   │
 ```
@@ -264,7 +261,7 @@ On Capture and "Write about…", a bar directly above the keyboard. Holds chips 
 - **Meetup row** (Upcoming): left: day + time stacked (`footnote` / `bodyStrong`, tabular), right: names ("Martín, Lucía +1") and place. Today's Meetups get an `accentSoft` background.
 - **Settings row**: label + value on the right (iOS) / label with value below (Android, Material list row).
 
-### Checkbox row (Follow-up / Situation)
+### Checkbox row (Follow-up)
 
 ```
 ┌─────────────────────────────────────────┐
@@ -273,9 +270,9 @@ On Capture and "Write about…", a bar directly above the keyboard. Holds chips 
 └─────────────────────────────────────────┘
 ```
 
-- 24 visual box, `radius.sm`, `borderStrong` outline. Ticked: fill `followup` or `situation`, check in `onAccent`.
+- 24 visual box, `radius.sm`, `borderStrong` outline. Ticked: fill `followup`, check in `onAccent`.
 - The whole row (≥48 high) toggles. Long-press opens the source Note.
-- Fixed tags are **not shown** in the text (the section and checkbox already say it); free-form tags are shown inline in `tagText`; `#sensitive` becomes the Sensitive marker.
+- Fixed tags are **not shown** in the text (the checkbox already says it); free-form tags are shown inline in `tagText`; `#sensitive` becomes the Sensitive marker.
 - **Faded**: text and date in `textFaded`, date line reads "from 4 Jul". Faded Follow-ups still tick normally.
 - **Sensitive**: `hand-left-outline` icon (18, `sensitive`) before the text; accessibility label prefix "Sensitive:".
 - Done (seen inside a Note): text struck through in `textSecondary`, date line "done 3 Jan".
@@ -283,7 +280,7 @@ On Capture and "Write about…", a bar directly above the keyboard. Holds chips 
 ### Bullet (inside a Note on the Brief)
 
 - Plain bullets: `•` in `textSecondary`, text `body`.
-- Follow-up/Situation bullets in a Note show their checkbox in place of `•`.
+- Follow-up bullets in a Note show their checkbox in place of `•`.
 - Free-form tags inline in `tagText`; fixed tags hidden as above.
 
 ### Chips
@@ -297,7 +294,7 @@ Pill, 36 high, `label` text. Unselected: `surfaceMuted` fill, `text`. Selected /
 
 ### Snackbar
 
-Bottom, above the dock, inverted colours, `snackbarMs` (5 s). One action max ("Undo"). Used for: Note saved, Follow-up/Situation done, Friend archived, Meetup deleted. Announced to screen readers.
+Bottom, above the dock, inverted colours, `snackbarMs` (5 s). One action max ("Undo"). Used for: Note saved, Follow-up done, Friend archived, Meetup deleted. Announced to screen readers.
 
 ### Empty state
 
