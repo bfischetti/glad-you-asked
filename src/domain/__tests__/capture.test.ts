@@ -20,23 +20,15 @@ describe('bulletsToSave', () => {
     expect(bulletsToSave(['  Loves jazz \n'])[0]?.text).toBe('Loves jazz');
   });
 
-  it('reads Tags and opens Follow-ups and Situations', () => {
-    const [followup, situation, plain] = bulletsToSave([
+  it('reads Tags and opens Follow-ups', () => {
+    const [followup, sensitive, plain] = bulletsToSave([
       'Ask how the flat search went #followup #flat',
-      'Mum has surgery next week #situation #sensitive',
+      'Mum has surgery next week #sensitive',
       'Loves #jazz',
     ]);
     expect(followup).toMatchObject({ tags: ['followup', 'flat'], kind: 'followup', state: 'open' });
-    expect(situation).toMatchObject({
-      tags: ['situation', 'sensitive'],
-      kind: 'situation',
-      state: 'open',
-    });
+    expect(sensitive).toMatchObject({ tags: ['sensitive'], kind: null, state: null });
     expect(plain).toMatchObject({ tags: ['jazz'], kind: null, state: null });
-  });
-
-  it('treats a Bullet tagged both ways as a Follow-up', () => {
-    expect(bulletsToSave(['#situation and #followup'])[0]?.kind).toBe('followup');
   });
 
   it('returns nothing to save when every Bullet is empty', () => {

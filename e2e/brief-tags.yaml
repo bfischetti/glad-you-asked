@@ -1,5 +1,5 @@
-# Brief: how Tags decide where a Bullet shows. Situations have their own section, a Bullet
-# with both Tags is only a Follow-up, Sensitive ones are marked, and Undo reopens an item.
+# Brief: how Tags decide where a Bullet shows. Follow-ups are listed on top, Sensitive ones are
+# marked, any other Tag only filters the Notes, and Undo reopens a Follow-up.
 # Run: maestro test -e METRO_PORT=<port> e2e/brief-tags.yaml (see README).
 appId: com.bfischetti.gladyouasked
 ---
@@ -14,9 +14,9 @@ appId: com.bfischetti.gladyouasked
     file: subflows/write-about-new-friend.yaml
     env:
       NAME: Ana
-- inputText: 'Moving house #situation'
+- inputText: 'Moving house #home'
 - pressKey: Enter
-- inputText: 'Visa news #followup #situation'
+- inputText: 'Visa news #followup #home'
 - pressKey: Enter
 - inputText: 'Test results #followup #sensitive'
 - tapOn:
@@ -26,42 +26,37 @@ appId: com.bfischetti.gladyouasked
     timeout: 10000
 - tapOn: '.*Ana.*in touch today.*'
 
-# Exactly two Follow-ups and one Situation, in that order.
+# Exactly two Follow-ups; "Moving house" is only in the Note, and its Tag filters.
 - extendedWaitUntil:
     visible:
       id: 'open-item-.*'
-      index: 2
+      index: 1
     timeout: 10000
 - assertNotVisible:
     id: 'open-item-.*'
-    index: 3
+    index: 2
 - assertVisible:
     id: 'open-item-.*'
     text: Visa news
-    above: Situations
 - assertVisible:
     id: 'open-item-.*'
     text: 'Sensitive: Test results'
-    above: Situations
-- assertVisible:
-    id: 'open-item-.*'
-    text: Moving house
-    below: Situations
 - assertVisible:
     id: 'note-item-.*'
     text: 'Sensitive: Test results'
+- assertVisible:
+    id: filter-tag-home
 - takeScreenshot: brief-tags-sections
 
-# Tick the Situation, then Undo it.
+# Tick a Follow-up, then Undo it.
 - tapOn:
     id: 'open-item-.*'
-    text: Moving house
-- assertVisible: Situation marked over
+    text: Visa news
+- assertVisible: Follow-up done
 - tapOn: Undo
 - extendedWaitUntil:
-    notVisible: Situation marked over
+    notVisible: Follow-up done
     timeout: 5000
 - assertVisible:
     id: 'open-item-.*'
-    text: Moving house
-- assertNotVisible: Nothing ongoing.
+    text: Visa news

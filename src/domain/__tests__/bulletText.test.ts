@@ -9,7 +9,7 @@ describe('bulletSegments', () => {
     expect(spokenBulletText('Ask about Rome #followup')).toBe('Ask about Rome');
     expect(spokenBulletText('#followup Ask about Rome')).toBe('Ask about Rome');
     expect(spokenBulletText('Ask #sensitive #followup about Rome')).toBe('Ask about Rome');
-    expect(spokenBulletText('Mum is ill #Situation')).toBe('Mum is ill');
+    expect(spokenBulletText('Mum is ill #Sensitive')).toBe('Mum is ill');
   });
 
   it('keeps punctuation after a hidden Tag', () => {

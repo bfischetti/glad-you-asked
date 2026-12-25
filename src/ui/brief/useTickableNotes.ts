@@ -171,10 +171,10 @@ export function useTickableNotes<Data>(source: NotesSource<Data>, id: string) {
     if (!bullet) return;
     haptic('selection');
     if (done) {
-      hideUndo.current = showSnackbar(
-        t(bullet.kind === 'situation' ? 'snackbar.situationOver' : 'snackbar.followupDone'),
-        { label: t('common.undo'), onPress: () => void setDone(bulletId, false) },
-      );
+      hideUndo.current = showSnackbar(t('snackbar.followupDone'), {
+        label: t('common.undo'),
+        onPress: () => void setDone(bulletId, false),
+      });
     } else {
       // "Follow-up done · Undo" no longer applies.
       hideUndo.current();

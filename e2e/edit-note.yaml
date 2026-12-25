@@ -1,4 +1,4 @@
-# Edit a Note: remove #followup from a Bullet, add a Situation with Return, then delete the
+# Edit a Note: remove #followup from a Bullet, add another Follow-up with Return, then delete the
 # Note from its menu on the Brief. Cancelling keeps it.
 # Run: maestro test -e METRO_PORT=<port> e2e/edit-note.yaml (see README).
 appId: com.bfischetti.gladyouasked
@@ -40,23 +40,25 @@ appId: com.bfischetti.gladyouasked
     visible:
       id: bullet-1
     timeout: 5000
-- inputText: 'New job #situation'
+- inputText: 'New job #followup'
 - takeScreenshot: edit-note
 - tapOn:
     id: capture-save
 
-# The Follow-up is a plain Bullet now, and there is an open Situation.
+# "Ask about Rome" is a plain Bullet now, and the only open Follow-up is the new one.
 - extendedWaitUntil:
-    visible: Nothing to follow up.
+    visible:
+      id: 'open-item-.*'
+      text: New job
     timeout: 10000
+- assertNotVisible:
+    id: 'open-item-.*'
+    index: 1
 - runFlow:
     file: subflows/assert-checkbox.yaml
     env:
       ID: 'open-item-.*'
       STATE: unchecked
-- assertVisible:
-    id: 'open-item-.*'
-    text: '.*New job.*'
 - assertVisible: Ask about Rome
 - takeScreenshot: edit-note-saved
 

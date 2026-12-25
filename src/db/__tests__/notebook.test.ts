@@ -80,7 +80,7 @@ async function fullNotebook() {
   );
   await saveMeetupNote(
     db,
-    { meetupId, friendId: zoe, bullets: ['Visa #followup', 'IVF #situation #sensitive', 'Jazz'] },
+    { meetupId, friendId: zoe, bullets: ['Visa #followup', 'IVF #followup #sensitive', 'Jazz'] },
     deps,
   );
   const noteId = await saveStandaloneNote(
@@ -165,6 +165,27 @@ it('goes back to an earlier Snapshot of the same notebook', async () => {
   await saveStandaloneNote(db, { friendId: zoe, spokeOn: '2026-12-02', bullets: ['Later'] }, deps);
   await restoreNotebook(db, payload);
   expect(dump(raw)).toMatchObject({ ...before, scheduled_notification: [] });
+});
+
+it('restores a Snapshot from before v4, with its Situations as plain Bullets', async () => {
+  const { db } = await fullNotebook();
+  const { tables } = await exportNotebook(db);
+  const old = tables.bullet.map((row) =>
+    row.text === 'Jazz'
+      ? { ...row, text: 'Moving #situation', kind: 'situation', state: 'open' }
+      : row,
+  );
+  const payload = { schemaVersion: 3, tables: { ...tables, bullet: old } };
+
+  const phone = await emptyNotebook();
+  await restoreNotebook(phone.db, throughFile(payload));
+  const bullets = (await exportNotebook(phone.db)).tables.bullet;
+  expect(bullets.find(({ text }) => text === 'Moving #situation')).toMatchObject({
+    kind: null,
+    state: null,
+    done_at: null,
+  });
+  expect(bullets.filter(({ kind }) => kind === 'followup')).toHaveLength(3);
 });
 
 it("never takes the phone's own settings from a Snapshot", async () => {

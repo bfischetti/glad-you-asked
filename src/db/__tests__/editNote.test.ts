@@ -54,7 +54,7 @@ describe('updateNote', () => {
       {
         spokeOn: '2026-12-20',
         bullets: [
-          { id: ids[2]!, text: 'Three #situation' },
+          { id: ids[2]!, text: 'Three #followup' },
           { id: null, text: 'New #followup' },
           { id: ids[0]!, text: 'One #home' },
           { id: ids[1]!, text: '  ' },
@@ -64,7 +64,7 @@ describe('updateNote', () => {
     );
     const { bullets } = (await read())!;
     expect(bullets.map(({ text, state }) => [text, state])).toEqual([
-      ['Three #situation', 'open'],
+      ['Three #followup', 'open'],
       ['New #followup', 'open'],
       ['One #home', null],
     ]);

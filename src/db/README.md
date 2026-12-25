@@ -20,7 +20,7 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
   anything else.
 - **Spoke on** (`note.spoke_on`) is a local calendar date, `YYYY-MM-DD`, not a timestamp.
 - Tables are `STRICT`, so column types are enforced.
-- `bullet.kind` is `followup` / `situation` / NULL and `bullet.state` is `open` / `done` /
+- `bullet.kind` is `followup` / NULL (`situation` until v4) and `bullet.state` is `open` / `done` /
   NULL. Both are set or both are NULL; `done_at` is set exactly when `state = 'done'`.
   Tags, including the fixed ones, are also rows in `bullet_tag`, re-derived from the
   bullet text on every save.

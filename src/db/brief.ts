@@ -51,7 +51,7 @@ function toBullet({ id, position, text, kind, state, done_at }: BulletRow): Brie
   return { id, position, text, ...({ kind, state, doneAt: done_at } as BulletState) };
 }
 
-/** Ticks a Follow-up or Situation (Done at `doneAt`), or with `null` makes it Open again. */
+/** Ticks a Follow-up (Done at `doneAt`), or with `null` makes it Open again. */
 export async function setBulletDone(
   db: SqlDatabase,
   bulletId: string,
@@ -62,7 +62,7 @@ export async function setBulletDone(
       'UPDATE bullet SET state = ?, done_at = ? WHERE id = ? AND kind IS NOT NULL',
       [doneAt ? 'done' : 'open', doneAt?.toISOString() ?? null, bulletId],
     );
-    if (changes === 0) throw new Error(`No Follow-up or Situation with id ${bulletId}.`);
+    if (changes === 0) throw new Error(`No Follow-up with id ${bulletId}.`);
     const note = await tx.getFirstAsync<{ friend_id: string }>(
       'SELECT n.friend_id FROM note n JOIN bullet b ON b.note_id = n.id WHERE b.id = ?',
       [bulletId],

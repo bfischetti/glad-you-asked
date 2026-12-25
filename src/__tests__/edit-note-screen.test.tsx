@@ -101,14 +101,14 @@ it('saves which Bullet each text is, with new ones added by Return', async () =>
     nativeEvent: { selection: { start: 10, end: 10 } },
   });
   await fireEvent(screen.getByTestId('bullet-0'), 'submitEditing');
-  await fireEvent.changeText(screen.getByTestId('bullet-1'), 'New job #situation');
+  await fireEvent.changeText(screen.getByTestId('bullet-1'), 'New job #followup');
   await fireEvent.press(screen.getByTestId('capture-save'));
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
   expect(updateNote).toHaveBeenCalledWith(mockDb, 'n-1', {
     spokeOn: '2026-01-12',
     bullets: [
       { id: 'b-1', text: 'Loves jazz' },
-      { id: null, text: 'New job #situation' },
+      { id: null, text: 'New job #followup' },
       { id: 'b-2', text: 'Rome #followup' },
     ],
   });

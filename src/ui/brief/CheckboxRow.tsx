@@ -10,29 +10,27 @@ import { BulletText } from './BulletText';
 
 interface CheckboxRowProps {
   text: string;
-  kind: 'followup' | 'situation';
   checked: boolean;
   sensitive: boolean;
   /** An Open Follow-up older than 90 days. `date` is then read out with it. */
   faded?: { readonly date: string } | null;
   /** Second line: "12 Dec", "from 4 Jul" or "done 3 Jan". */
   detail?: string | null;
-  /** Adds the kind's icon, and says it, where no heading does. */
-  showKind?: boolean;
+  /** Read out as a "Follow-up:", where no heading says so. */
+  saysFollowUp?: boolean;
   onToggle: () => void;
   onLongPress?: () => void;
   testID?: string;
 }
 
-/** A tickable Follow-up or Situation; the whole row toggles (DESIGN §9 Checkbox row). */
+/** A tickable Follow-up; the whole row toggles (DESIGN §9 Checkbox row). */
 export function CheckboxRow({
   text,
-  kind,
   checked,
   sensitive,
   faded = null,
   detail,
-  showKind = false,
+  saysFollowUp = false,
   onToggle,
   onLongPress,
   testID,
@@ -44,12 +42,7 @@ export function CheckboxRow({
   let label = spokenBulletText(text);
   if (sensitive) label = t('brief.sensitiveA11y', { text: label });
   if (isFaded) label = t('brief.fadedA11y', { text: label, date: faded.date });
-
-  if (showKind) {
-    label = t(kind === 'followup' ? 'combined.followupA11y' : 'combined.situationA11y', {
-      text: label,
-    });
-  }
+  if (saysFollowUp) label = t('combined.followupA11y', { text: label });
 
   return (
     <Pressable
@@ -69,19 +62,6 @@ export function CheckboxRow({
         },
       ]}
     >
-      {showKind ? (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{ height: theme.size.checkbox, justifyContent: 'center' }}
-        >
-          <Ionicons
-            name={kind === 'followup' ? 'chatbubble-ellipses-outline' : 'leaf-outline'}
-            size={theme.size.iconSmall}
-            color={theme.colors.textSecondary}
-          />
-        </View>
-      ) : null}
       <View
         style={[
           styles.box,
@@ -89,8 +69,8 @@ export function CheckboxRow({
             width: theme.size.checkbox,
             height: theme.size.checkbox,
             borderRadius: theme.radius.sm,
-            borderColor: checked ? theme.colors[kind] : theme.colors.borderStrong,
-            backgroundColor: checked ? theme.colors[kind] : 'transparent',
+            borderColor: checked ? theme.colors.followup : theme.colors.borderStrong,
+            backgroundColor: checked ? theme.colors.followup : 'transparent',
           },
         ]}
       >

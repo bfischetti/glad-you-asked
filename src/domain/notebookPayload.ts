@@ -37,6 +37,16 @@ export interface PayloadMigration {
 
 const unchanged = (tables: OldPayloadTables) => tables;
 
+const withoutSituations = (tables: OldPayloadTables): OldPayloadTables =>
+  tables.bullet
+    ? {
+        ...tables,
+        bullet: tables.bullet.map((row) =>
+          row.kind === 'situation' ? { ...row, kind: null, state: null, done_at: null } : row,
+        ),
+      }
+    : tables;
+
 /**
  * Brings the tables of an old Snapshot to today's schema, one step per schema migration. A
  * migration in `src/db/migrations` needs one here too, even if it changes nothing in a
@@ -47,6 +57,8 @@ export const payloadMigrations: readonly PayloadMigration[] = [
   { version: 2, up: unchanged },
   // scheduled_notification only, which isn't in a Snapshot.
   { version: 3, up: unchanged },
+  // Situations became plain Bullets.
+  { version: 4, up: withoutSituations },
 ];
 
 /** The payload as the bytes `encodeSnapshot` takes. */

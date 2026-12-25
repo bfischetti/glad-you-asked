@@ -50,14 +50,13 @@ describe('assembleBrief', () => {
   it('returns empty sections for a Friend with no Notes', () => {
     expect(brief([])).toEqual({
       followUps: [],
-      situations: [],
       relations: [],
       filterTags: [],
       notes: { notes: [], hasMore: false },
     });
   });
 
-  it('separates Open Follow-ups and Situations, with what a row needs to show', () => {
+  it('lists only Open Follow-ups, with what a row needs to show', () => {
     const result = brief([
       note('n', '2026-12-12', ['new job', '#followup ask about it', 'moving #situation']),
     ]);
@@ -71,7 +70,6 @@ describe('assembleBrief', () => {
         faded: false,
       },
     ]);
-    expect(ids(result.situations)).toEqual(['n-2']);
     expect(noteIds(result.notes)).toEqual(['n']);
   });
 
@@ -91,52 +89,39 @@ describe('assembleBrief', () => {
     const latest = note('late', '2026-12-12', ['#followup a', '#followup b'], late);
     const shuffled = { ...latest, bullets: [...latest.bullets].reverse() };
     const result = brief([
-      note('old', '2026-12-01', ['#followup', '#situation'], backdated),
-      note('early', '2026-12-12', ['#followup', '#situation'], early),
+      note('old', '2026-12-01', ['#followup'], backdated),
+      note('early', '2026-12-12', ['#followup'], early),
       shuffled,
     ]);
     expect(ids(result.followUps)).toEqual(['late-0', 'late-1', 'early-0', 'old-0']);
-    expect(ids(result.situations)).toEqual(['early-1', 'old-1']);
   });
 
-  it('lists a Bullet tagged both ways only under Follow-ups', () => {
-    const result = brief([note('n', '2026-12-12', ['#situation #followup surgery'])]);
-    expect(ids(result.followUps)).toEqual(['n-0']);
-    expect(result.situations).toEqual([]);
-  });
-
-  it('fades Open Follow-ups older than 90 days, never Situations', () => {
+  it('fades Open Follow-ups older than 90 days', () => {
     expect(FADED_AFTER_DAYS).toBe(90);
     const result = brief([
-      note('day90', '2026-09-24', ['#followup', '#situation']),
-      note('day91', '2026-09-23', ['#followup', '#situation']),
+      note('day90', '2026-09-24', ['#followup']),
+      note('day91', '2026-09-23', ['#followup']),
     ]);
     expect(result.followUps.map(({ noteId, faded }) => [noteId, faded])).toEqual([
       ['day90', false],
       ['day91', true],
     ]);
-    expect(result.situations.map(({ faded }) => faded)).toEqual([false, false]);
   });
 
   it('keeps Done items out of the open lists but in their Note with their done date', () => {
-    const result = brief([
-      note('n', '2026-12-12', ['#followup', '#situation', '#followup'], { done: [0, 1] }),
-    ]);
-    expect(ids(result.followUps)).toEqual(['n-2']);
-    expect(result.situations).toEqual([]);
+    const result = brief([note('n', '2026-12-12', ['#followup', '#followup'], { done: [0] })]);
+    expect(ids(result.followUps)).toEqual(['n-1']);
     expect(result.notes.notes[0]?.bullets).toMatchObject([
       { id: 'n-0', kind: 'followup', state: 'done', doneAt: DONE_AT },
-      { id: 'n-1', kind: 'situation', state: 'done', doneAt: DONE_AT },
-      { id: 'n-2', kind: 'followup', state: 'open', doneAt: null },
+      { id: 'n-1', kind: 'followup', state: 'open', doneAt: null },
     ]);
   });
 
   it('flags Sensitive Bullets in the open lists and in their Note', () => {
     const result = brief([
-      note('n', '2026-12-12', ['#followup #sensitive', '#situation #Sensitive', '#sensitive', 'x']),
+      note('n', '2026-12-12', ['#followup #sensitive', '#followup #Sensitive', '#sensitive', 'x']),
     ]);
-    expect(result.followUps[0]?.sensitive).toBe(true);
-    expect(result.situations[0]?.sensitive).toBe(true);
+    expect(result.followUps.map(({ sensitive }) => sensitive)).toEqual([true, true]);
     expect(result.notes.notes[0]?.bullets.map(({ sensitive }) => sensitive)).toEqual([
       true,
       true,
@@ -228,7 +213,7 @@ describe('Tag filter', () => {
   });
 
   it('offers free-form Tags by frequency then alphabetically, never fixed ones', () => {
-    expect(brief(notes).filterTags).toEqual(['work', 'call', 'home', 'workshop']);
+    expect(brief(notes).filterTags).toEqual(['work', 'call', 'home', 'situation', 'workshop']);
   });
 
   it('counts every Bullet that uses a Tag', () => {
@@ -252,7 +237,7 @@ describe('assembleCombinedBrief', () => {
           friend: martin,
           notes: [
             note('m1', '2026-07-04', ['#followup novel', '#followup done'], { done: [1] }),
-            note('m2', '2026-12-12', ['#followup flat', '#situation surgery', 'plain']),
+            note('m2', '2026-12-12', ['#followup flat', 'plain']),
           ],
         },
         { friend: ana, notes: [note('a1', '2026-12-01', ['#followup #sensitive visa'])] },
@@ -263,14 +248,13 @@ describe('assembleCombinedBrief', () => {
 
     expect(sections.map(({ friend }) => friend)).toEqual([martin, ana, sam]);
     expect(sections.map((section) => Object.keys(section).sort())).toEqual(
-      Array(3).fill(['followUps', 'friend', 'situations']),
+      Array(3).fill(['followUps', 'friend']),
     );
     expect(sections[0]?.followUps.map(({ bulletId, faded }) => [bulletId, faded])).toEqual([
       ['m2-0', false],
       ['m1-0', true],
     ]);
-    expect(ids(sections[0]?.situations ?? [])).toEqual(['m2-1']);
     expect(sections[1]?.followUps).toMatchObject([{ bulletId: 'a1-0', sensitive: true }]);
-    expect(sections[2]).toEqual({ friend: sam, followUps: [], situations: [] });
+    expect(sections[2]).toEqual({ friend: sam, followUps: [] });
   });
 });

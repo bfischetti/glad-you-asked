@@ -30,7 +30,7 @@ appId: com.bfischetti.gladyouasked
 - assertVisible:
     id: chip-followup
 - assertVisible:
-    id: chip-situation
+    id: chip-sensitive
 - assertNotVisible:
     id: chip-work
 
@@ -72,7 +72,7 @@ appId: com.bfischetti.gladyouasked
     timeout: 10000
 - swipe:
     from:
-      id: chip-situation
+      id: chip-sensitive
     direction: LEFT
 - tapOn:
     id: chip-work

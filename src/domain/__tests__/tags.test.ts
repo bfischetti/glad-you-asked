@@ -11,10 +11,11 @@ describe('parseBullet', () => {
     });
   });
 
-  it('reads a Situation', () => {
+  it('treats #situation, fixed before v4, as an ordinary free-form Tag', () => {
+    expect(isFixedTag('situation')).toBe(false);
     expect(parseBullet("Mum's surgery next week #situation")).toEqual({
       tags: ['situation'],
-      kind: 'situation',
+      kind: null,
       sensitive: false,
     });
   });
@@ -56,11 +57,12 @@ describe('parseBullet', () => {
     expect(parseBullet('#work#home').tags).toEqual(['work']);
   });
 
-  it.each([
-    ['#FollowUp', 'followup'],
-    ['#SITUATION', 'situation'],
-  ])('matches %s case-insensitively', (text, tag) => {
-    expect(parseBullet(text)).toMatchObject({ tags: [tag], kind: tag });
+  it('matches fixed Tags case-insensitively', () => {
+    expect(parseBullet('#FollowUp #SENSITIVE')).toEqual({
+      tags: ['followup', 'sensitive'],
+      kind: 'followup',
+      sensitive: true,
+    });
   });
 
   it('returns free-form Tags in lowercase', () => {
@@ -79,19 +81,9 @@ describe('parseBullet', () => {
     ]);
   });
 
-  it.each(['#followup #situation', '#situation #followup'])(
-    'treats %j as a Follow-up, keeping both Tags',
-    (text) => {
-      const parsed = parseBullet(text);
-      expect(parsed.kind).toBe('followup');
-      expect([...parsed.tags].sort()).toEqual(['followup', 'situation']);
-    },
-  );
-
   it.each([
     ['#sensitive', null],
     ['#sensitive #followup', 'followup'],
-    ['#situation #sensitive', 'situation'],
   ])('marks %j as Sensitive without changing its kind', (text, kind) => {
     expect(parseBullet(text)).toMatchObject({ sensitive: true, kind });
   });
@@ -107,8 +99,8 @@ describe('parseBullet', () => {
 });
 
 describe('fixed Tags', () => {
-  it('lists the three fixed Tags', () => {
-    expect(FIXED_TAGS).toEqual(['followup', 'situation', 'sensitive']);
+  it('lists the fixed Tags', () => {
+    expect(FIXED_TAGS).toEqual(['followup', 'sensitive']);
     expect(FIXED_TAGS.every(isFixedTag)).toBe(true);
   });
 });
@@ -126,8 +118,8 @@ describe('reconcileBulletState', () => {
     expect(reconcileBulletState(previous, null)).toEqual(none);
   });
 
-  it.each(['followup', 'situation'] as const)('opens a Bullet that gains %s', (kind) => {
-    expect(reconcileBulletState(none, kind)).toEqual({ kind, state: 'open', doneAt: null });
+  it('opens a Bullet that becomes a Follow-up', () => {
+    expect(reconcileBulletState(none, 'followup')).toEqual(open);
   });
 
   it('opens a new Bullet that has a kind', () => {
@@ -141,12 +133,6 @@ describe('reconcileBulletState', () => {
   it('keeps the state and done date when the kind is unchanged', () => {
     expect(reconcileBulletState(open, 'followup')).toEqual(open);
     expect(reconcileBulletState(done, 'followup')).toEqual(done);
-  });
-
-  it('keeps the state and done date when switching between Follow-up and Situation', () => {
-    expect(reconcileBulletState(done, 'situation')).toEqual({ ...done, kind: 'situation' });
-    expect(reconcileBulletState({ ...done, kind: 'situation' }, 'followup')).toEqual(done);
-    expect(reconcileBulletState(open, 'situation')).toEqual({ ...open, kind: 'situation' });
   });
 
   it('starts Open again when a kind is removed and later added back', () => {
