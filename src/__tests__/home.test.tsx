@@ -335,12 +335,25 @@ describe('Upcoming', () => {
         'Today, 20:00, Martín, Bar Lucía',
         'Sat 26, Sam, Started new job, 3 years',
         'Sat 26, 13:30, Martín, Lucía +1',
-        "6 Jan 2027, Soon's birthday",
+        "6 Jan, Soon's birthday",
       ];
       expect(rows()).toEqual(all.slice(0, 5));
       await fireEvent.press(screen.getByText('Show all (6)'));
       expect(rows()).toEqual(all);
       expect(screen.getByText('Started new job · 3 years')).toBeOnTheScreen();
+    });
+
+    it('never cuts the title of a Birthday, whose end says what it is', async () => {
+      const name = 'Maximiliano Bartholomew Featherstonehaugh-Cholmondeley';
+      jest
+        .mocked(listActiveImportantDates)
+        .mockResolvedValueOnce([date(name, 25), date('Sam', 26, job)]);
+      await render(<HomeScreen />);
+      expect((await screen.findByText(`${name}'s birthday`)).props.numberOfLines).toBeUndefined();
+      expect(within(screen.getByTestId('upcoming-date-1')).getByText('Sam')).toHaveProp(
+        'numberOfLines',
+        2,
+      );
     });
 
     it('opens the Brief at its dates; with a date alone, planning is in the heading', async () => {

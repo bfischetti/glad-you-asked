@@ -82,12 +82,21 @@ export function openItemDetail(
   return item.faded ? t('date.from', { date }) : date;
 }
 
-/** An upcoming Meetup's day: "Today", "Tomorrow", "Sat 28" within a week, then "3 Jan". */
-export function upcomingDayLabel(startsAt: Date, now: Date, ctx: FormatContext): string {
+/**
+ * A day in Upcoming: "Today", "Tomorrow", "Sat 28" within a week, then "3 Jan". With the year if
+ * it isn't this one, unless `neverYear`: for days too near to need it.
+ */
+export function upcomingDayLabel(
+  startsAt: Date,
+  now: Date,
+  ctx: FormatContext,
+  { neverYear = false }: { readonly neverYear?: boolean } = {},
+): string {
   const days = daysBetween(toLocalDate(now), toLocalDate(startsAt));
   if (days <= 0) return t('common.today');
   if (days === 1) return t('common.tomorrow');
-  return days < 7 ? formatWeekdayDay(startsAt, ctx) : formatDate(startsAt, { ...ctx, now });
+  if (days < 7) return formatWeekdayDay(startsAt, ctx);
+  return formatDate(startsAt, { ...ctx, now: neverYear ? startsAt : now });
 }
 
 interface LabelledDate {

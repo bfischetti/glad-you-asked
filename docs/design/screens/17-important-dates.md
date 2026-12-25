@@ -118,7 +118,8 @@ Shown under the field in `danger`, with a `danger` outline, when the field is le
 - Left column: the day label as for Meetups, with no time.
 - Birthday: "Martín's birthday" (`bodyStrong`), and "turns 35" on the second line if there is a count.
 - Any other: the Friend's name (`bodyStrong`), and the label on the second line, with the count if there is one.
-- The first line wraps to 2 lines instead of being cut, so that "birthday" isn't lost after a long name.
+- A Birthday's first line wraps in full, so that "birthday" isn't lost after a long name. Any other date's wraps to 2 lines, then is cut at the end.
+- The day never has a year, even for a date next year: it is at most 14 days ahead.
 - Sorted by day with the Meetups. On the same day, Important dates come before Meetups, then by the Friend's name.
 - They count towards the 5 rows shown before "Show all (8)".
 - Tap → that Friend's Brief, scrolled to the section. No long-press menu.
