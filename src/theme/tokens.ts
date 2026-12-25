@@ -57,9 +57,6 @@ export interface ColorTokens {
   /** Follow-up checkbox (ticked fill) and #followup chip text. */
   followup: string;
   followupSoft: string;
-  /** Situation checkbox (ticked fill) and #situation chip text. */
-  situation: string;
-  situationSoft: string;
   /** Sensitive marker icon and label. */
   sensitive: string;
   sensitiveSoft: string;
@@ -102,8 +99,6 @@ export const lightColors: ColorTokens = {
 
   followup: '#A84B24',
   followupSoft: '#F6E4D9',
-  situation: '#2F6656',
-  situationSoft: '#DDEDE7',
   sensitive: '#7D4A72',
   sensitiveSoft: '#F1E3EE',
   tagText: '#5D6170',
@@ -140,8 +135,6 @@ export const darkColors: ColorTokens = {
 
   followup: '#E8916A',
   followupSoft: '#47302A',
-  situation: '#7FC2AC',
-  situationSoft: '#23382F',
   sensitive: '#D9A6CE',
   sensitiveSoft: '#3D2A39',
   tagText: '#AEB2C0',
@@ -188,7 +181,7 @@ export const barMaxFontSizeMultiplier = 1.5;
 export type TextVariant =
   | 'largeTitle' // Home "Glad You Asked" large title (iOS), screen titles
   | 'title' // Friend name on Brief and Capture
-  | 'heading' // Section headings: Follow-ups, Situations, Upcoming
+  | 'heading' // Section headings: Follow-ups, Upcoming
   | 'body' // Bullets, names in rows, inputs
   | 'bodyStrong' // Friend name in a row, button labels
   | 'callout' // Secondary row line, Spoke on line, helper copy
@@ -348,7 +341,7 @@ export const motion = {
   duration: {
     instant: 0,
     fast: 120, // checkbox tick, chip select, press feedback
-    base: 200, // Follow-up / Situation leaving the open list, row insert/remove
+    base: 200, // Follow-up leaving the open list, row insert/remove
     slow: 300, // sheet present / dismiss, screen-level fades
   },
   /** Cubic-bezier control points; map to Easing.bezier(...) in code. */
@@ -357,7 +350,7 @@ export const motion = {
     enter: [0, 0, 0, 1] as const,
     exit: [0.3, 0, 1, 1] as const,
   },
-  /** How long a ticked Follow-up / Situation stays (struck through) before leaving the open list. */
+  /** How long a ticked Follow-up stays (struck through) before leaving the open list. */
   tickLingerMs: 600,
   /** Snackbar visible time. */
   snackbarMs: 5000,
@@ -370,7 +363,7 @@ export const motion = {
  * When the OS has reduce-motion on, animations collapse to `instant` but haptics stay.
  */
 export const haptics = {
-  /** Ticking or unticking a Follow-up / Situation. */
+  /** Ticking or unticking a Follow-up. */
   tick: 'selection',
   /** Picking a Friend in "Write about…", selecting a chip. */
   select: 'selection',

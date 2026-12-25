@@ -82,8 +82,8 @@ const plain = (id: string, text: string): BriefBullet => ({
   state: null,
   doneAt: null,
 });
-const open = (id: string, text: string, kind: 'followup' | 'situation' = 'followup') =>
-  ({ id, position: 0, text, kind, state: 'open', doneAt: null }) satisfies BriefBullet;
+const open = (id: string, text: string) =>
+  ({ id, position: 0, text, kind: 'followup', state: 'open', doneAt: null }) satisfies BriefBullet;
 const done = (id: string, text: string, doneAt: string) =>
   ({ id, position: 0, text, kind: 'followup', state: 'done', doneAt }) satisfies BriefBullet;
 
@@ -118,43 +118,37 @@ describe('Brief', () => {
   it('shows the name and Last in touch, then each section in order', async () => {
     await openBrief([
       note('n-1', '2026-12-12', open('b-1', 'Ask about Rome #followup'), plain('b-2', 'New job')),
-      note('n-2', '2026-12-02', open('b-3', "Mum's surgery #situation", 'situation')),
+      note('n-2', '2026-12-02', plain('b-3', 'Moving #situation')),
     ]);
     expect(screen.getByText('Martín')).toBeOnTheScreen();
     expect(screen.getByText('in touch yesterday')).toBeOnTheScreen();
     expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
       'Martín',
       'Follow-ups',
-      'Situations',
       'Relations',
       'Notes',
     ]);
     expect(within(screen.getByTestId('brief-followups')).getByText('12 Dec')).toBeOnTheScreen();
-    expect(within(screen.getByTestId('brief-situations')).getByText('2 Dec')).toBeOnTheScreen();
     expect(screen.getByText('Spoke on 12 Dec')).toBeOnTheScreen();
     expect(openItem('b-1')).toHaveAccessibleName('Ask about Rome');
   });
 
-  it('lists a Bullet tagged both ways only under Follow-ups', async () => {
-    await openBrief([note('n-1', '2026-12-12', open('b-1', 'Visa #followup #situation'))]);
-    expect(within(screen.getByTestId('brief-followups')).getByTestId('open-item-b-1')).toBeTruthy();
-    expect(
-      within(screen.getByTestId('brief-situations')).queryByTestId('open-item-b-1'),
-    ).toBeNull();
+  it('has no checkbox for #situation, which is an ordinary Tag', async () => {
+    await openBrief([note('n-1', '2026-12-12', plain('b-1', 'Moving #situation'))]);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.getByText('Nothing to follow up.')).toBeOnTheScreen();
+    expect(screen.getByTestId('filter-tag-situation')).toBeOnTheScreen();
+    expect(screen.queryByText(/Situations|ongoing/)).toBeNull();
   });
 
-  it('fades a Follow-up from a Note more than 90 days old, but not a Situation', async () => {
+  it('fades a Follow-up from a Note more than 90 days old', async () => {
     await openBrief([
-      note(
-        'n-1',
-        '2026-07-04',
-        open('b-1', 'Novel? #followup'),
-        open('b-2', 'Moving #situation', 'situation'),
-      ),
+      note('n-1', '2026-07-04', open('b-1', 'Novel? #followup')),
+      note('n-2', '2026-12-04', open('b-2', 'Rome? #followup')),
     ]);
     expect(within(openItem('b-1')!).getByText('from 4 Jul')).toBeOnTheScreen();
     expect(openItem('b-1')).toHaveAccessibleName('Novel?, from 4 Jul');
-    expect(within(openItem('b-2')!).getByText('4 Jul')).toBeOnTheScreen();
+    expect(within(openItem('b-2')!).getByText('4 Dec')).toBeOnTheScreen();
   });
 
   it('marks a Sensitive Bullet in the open list and in its Note', async () => {
@@ -167,11 +161,10 @@ describe('Brief', () => {
     }
   });
 
-  it('says so when there is nothing to follow up, nothing ongoing and no Notes', async () => {
+  it('says so when there is nothing to follow up and no Notes', async () => {
     await openBrief([], { ...martin, lastInTouch: null, hasNotes: false });
     expect(screen.getByText('no notes yet')).toBeOnTheScreen();
     expect(screen.getByText('Nothing to follow up.')).toBeOnTheScreen();
-    expect(screen.getByText('Nothing ongoing.')).toBeOnTheScreen();
     expect(screen.getByText('No notes about Martín yet.')).toBeOnTheScreen();
   });
 
@@ -270,12 +263,6 @@ describe('Brief', () => {
       expect(screen.queryByTestId('snackbar')).toBeNull();
     });
 
-    it('calls a ticked Situation over', async () => {
-      await openBrief([note('n-1', '2026-12-12', open('b-1', 'Move #situation', 'situation'))]);
-      await fireEvent.press(openItem('b-1')!);
-      expect(screen.getByText('Situation marked over')).toBeOnTheScreen();
-    });
-
     it('reverts and says so when it could not be saved', async () => {
       await openBrief(notes);
       jest.mocked(setBulletDone).mockRejectedValueOnce(new Error('disk'));
@@ -349,7 +336,7 @@ describe('Brief', () => {
       await openBrief([
         note('n-1', day(12), plain('b-1', 'New job #work')),
         note('n-2', day(11), open('b-2', 'Rome #followup')),
-        note('n-3', day(10), open('b-3', 'Moving #situation', 'situation')),
+        note('n-3', day(10), open('b-3', 'Paris #followup')),
       ]);
       await fireEvent.press(screen.getByTestId('filter-tag-work'));
       expect(cards()).toHaveLength(1);
@@ -664,10 +651,7 @@ describe("a Note's menu", () => {
   it('deletes it only after asking, and it leaves the Brief', async () => {
     await choose('Delete note');
     const [title, message, buttons] = alert.mock.calls[0]!;
-    expect([title, message]).toEqual([
-      'Delete this note?',
-      'Its follow-ups and situations go too.',
-    ]);
+    expect([title, message]).toEqual(['Delete this note?', 'Its follow-ups go too.']);
     expect(deleteNote).not.toHaveBeenCalled();
     jest.mocked(deleteNote).mockResolvedValue();
     jest.mocked(listBriefNotes).mockResolvedValue([]);
@@ -689,7 +673,7 @@ describe('Relations', () => {
   });
   afterEach(() => jest.mocked(listRelations).mockResolvedValue([]));
 
-  it('shows them in order between Situations and Notes, and opens one to edit', async () => {
+  it('shows them in order between Follow-ups and Notes, and opens one to edit', async () => {
     jest.mocked(listRelations).mockResolvedValue([
       { id: 'r-1', name: 'Sofía', relation: 'daughter', note: 'born 2022' },
       { id: 'r-2', name: 'Bruno', ...none },
@@ -704,7 +688,7 @@ describe('Relations', () => {
       'Bruno',
     ]);
     const headings = screen.getAllByRole('header').map((heading) => heading.props.children);
-    expect(headings.slice(-3)).toEqual(['Situations', 'Relations', 'Notes']);
+    expect(headings.slice(-3)).toEqual(['Follow-ups', 'Relations', 'Notes']);
     await fireEvent.press(section.getByText('Sofía · daughter'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({
       pathname: '/relation',

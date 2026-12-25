@@ -116,8 +116,6 @@ export const en = {
   brief: {
     followups: 'Follow-ups',
     followupsEmpty: 'Nothing to follow up.',
-    situations: 'Situations',
-    situationsEmpty: 'Nothing ongoing.',
     relations: 'Relations',
     addRelation: '+ Add',
     addRelationA11y: 'Add relation',
@@ -137,7 +135,7 @@ export const en = {
       edit: 'Edit note',
       delete: 'Delete note',
       deleteTitle: 'Delete this note?',
-      deleteBody: 'Its follow-ups and situations go too.',
+      deleteBody: 'Its follow-ups go too.',
     },
     menu: {
       rename: 'Rename',
@@ -182,7 +180,6 @@ export const en = {
     openBriefA11y: "Open {{name}}'s brief",
     openArchivedBriefA11y: "Open {{name}}'s brief, archived",
     followupA11y: 'Follow-up: {{text}}',
-    situationA11y: 'Situation: {{text}}',
     archived: 'archived',
     meetupDeleted: 'This meetup was deleted.',
   },
@@ -449,7 +446,6 @@ export const en = {
     deleted: '{{name}} deleted',
     unarchived: '{{name}} is back on Home',
     followupDone: 'Follow-up done',
-    situationOver: 'Situation marked over',
     updateFailed: "Couldn't update. Try again.",
     settingFailed: "Couldn't save the setting. Try again.",
   },

@@ -484,7 +484,7 @@ describe('Capture', () => {
       jest.mocked(listTagUses).mockRejectedValue(new Error('disk'));
       await render(<CaptureScreen />);
       expect(await screen.findByText('What do you remember about Martín?')).toBeOnTheScreen();
-      expect(chips()).toEqual(['chip-followup', 'chip-situation', 'chip-sensitive']);
+      expect(chips()).toEqual(['chip-followup', 'chip-sensitive']);
     });
 
     it('adds the most used free-form Tags after them', async () => {
@@ -494,7 +494,7 @@ describe('Capture', () => {
       ]);
       await render(<CaptureScreen />);
       expect(await screen.findByText('#work')).toBeOnTheScreen();
-      expect(chips().slice(3)).toEqual(['chip-work', 'chip-call']);
+      expect(chips().slice(2)).toEqual(['chip-work', 'chip-call']);
     });
 
     it('puts the Tag at the cursor of the focused Bullet and marks the chip selected', async () => {

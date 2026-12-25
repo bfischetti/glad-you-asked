@@ -25,20 +25,14 @@ export interface BriefNote {
   readonly bullets: readonly BriefBullet[];
 }
 
-/** An Open Follow-up or Situation, as listed in a Brief or Combined brief. */
+/** An Open Follow-up, as listed in a Brief or Combined brief. */
 export interface OpenItem {
   readonly bulletId: string;
   readonly noteId: string;
   readonly text: string;
   readonly spokeOn: LocalDate;
   readonly sensitive: boolean;
-  /** Always false for a Situation. */
   readonly faded: boolean;
-}
-
-export interface OpenItems {
-  readonly followUps: OpenItem[];
-  readonly situations: OpenItem[];
 }
 
 export type ShownBullet = BriefBullet & { readonly sensitive: boolean };
@@ -50,7 +44,8 @@ export interface NotesPage {
   readonly hasMore: boolean;
 }
 
-export interface Brief<Relation> extends OpenItems {
+export interface Brief<Relation> {
+  readonly followUps: OpenItem[];
   readonly relations: readonly Relation[];
   /** Free-form Tags that can filter this Friend's Notes, most used first. */
   readonly filterTags: string[];
@@ -63,7 +58,7 @@ export interface BriefInput<Relation> {
   readonly notes: readonly BriefNote[];
   readonly relations: readonly Relation[];
   readonly today: LocalDate;
-  /** Filters the Notes only; the open lists always cover every Note. */
+  /** Filters the Notes only; the Follow-ups always cover every Note. */
   readonly tag?: string | null;
 }
 
@@ -74,7 +69,7 @@ export function assembleBrief<Relation>({
   tag = null,
 }: BriefInput<Relation>): Brief<Relation> {
   return {
-    ...openItems(notes, today),
+    followUps: openFollowUps(notes, today),
     relations,
     filterTags: filterTags(notes),
     notes: briefNotesPage(notes, { tag }),
@@ -101,36 +96,35 @@ export interface CombinedBriefInput<Friend> {
   readonly today: LocalDate;
 }
 
-export interface CombinedBriefSection<Friend> extends OpenItems {
+export interface CombinedBriefSection<Friend> {
   readonly friend: Friend;
+  readonly followUps: OpenItem[];
 }
 
 export function assembleCombinedBrief<Friend>({
   attendees,
   today,
 }: CombinedBriefInput<Friend>): CombinedBriefSection<Friend>[] {
-  return attendees.map(({ friend, notes }) => ({ friend, ...openItems(notes, today) }));
+  return attendees.map(({ friend, notes }) => ({
+    friend,
+    followUps: openFollowUps(notes, today),
+  }));
 }
 
-function openItems(notes: readonly BriefNote[], today: LocalDate): OpenItems {
-  const followUps: OpenItem[] = [];
-  const situations: OpenItem[] = [];
-  for (const note of newestFirst(notes)) {
-    const old = daysBetween(note.spokeOn, today) > FADED_AFTER_DAYS;
-    for (const bullet of byPosition(note.bullets)) {
-      if (bullet.state !== 'open') continue;
-      const isFollowUp = bullet.kind === 'followup';
-      (isFollowUp ? followUps : situations).push({
-        bulletId: bullet.id,
+function openFollowUps(notes: readonly BriefNote[], today: LocalDate): OpenItem[] {
+  return newestFirst(notes).flatMap((note) => {
+    const faded = daysBetween(note.spokeOn, today) > FADED_AFTER_DAYS;
+    return byPosition(note.bullets)
+      .filter(({ state }) => state === 'open')
+      .map(({ id, text }) => ({
+        bulletId: id,
         noteId: note.id,
-        text: bullet.text,
+        text,
         spokeOn: note.spokeOn,
-        sensitive: parseBullet(bullet.text).sensitive,
-        faded: isFollowUp && old,
-      });
-    }
-  }
-  return { followUps, situations };
+        sensitive: parseBullet(text).sensitive,
+        faded,
+      }));
+  });
 }
 
 function filterTags(notes: readonly BriefNote[]): string[] {

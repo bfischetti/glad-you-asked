@@ -25,9 +25,9 @@ describe('updatedBullets', () => {
     expect(update(done, 'Ask about Rome')).toMatchObject(plain);
   });
 
-  it('opens a Situation when #situation is added', () => {
-    expect(update(plain, 'New job #situation')).toMatchObject({
-      kind: 'situation',
+  it('opens a Follow-up when #followup is added', () => {
+    expect(update(plain, 'New job #followup')).toMatchObject({
+      kind: 'followup',
       state: 'open',
       doneAt: null,
     });
@@ -117,10 +117,6 @@ describe('which stored Bullet a text belongs to while editing', () => {
     it('is the Open one, whichever comes first', () => {
       expect(join(['done', 'Rome #followup '], ['open', 'Job #followup'])).toEqual(['open']);
       expect(join(['open', 'Job #followup '], ['done', 'Rome #followup'])).toEqual(['open']);
-    });
-
-    it('is the Open one even if it is the Situation', () => {
-      expect(join(['done', 'Rome #followup '], ['open', 'Job #situation'])).toEqual(['open']);
     });
 
     it('is a new, Open one if the Open one was not saved yet', () => {

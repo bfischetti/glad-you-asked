@@ -5,31 +5,30 @@ describe('chipTags', () => {
   const uses = (counts: Record<string, number>) =>
     Object.entries(counts).map(([tag, count]) => ({ tag, uses: count }));
 
-  it('is only the three fixed Tags, in order, when there are no free-form ones', () => {
-    expect(chipTags([])).toEqual(['followup', 'situation', 'sensitive']);
+  it('is only the fixed Tags, in order, when there are no free-form ones', () => {
+    expect(chipTags([])).toEqual(['followup', 'sensitive']);
   });
 
   it('adds free-form Tags after them, most used first, ties alphabetical', () => {
-    expect(chipTags(uses({ work: 2, call: 7, música: 2, book: 2 }))).toEqual([
+    expect(chipTags(uses({ work: 2, call: 7, música: 2, book: 2, situation: 1 }))).toEqual([
       'followup',
-      'situation',
       'sensitive',
       'call',
       'book',
       'música',
       'work',
+      'situation',
     ]);
   });
 
   it('keeps the 8 most used', () => {
     const tags = chipTags(uses({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9 }));
-    expect(tags.slice(3)).toEqual(['i', 'h', 'g', 'f', 'e', 'd', 'c', 'b']);
+    expect(tags.slice(2)).toEqual(['i', 'h', 'g', 'f', 'e', 'd', 'c', 'b']);
   });
 
   it('never repeats a fixed Tag, however often it is used', () => {
     expect(chipTags(uses({ followup: 90, sensitive: 3, work: 1 }))).toEqual([
       'followup',
-      'situation',
       'sensitive',
       'work',
     ]);
@@ -91,8 +90,8 @@ describe('insertTag', () => {
   it('is read on save like a typed Tag', () => {
     const { bullets } = insertTag(
       { bullets: ['Surgery next week'], focus: { index: 0, cursor: 7 } },
-      'situation',
+      'followup',
     );
-    expect(parseBullet(bullets[0] ?? '')).toMatchObject({ tags: ['situation'], kind: 'situation' });
+    expect(parseBullet(bullets[0] ?? '')).toMatchObject({ tags: ['followup'], kind: 'followup' });
   });
 });

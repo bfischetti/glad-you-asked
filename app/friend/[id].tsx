@@ -62,7 +62,7 @@ const BACK_TITLES: Record<BriefOrigin | 'home', () => string | undefined> = {
 const HIGHLIGHT_MS = 2000;
 
 /**
- * The Brief (docs/design/screens/04): open Follow-ups, open Situations, Relations, recent Notes.
+ * The Brief (docs/design/screens/04): open Follow-ups, Relations, recent Notes.
  */
 export default function BriefScreen() {
   const {
@@ -270,12 +270,11 @@ function BriefBody({
     scrollToNote(noteId);
   };
 
-  const openRow = (item: OpenItem, kind: 'followup' | 'situation') => (
+  const openRow = (item: OpenItem) => (
     <CheckboxRow
       key={item.bulletId}
       testID={`open-item-${item.bulletId}`}
       text={item.text}
-      kind={kind}
       checked={lingering.has(item.bulletId)}
       sensitive={item.sensitive}
       faded={item.faded ? { date: formatLocalDate(item.spokeOn, formats) } : null}
@@ -310,16 +309,7 @@ function BriefBody({
             items={open.followUps}
             lingering={lingering}
             empty={t('brief.followupsEmpty')}
-            renderItem={(item) => openRow(item, 'followup')}
-          />
-          <OpenSection
-            testID="brief-situations"
-            icon="leaf-outline"
-            title={t('brief.situations')}
-            items={open.situations}
-            lingering={lingering}
-            empty={t('brief.situationsEmpty')}
-            renderItem={(item) => openRow(item, 'situation')}
+            renderItem={openRow}
           />
           <View testID="brief-relations">
             <SectionHeading

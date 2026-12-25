@@ -141,6 +141,33 @@ describe('notebook schema', () => {
     expect(count(raw, 'friend')).toBe(1);
   });
 
+  it('v4 turns Situations into plain Bullets, and changes nothing else', async () => {
+    const { db, raw } = openTestDatabase();
+    await initDatabase(db, migrations.slice(0, 3));
+    addFriend(raw, 'f1');
+    addNote(raw, 'n1', 'f1', null);
+    addBullet(raw, 'open', 'n1', 'Moving #situation', 'situation', 'open');
+    addBullet(raw, 'done', 'n1', 'New job #situation', 'situation', 'done', NOW);
+    addBullet(raw, 'both', 'n1', 'Visa #followup #situation', 'followup', 'open');
+    addBullet(raw, 'followup', 'n1', 'Rome #followup', 'followup', 'done', NOW);
+    addBullet(raw, 'plain', 'n1', 'Loves jazz');
+    raw.prepare('INSERT INTO bullet_tag (bullet_id, tag) VALUES (?, ?)').run('open', 'situation');
+    const bullets = () =>
+      raw.prepare('SELECT id, position, text, kind, state, done_at FROM bullet').all();
+    const before = bullets();
+
+    await initDatabase(db);
+
+    expect(bullets()).toEqual(
+      before.map((row) =>
+        row.id === 'open' || row.id === 'done'
+          ? { ...row, kind: null, state: null, done_at: null }
+          : row,
+      ),
+    );
+    expect(raw.prepare('SELECT tag FROM bullet_tag').all()).toEqual([{ tag: 'situation' }]);
+  });
+
   describe('Notes outlive Meetups (ADR-0001)', () => {
     it('keeps a Note as a Standalone note with its Spoke on date when its Meetup is deleted', async () => {
       const { raw } = await freshNotebook();
@@ -200,9 +227,9 @@ describe('notebook schema', () => {
     addNote(raw, 'n1', 'f1', 'm1');
     addNote(raw, 'n2', 'f1', null, '2026-11-02');
     addBullet(raw, 'b1', 'n1', 'Ask about the new job #followup', 'followup', 'open');
-    addBullet(raw, 'b2', 'n2', 'Moving flat #situation', 'situation', 'open');
+    addBullet(raw, 'b2', 'n2', 'Moving flat #home');
     raw.prepare('INSERT INTO bullet_tag (bullet_id, tag) VALUES (?, ?)').run('b1', 'followup');
-    raw.prepare('INSERT INTO bullet_tag (bullet_id, tag) VALUES (?, ?)').run('b2', 'situation');
+    raw.prepare('INSERT INTO bullet_tag (bullet_id, tag) VALUES (?, ?)').run('b2', 'home');
     raw
       .prepare(
         `INSERT INTO relation (id, friend_id, name, relation, note, position, created_at)
@@ -261,7 +288,7 @@ describe('notebook schema', () => {
       ['a kind without a state', 'followup', null, null],
       ['a state without a kind', null, 'open', null],
       ['done without done_at', 'followup', 'done', null],
-      ['done_at while open', 'situation', 'open', NOW],
+      ['done_at while open', 'followup', 'open', NOW],
       ['done_at on a plain Bullet', null, null, NOW],
     ])('rejects a Bullet with %s', async (_label, kind, state, doneAt) => {
       const { raw } = await freshNotebook();

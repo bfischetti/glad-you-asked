@@ -50,6 +50,39 @@ describe('an older Snapshot', () => {
     expect(upgraded.tables.friend[0]!.name).toBe('Martín 🎷>4>5');
   });
 
+  it('from before v4 has its Situations as plain Bullets', () => {
+    const bullet = (
+      id: string,
+      kind: string | null,
+      state: string | null,
+      done_at: string | null,
+    ) => ({
+      id,
+      text: `${id} #situation`,
+      kind,
+      state,
+      done_at,
+    });
+    const tables = {
+      ...empty,
+      bullet: [
+        bullet('open', 'situation', 'open', null),
+        bullet('done', 'situation', 'done', 'x'),
+        bullet('both', 'followup', 'done', 'x'),
+        bullet('plain', null, null, null),
+      ],
+    };
+    expect(decodePayload(bytes({ schemaVersion: 3, tables }), 4).tables).toEqual({
+      ...empty,
+      bullet: [
+        bullet('open', null, null, null),
+        bullet('done', null, null, null),
+        bullet('both', 'followup', 'done', 'x'),
+        bullet('plain', null, null, null),
+      ],
+    });
+  });
+
   it('may lack a table that a migration adds', () => {
     const { setting: _, ...tables } = payload.tables;
     const add: PayloadMigration = { version: 4, up: (old) => ({ ...old, setting: [] }) };

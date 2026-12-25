@@ -129,8 +129,8 @@ describe('setBulletDone', () => {
 
   it('rejects a plain or missing Bullet, changing nothing', async () => {
     const { db, ana, plain } = await withFollowUp();
-    await expect(setBulletDone(db, plain.id, doneAt)).rejects.toThrow(/Follow-up or Situation/);
-    await expect(setBulletDone(db, 'nope', doneAt)).rejects.toThrow(/Follow-up or Situation/);
+    await expect(setBulletDone(db, plain.id, doneAt)).rejects.toThrow(/No Follow-up/);
+    await expect(setBulletDone(db, 'nope', doneAt)).rejects.toThrow(/No Follow-up/);
     expect((await listBriefNotes(db, ana.id))[0]!.bullets[1]).toEqual(plain);
   });
 });

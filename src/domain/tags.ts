@@ -1,10 +1,10 @@
 /** Tags with built-in behaviour. ASCII, never translated. Any other Tag is free-form. */
-export const FIXED_TAGS = ['followup', 'situation', 'sensitive'] as const;
+export const FIXED_TAGS = ['followup', 'sensitive'] as const;
 
 export type FixedTag = (typeof FIXED_TAGS)[number];
 
 /** What a Bullet is tracked as; `null` for a plain Bullet. */
-export type BulletKind = 'followup' | 'situation' | null;
+export type BulletKind = 'followup' | null;
 
 export type ParsedBullet = {
   /** Lowercase, without the `#`, once each, in first-appearance order. */
@@ -16,8 +16,8 @@ export type ParsedBullet = {
 /** Open/Done tracking of a Bullet, as stored. `doneAt` is an ISO-8601 UTC timestamp. */
 export type BulletState =
   | { kind: null; state: null; doneAt: null }
-  | { kind: 'followup' | 'situation'; state: 'open'; doneAt: null }
-  | { kind: 'followup' | 'situation'; state: 'done'; doneAt: string };
+  | { kind: 'followup'; state: 'open'; doneAt: null }
+  | { kind: 'followup'; state: 'done'; doneAt: string };
 
 /**
  * `#` at the start or after whitespace, then letters (with their combining marks), digits, `_` or
@@ -38,7 +38,7 @@ export function parseBullet(text: string): ParsedBullet {
   }
   return {
     tags: [...found],
-    kind: found.has('followup') ? 'followup' : found.has('situation') ? 'situation' : null,
+    kind: found.has('followup') ? 'followup' : null,
     sensitive: found.has('sensitive'),
   };
 }
@@ -55,5 +55,5 @@ export function reconcileBulletState(
   if (previous === null || previous.kind === null) {
     return { kind: nextKind, state: 'open', doneAt: null };
   }
-  return { ...previous, kind: nextKind };
+  return previous;
 }

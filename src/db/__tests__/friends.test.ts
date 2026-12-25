@@ -120,7 +120,7 @@ describe('deleteFriend', () => {
     const write = (friendId: string, ...bullets: string[]) =>
       saveStandaloneNote(db, { friendId, spokeOn: '2026-12-20', bullets }, at);
     await write(martin, 'Rome? #followup #travel', 'Loves jazz');
-    await write(martin, 'New job #situation');
+    await write(martin, 'New job #work');
     await write(lucia, 'Paris #travel');
     await addRelation(db, martin, { name: 'Sofía', relation: '', note: '' }, at);
     await addRelation(db, lucia, { name: 'Teo', relation: '', note: '' }, at);

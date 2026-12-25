@@ -90,7 +90,6 @@ export function NoteCard({
             key={bullet.id}
             testID={`note-item-${bullet.id}`}
             text={bullet.text}
-            kind={bullet.kind}
             checked={bullet.state === 'done'}
             sensitive={bullet.sensitive}
             detail={bullet.doneAt === null ? null : doneLabel(bullet.doneAt, formats)}

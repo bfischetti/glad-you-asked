@@ -12,8 +12,7 @@ export interface BulletToSave {
 
 /**
  * The Bullets to store from what the owner typed: empty ones dropped, the rest trimmed,
- * numbered in order, with their Tags read from the text and Follow-ups and Situations
- * Open. An empty result means there is no Note to save (it counts as a skip).
+ * numbered in order, with their Tags read from the text and Follow-ups Open. An empty result means there is no Note to save (it counts as a skip).
  */
 export function bulletsToSave(texts: readonly string[]): BulletToSave[] {
   return texts
@@ -42,7 +41,7 @@ export type BulletToUpdate = BulletState & {
 
 /**
  * What to store when a Note is edited. Tags are read from the text again; a Bullet that
- * is still a Follow-up or Situation stays Open or Done as it was.
+ * is still a Follow-up stays Open or Done as it was.
  */
 export function updatedBullets(
   stored: readonly (BulletState & { readonly id: string })[],
@@ -90,8 +89,8 @@ export interface EditorState {
 const endOf = (focus: EditorState['focus']) => Math.max(focus.cursor, focus.selectionEnd ?? 0);
 
 /**
- * Which of two parts of a Bullet is the stored one: the part that has its Follow-up or
- * Situation Tag, so its Done state goes with it; otherwise the first with any text.
+ * Which of two parts of a Bullet is the stored one: the part that has its Follow-up
+ * Tag, so its Done state goes with it; otherwise the first with any text.
  */
 function mainPart(first: string, second: string): 0 | 1 {
   const { kind } = parseBullet(`${first} ${second}`);

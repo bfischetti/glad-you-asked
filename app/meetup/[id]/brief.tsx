@@ -164,15 +164,14 @@ interface FriendSectionProps {
 function FriendSection({ section, separated, lingering, onOpen, onSetDone }: FriendSectionProps) {
   const theme = useTheme();
   const formats = deviceFormatContext();
-  const { friend, followUps, situations } = section;
+  const { friend, followUps } = section;
 
-  const row = (item: OpenItem, kind: 'followup' | 'situation') => (
+  const row = (item: OpenItem) => (
     <CheckboxRow
       key={item.bulletId}
       testID={`open-item-${item.bulletId}`}
-      showKind
+      saysFollowUp
       text={item.text}
-      kind={kind}
       checked={lingering.has(item.bulletId)}
       sensitive={item.sensitive}
       faded={item.faded ? { date: formatLocalDate(item.spokeOn, formats) } : null}
@@ -233,11 +232,10 @@ function FriendSection({ section, separated, lingering, onOpen, onSetDone }: Fri
           />
         </View>
       </Pressable>
-      {followUps.length + situations.length === 0 ? (
+      {followUps.length === 0 ? (
         <AppText color="textSecondary">{t('brief.followupsEmpty')}</AppText>
       ) : null}
-      {followUps.map((item) => row(item, 'followup'))}
-      {situations.map((item) => row(item, 'situation'))}
+      {followUps.map(row)}
     </View>
   );
 }

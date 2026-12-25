@@ -55,8 +55,8 @@ jest.mock('@/db/meetups', () => ({
 }));
 jest.mock('@/notifications/reminders', () => ({ cancelReminders: async () => {} }));
 
-const open = (id: string, text: string, kind: 'followup' | 'situation' = 'followup') =>
-  ({ id, position: 0, text, kind, state: 'open', doneAt: null }) satisfies BriefBullet;
+const open = (id: string, text: string) =>
+  ({ id, position: 0, text, kind: 'followup', state: 'open', doneAt: null }) satisfies BriefBullet;
 const note = (id: string, spokeOn: string, ...bullets: BriefBullet[]): BriefNote => ({
   id,
   spokeOn,
@@ -83,7 +83,11 @@ beforeEach(() => {
   friends = [friend('Martín'), friend('Lucía'), friend('Ana', true)];
   notes = {
     'f-Martín': [
-      note('n-1', '2026-12-12', open('b-1', "Mum's surgery #situation", 'situation')),
+      note('n-1', '2026-12-12', {
+        ...open('b-1', 'Moving #situation'),
+        kind: null,
+        state: null,
+      }),
       note('n-2', '2026-12-10', open('b-2', 'IVF results #followup #sensitive')),
       note('n-3', '2026-07-04', open('b-3', 'The flat #followup')),
     ],
@@ -113,7 +117,7 @@ const items = (name: string) =>
     .queryAllByRole('checkbox')
     .map((row) => row.props.accessibilityLabel);
 
-it('has a section per Friend in the order added, Follow-ups before Situations', async () => {
+it('has a section per Friend in the order added, with only their open Follow-ups', async () => {
   await show();
   expect(screen.getByText('Today, 20:00')).toBeOnTheScreen();
   expect(
@@ -122,7 +126,6 @@ it('has a section per Friend in the order added, Follow-ups before Situations', 
   expect(items('Martín')).toEqual([
     'Follow-up: Sensitive: IVF results',
     'Follow-up: The flat, from 4 Jul',
-    "Situation: Mum's surgery",
   ]);
   expect(items('Lucía')).toEqual(['Follow-up: Visa']);
   expect(section('Ana').getByText('Nothing to follow up.')).toBeOnTheScreen();
