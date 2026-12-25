@@ -343,9 +343,7 @@ export const en = {
   },
   welcome: {
     body: 'Write down what your friends tell you, and read it before you see them again.',
-    privacy: "Your notes stay on this phone. There's no account.",
-    start: 'Start fresh',
-    restore: 'Restore from backup',
+    start: 'Get started',
   },
   restore: {
     title: 'Restore from backup',

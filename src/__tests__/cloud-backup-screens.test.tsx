@@ -51,10 +51,6 @@ jest.mock('@/i18n/device', () => ({
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
-jest.mock('@/firstLaunch', () => ({
-  finishFirstLaunch: jest.fn(async () => {}),
-  useIsFirstLaunch: () => false,
-}));
 jest.mock('@/notifications/reminders', () => ({ notebookRestored: jest.fn(async () => {}) }));
 jest.mock('@/notifications/useReminderPermission', () => ({ useReminderPermission: () => 'on' }));
 jest.mock('@/backup/pickBackupFile', () => ({ pickBackupFile: jest.fn() }));

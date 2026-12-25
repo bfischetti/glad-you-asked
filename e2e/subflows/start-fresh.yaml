@@ -1,4 +1,4 @@
-# After clearState: the first launch screen, which has to be answered once.
+# After clearState: the welcome screen, which shows once.
 appId: com.bfischetti.gladyouasked
 ---
 - extendedWaitUntil:

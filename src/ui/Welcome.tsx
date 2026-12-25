@@ -6,10 +6,9 @@ import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
 import { PrimaryButton } from './PrimaryButton';
-import { TextButton } from './TextButton';
 
-/** First launch (docs/design/screens/13): start fresh, or restore a backup. */
-export function Welcome({ onStart, onRestore }: { onStart: () => void; onRestore: () => void }) {
+/** What a new owner sees first, once (docs/design/screens/16). */
+export function Welcome({ onStart }: { onStart: () => void }) {
   const theme = useTheme();
   return (
     <SafeAreaView
@@ -26,19 +25,14 @@ export function Welcome({ onStart, onRestore }: { onStart: () => void; onRestore
           {t('app.name')}
         </AppText>
         <AppText color="textSecondary">{t('welcome.body')}</AppText>
-        <AppText variant="callout" color="textSecondary">
-          {t('welcome.privacy')}
-        </AppText>
       </ScrollView>
       <View
         style={{
           paddingHorizontal: theme.space.lg,
           paddingVertical: theme.space.sm,
-          gap: theme.space.sm,
         }}
       >
         <PrimaryButton testID="welcome-start" label={t('welcome.start')} onPress={onStart} />
-        <TextButton testID="welcome-restore" label={t('welcome.restore')} onPress={onRestore} />
       </View>
     </SafeAreaView>
   );

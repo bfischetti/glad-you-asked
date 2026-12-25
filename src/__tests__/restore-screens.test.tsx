@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, BackHandler, Platform } from 'react-native';
+import { Alert, BackHandler } from 'react-native';
 
 import RestoreLayout from '../../app/restore/_layout';
 import ChooseBackupScreen from '../../app/restore/index';
@@ -12,7 +12,6 @@ import { getBackupMode } from '@/db/settings';
 import { encodePayload, PAYLOAD_TABLES, type NotebookPayload } from '@/domain/notebookPayload';
 import { deriveSnapshotKey, generateRecoveryPhrase } from '@/domain/recoveryPhrase';
 import { encodeSnapshot, SnapshotError } from '@/domain/snapshot';
-import { finishFirstLaunch, useIsFirstLaunch } from '@/firstLaunch';
 import { notebookRestored } from '@/notifications/reminders';
 import { haptic } from '@/ui/haptics';
 
@@ -24,7 +23,6 @@ const mockRouter = {
   navigate: jest.fn(() => void (mockStep = 'phrase')),
   back: jest.fn(() => void (mockStep = 'index')),
   dismissTo: jest.fn(),
-  replace: jest.fn(),
 };
 jest.mock('expo-router', () => ({
   Stack: ({ screenOptions }: { screenOptions: { gestureEnabled: boolean } }) => {
@@ -52,7 +50,6 @@ jest.mock('@/i18n/device', () => ({
 const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
-jest.mock('@/firstLaunch', () => ({ finishFirstLaunch: jest.fn(), useIsFirstLaunch: jest.fn() }));
 jest.mock('@/notifications/reminders', () => ({ notebookRestored: jest.fn() }));
 jest.mock('@/db/settings', () => ({
   ...jest.requireActual<object>('@/db/settings'),
@@ -118,8 +115,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockStep = 'index';
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  jest.mocked(useIsFirstLaunch).mockReturnValue(false);
-  jest.mocked(finishFirstLaunch).mockResolvedValue();
   jest.mocked(notebookRestored).mockResolvedValue();
   jest.mocked(isEmptyNotebook).mockResolvedValue(true);
   jest.mocked(isPhraseInUse).mockResolvedValue(false);
@@ -351,8 +346,6 @@ describe('Restoring', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     await act(async () => finish(true));
     expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]);
-    expect(mockRouter.replace).not.toHaveBeenCalled();
-    expect(finishFirstLaunch).toHaveBeenCalledWith(mockDb);
     expect(notebookRestored).toHaveBeenCalledWith(mockDb);
     expect(haptic).toHaveBeenCalledWith('success');
     expect(mockShowSnackbar.mock.calls).toEqual([
@@ -380,32 +373,7 @@ describe('Restoring', () => {
     expect(
       screen.getByText("Couldn't restore that backup. Nothing was changed."),
     ).toBeOnTheScreen();
-    expect(finishFirstLaunch).not.toHaveBeenCalled();
     expect(notebookRestored).not.toHaveBeenCalled();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['ios', [['/']]],
-    ['android', []],
-  ] as const)(
-    'opens a new Home after the first launch screen on iOS only: %s',
-    async (os, calls) => {
-      const platform = jest.replaceProperty(Platform, 'OS', os);
-      jest.mocked(useIsFirstLaunch).mockReturnValue(true);
-      const { choose } = await open(snapshot(null));
-      await choose();
-      platform.restore();
-      expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]);
-      expect(mockRouter.replace.mock.calls).toEqual(calls);
-    },
-  );
-
-  it('goes back to the first launch screen when cancelled there', async () => {
-    jest.mocked(useIsFirstLaunch).mockReturnValue(true);
-    await open();
-    await fireEvent.press(screen.getByTestId('modal-close'));
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
-    expect(finishFirstLaunch).not.toHaveBeenCalled();
   });
 });

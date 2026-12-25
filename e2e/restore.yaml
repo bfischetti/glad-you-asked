@@ -7,14 +7,33 @@ appId: com.bfischetti.gladyouasked
 - clearState
 - openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 
-# Cancelling a restore comes back to the first launch screen.
+# The welcome screen doesn't offer to restore.
 - extendedWaitUntil:
     visible:
-      id: welcome-restore
+      id: welcome-start
     timeout: 60000
+- assertNotVisible: (?i).*restore.*
 - takeScreenshot: welcome
+- runFlow: subflows/start-fresh.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-settings
+    timeout: 10000
+
+# Settings does, also with backups off and an empty notebook.
 - tapOn:
-    id: welcome-restore
+    id: home-settings
+- extendedWaitUntil:
+    visible: Backup, Off
+    timeout: 10000
+- tapOn:
+    id: settings-backup
+- extendedWaitUntil:
+    visible:
+      id: backup-restore
+    timeout: 10000
+- tapOn:
+    id: backup-restore
 - extendedWaitUntil:
     visible:
       id: restore-file
@@ -22,11 +41,13 @@ appId: com.bfischetti.gladyouasked
 - assertNotVisible: (?i)On this phone
 - tapOn:
     id: modal-close
-- runFlow: subflows/start-fresh.yaml
 - extendedWaitUntil:
     visible:
-      id: write-about
-    timeout: 60000
+      id: backup-restore
+    timeout: 10000
+
+# The welcome screen doesn't come back, although the notebook is still empty.
+- runFlow: subflows/relaunch-to-home.yaml
 
 # A Not encrypted backup with Ana only.
 - runFlow:
