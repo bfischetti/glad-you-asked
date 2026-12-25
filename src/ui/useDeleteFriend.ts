@@ -21,8 +21,10 @@ export function useDeleteFriend(): (friend: { id: string; name: string }) => Pro
     if (asking.current) return false;
     asking.current = true;
     try {
-      const { notes, upcomingMeetups } = await countBeforeDelete(db, id);
-      const lines = [t(notes === 0 ? 'friend.deleteBodyEmpty' : 'friend.deleteBody')];
+      const { notes, importantDates, upcomingMeetups } = await countBeforeDelete(db, id);
+      const lines = [
+        t(notes + importantDates === 0 ? 'friend.deleteBodyEmpty' : 'friend.deleteBody'),
+      ];
       if (upcomingMeetups > 0) lines.push(t('friend.deleteMeetups', { count: upcomingMeetups }));
       const agreed = await confirm({
         title:

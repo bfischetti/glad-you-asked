@@ -1,0 +1,103 @@
+# Add a birthday five days from now, see it on the Brief and on Home, open it from there,
+# change it into something else, then delete it. Cancelling keeps it.
+# Run: maestro test -e METRO_PORT=<port> e2e/important-dates.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- runFlow: subflows/start-fresh.yaml
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: 'Loves jazz'
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: '.*Ana.*in touch today.*'
+    timeout: 10000
+- tapOn: '.*Ana.*in touch today.*'
+- extendedWaitUntil:
+    visible:
+      id: brief-add-date
+    timeout: 10000
+
+- assertVisible: No important dates yet.*
+- runScript: scripts/soon.js
+- tapOn:
+    id: brief-add-date
+- extendedWaitUntil:
+    visible: in Ana's life
+    timeout: 10000
+- assertVisible:
+    id: date-save
+    enabled: false
+# Choosing the month moves on to the day.
+- tapOn:
+    id: date-month-${output.soon.month}
+- inputText: ${output.soon.day}
+- tapOn:
+    id: date-year
+- inputText: ${output.soon.year}
+- takeScreenshot: date-add
+- tapOn:
+    id: date-save
+
+# The first one asks to allow notifications (not on Android 12 and earlier).
+- tapOn:
+    text: Allow
+    optional: true
+- extendedWaitUntil:
+    visible: Birthday, .*, in 5 days, turns 28
+    timeout: 10000
+- takeScreenshot: date-on-brief
+
+# Still there after a restart, on Home too, which opens the Brief at the dates.
+- stopApp
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- extendedWaitUntil:
+    visible: .*, Ana's birthday, turns 28
+    timeout: 60000
+- takeScreenshot: date-on-home
+- tapOn:
+    id: upcoming-date-0
+- extendedWaitUntil:
+    visible: Birthday, .*, in 5 days, turns 28
+    timeout: 10000
+
+- tapOn:
+    id: date-row-0
+- extendedWaitUntil:
+    visible: Edit date
+    timeout: 10000
+- tapOn:
+    id: date-other
+- inputText: Started new job
+- tapOn:
+    id: date-save
+- extendedWaitUntil:
+    visible: Started new job, .*, in 5 days, 28 years
+    timeout: 10000
+
+- tapOn:
+    id: date-row-0
+- extendedWaitUntil:
+    visible: Edit date
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: date-delete
+- tapOn:
+    id: date-delete
+- assertVisible: Delete this date\?
+- tapOn: (?i)Cancel
+- tapOn:
+    id: date-delete
+- tapOn: (?i)Delete
+- extendedWaitUntil:
+    visible: No important dates yet.*
+    timeout: 10000

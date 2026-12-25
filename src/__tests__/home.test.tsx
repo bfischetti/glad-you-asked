@@ -3,6 +3,7 @@ import { ActionSheetIOS, Alert, AppState, Platform } from 'react-native';
 
 import HomeScreen from '../../app/index';
 import { listFriends, type FriendListItem } from '@/db/friends';
+import { listActiveImportantDates, type FriendsImportantDate } from '@/db/importantDates';
 import {
   deleteMeetup,
   listMeetupNoteFriends,
@@ -48,6 +49,7 @@ jest.mock('@/db/meetups', () => ({
   listMeetupNoteFriends: jest.fn(),
   deleteMeetup: jest.fn(),
 }));
+jest.mock('@/db/importantDates', () => ({ listActiveImportantDates: jest.fn(async () => []) }));
 jest.mock('@/notifications/reminders', () => ({ cancelReminders: async () => {} }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/device', () => ({
@@ -297,6 +299,61 @@ describe('Upcoming', () => {
     expect(rows()).toHaveLength(5);
     await fireEvent.press(screen.getByText('Show all (6)'));
     expect(rows()).toHaveLength(6);
+  });
+
+  describe('with Important dates', () => {
+    const date = (name: string, day: number, extra: Partial<FriendsImportantDate> = {}) =>
+      ({
+        id: `d-${name}`,
+        kind: 'birthday',
+        label: null,
+        month: 12,
+        day,
+        year: null,
+        friend: { id: `f-${name}`, name },
+        ...extra,
+      }) satisfies FriendsImportantDate;
+    const job = { kind: 'other', label: 'Started new job', year: 2023 } as const;
+
+    it('lists them among the Meetups, before those of the same day', async () => {
+      jest.mocked(listUpcomingMeetups).mockResolvedValue([tonight, group]);
+      jest
+        .mocked(listActiveImportantDates)
+        .mockResolvedValueOnce([
+          date('Sam', 26, job),
+          date('Zoe', 23),
+          date('Martín', 23, { year: 1991 }),
+          date('Yesterday', 22),
+          date('Late', 7, { month: 1 }),
+          date('Soon', 6, { month: 1 }),
+        ]);
+      await render(<HomeScreen />);
+      await screen.findByText('Upcoming');
+      const all = [
+        "Today, Martín's birthday, turns 35",
+        "Today, Zoe's birthday",
+        'Today, 20:00, Martín, Bar Lucía',
+        'Sat 26, Sam, Started new job, 3 years',
+        'Sat 26, 13:30, Martín, Lucía +1',
+        "6 Jan 2027, Soon's birthday",
+      ];
+      expect(rows()).toEqual(all.slice(0, 5));
+      await fireEvent.press(screen.getByText('Show all (6)'));
+      expect(rows()).toEqual(all);
+      expect(screen.getByText('Started new job · 3 years')).toBeOnTheScreen();
+    });
+
+    it('opens the Brief at its dates; with a date alone, planning is in the heading', async () => {
+      jest.mocked(listActiveImportantDates).mockResolvedValueOnce([date('Martín', 25)]);
+      await render(<HomeScreen />);
+      await fireEvent.press(await screen.findByTestId('upcoming-date-0'));
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/friend/[id]',
+        params: { id: 'f-Martín', name: 'Martín', scrollToDates: expect.any(String) },
+      });
+      expect(screen.queryByText('Plan a meetup')).toBeNull();
+      expect(screen.getAllByTestId('plan-meetup')).toHaveLength(1);
+    });
   });
 
   it('has no Upcoming section without Meetups; planning moves below Friends', async () => {

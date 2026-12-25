@@ -25,6 +25,8 @@ interface TextFieldProps extends Omit<TextInputProps, 'onFocus' | 'onBlur' | 'on
   error?: string;
   /** Below the field while there is no error; read out when it gets the focus. */
   hint?: string;
+  /** It lost the focus. */
+  onLeave?: () => void;
   /** Lines visible before it grows. */
   lines?: number;
 }
@@ -37,6 +39,7 @@ export function TextField({
   hideLabel = false,
   error,
   hint,
+  onLeave,
   lines = 1,
   multiline = true,
   ...input
@@ -96,6 +99,7 @@ export function TextField({
         onBlur={() => {
           setFocused(false);
           form?.onBlur(measure);
+          onLeave?.();
         }}
         onChangeText={(text) => {
           length.current = text.length;

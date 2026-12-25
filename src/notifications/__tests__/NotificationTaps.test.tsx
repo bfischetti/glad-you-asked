@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react-native';
 import { useEffect } from 'react';
 
+import { getFriend } from '@/db/friends';
 import { getMeetup } from '@/db/meetups';
 
 import type { SqlDatabase } from '@/db/tx';
@@ -8,7 +9,7 @@ import { loadAppLock, lock, phoneStateChanged, unlock, useAppLock } from '@/secu
 
 import { NotificationTaps } from '../NotificationTaps';
 
-const mockRouter = { push: jest.fn(), dismissTo: jest.fn() };
+const mockRouter = { push: jest.fn(), dismissTo: jest.fn(), setParams: jest.fn() };
 let mockPathname = '/';
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -17,6 +18,7 @@ jest.mock('expo-router', () => ({
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@/db/meetups', () => ({ getMeetup: jest.fn() }));
+jest.mock('@/db/friends', () => ({ getFriend: jest.fn() }));
 
 /** The phone's last tap, as expo-notifications keeps it. */
 const mockTaps = { last: null as unknown, listeners: new Set<() => void>() };
@@ -105,6 +107,47 @@ it.each([
   await tap();
   expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+describe('the reminder of an Important date', () => {
+  const reminder = { kind: 'date', friendId: 'f-1' };
+  const scrollToDates = expect.any(String);
+  beforeEach(() => {
+    jest
+      .mocked(getFriend)
+      .mockResolvedValue({ ...martin, archived: false, lastInTouch: null, hasNotes: false });
+  });
+
+  it('opens the Brief at its Important dates', async () => {
+    await render(<NotificationTaps />);
+    await tap(reminder);
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/friend/[id]',
+      params: { id: 'f-1', name: 'Martín', scrollToDates },
+    });
+  });
+
+  it('scrolls there each time if that Brief is already open', async () => {
+    mockPathname = '/friend/f-1';
+    await render(<NotificationTaps />);
+    await tap(reminder);
+    await tap(reminder, 2);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    const [first, second] = mockRouter.setParams.mock.calls.map(([params]) => params);
+    expect(first).toEqual({ id: 'f-1', name: 'Martín', scrollToDates });
+    expect(second.scrollToDates).not.toBe(first.scrollToDates);
+  });
+
+  it('waits while one is being written, and goes Home when the Friend is gone', async () => {
+    mockPathname = '/important-date';
+    jest.mocked(getFriend).mockResolvedValue(null);
+    const { rerender } = await render(<NotificationTaps />);
+    await tap(reminder);
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    mockPathname = '/';
+    await rerender(<NotificationTaps />);
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+  });
 });
 
 describe('while the app is locked', () => {

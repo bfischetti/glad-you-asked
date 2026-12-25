@@ -49,6 +49,43 @@ export function formatLocalDate(value: string, ctx: FormatContext): string {
   return dayMonth(noonUtc, ctx.locale, 'UTC', y !== thisYear);
 }
 
+/** A day and month that come round every year, as "14 March" / "March 14". */
+export function formatDayMonth(
+  { month, day }: { readonly month: number; readonly day: number },
+  ctx: FormatContext,
+): string {
+  // In a leap year, so that 29 February is a day too.
+  return inUtc({ day: 'numeric', month: 'long' }, ctx, 2024, month, day);
+}
+
+/** "February", or "February 1990". */
+export function formatMonth(month: number, year: number | null, ctx: FormatContext): string {
+  return year === null
+    ? inUtc({ month: 'long' }, ctx, 2024, month)
+    : inUtc({ month: 'long', year: 'numeric' }, ctx, year, month);
+}
+
+/** The twelve months: "Jan" to read, "January" to say. */
+export function monthNames(ctx: FormatContext): { short: string; long: string }[] {
+  return Array.from({ length: 12 }, (_, index) => ({
+    short: inUtc({ month: 'short' }, ctx, 2024, index + 1),
+    long: inUtc({ month: 'long' }, ctx, 2024, index + 1),
+  }));
+}
+
+/** Noon UTC formatted in UTC: the calendar date can't shift with time zones. */
+function inUtc(
+  options: Intl.DateTimeFormatOptions,
+  { locale }: FormatContext,
+  year: number,
+  month: number,
+  day = 1,
+): string {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day, 12)),
+  );
+}
+
 /** The local day of an instant (e.g. a Bullet's done_at) as "3 Jan", year only if not this year. */
 export function formatDate(instant: Date, ctx: FormatContext): string {
   const withYear = yearIn(instant, ctx.timeZone) !== yearIn(ctx.now ?? new Date(), ctx.timeZone);

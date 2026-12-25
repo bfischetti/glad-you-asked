@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { markNotificationPermissionAsked, wasNotificationPermissionAsked } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
 
-import { ensureChannel } from './channel';
+import { ensureChannels } from './channel';
 
 /** `notAsked`: the owner hasn't been asked yet, so nothing is wrong. */
 export type ReminderPermission = 'on' | 'off' | 'notAsked';
@@ -24,7 +24,7 @@ export async function askReminderPermissionOnce(db: SqlDatabase): Promise<boolea
   const permission = await getReminderPermission(db);
   if (permission !== 'notAsked') return permission === 'on';
   // Android 13 and later show the question only if the app has a channel.
-  await ensureChannel();
+  await ensureChannels();
   const { granted } = await Notifications.requestPermissionsAsync({
     ios: { allowAlert: true, allowSound: true, allowBadge: false },
   });

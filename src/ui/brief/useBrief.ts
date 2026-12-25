@@ -1,5 +1,6 @@
 import { listBriefNotes } from '@/db/brief';
 import { getFriend, type FriendListItem } from '@/db/friends';
+import { listImportantDates, type ImportantDate } from '@/db/importantDates';
 import { listRelations, type Relation } from '@/db/relations';
 import type { BriefNote } from '@/domain/brief';
 
@@ -8,6 +9,7 @@ import { useTickableNotes, type NotesSource } from './useTickableNotes';
 interface BriefData {
   friend: FriendListItem;
   notes: BriefNote[];
+  importantDates: ImportantDate[];
   relations: Relation[];
 }
 
@@ -18,6 +20,7 @@ const source: NotesSource<BriefData> = {
       friend && {
         friend,
         notes: await listBriefNotes(db, friendId),
+        importantDates: await listImportantDates(db, friendId),
         relations: await listRelations(db, friendId),
       }
     );

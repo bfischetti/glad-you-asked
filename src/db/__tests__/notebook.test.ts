@@ -18,6 +18,7 @@ import type { RepoDeps } from '../deps';
 import { addFriend, archiveFriend } from '../friends';
 import { createMeetup } from '../meetups';
 import { migrations } from '../migrations';
+import { addImportantDate } from '../importantDates';
 import { exportNotebook, restoreNotebook, SCHEMA_VERSION } from '../notebook';
 import { getNote, saveMeetupNote, saveStandaloneNote } from '../notes';
 import { addRelation } from '../relations';
@@ -67,6 +68,18 @@ async function fullNotebook() {
   await archiveFriend(db, ana, deps);
   await addRelation(db, zoe, { name: 'Mum', relation: 'mother', note: 'Lives in "Rome"' }, deps);
   await addRelation(db, zoe, { name: 'Rex', relation: '', note: '' }, deps);
+  await addImportantDate(
+    db,
+    zoe,
+    { kind: 'birthday', label: null, month: 2, day: 29, year: 1992 },
+    deps,
+  );
+  await addImportantDate(
+    db,
+    ana,
+    { kind: 'other', label: 'New job', month: 9, day: 2, year: null },
+    deps,
+  );
   const meetupId = await createMeetup(
     db,
     { startsAt: new Date(2026, 11, 23, 12), place: 'Bar Lucía', friendIds: [zoe, ana] },
@@ -167,19 +180,30 @@ it('goes back to an earlier Snapshot of the same notebook', async () => {
   expect(dump(raw)).toMatchObject({ ...before, scheduled_notification: [] });
 });
 
-it('restores a Snapshot from before v4, with its Situations as plain Bullets', async () => {
+it('restores a Snapshot of v3: Situations as plain Bullets, and no Important dates', async () => {
   const { db } = await fullNotebook();
-  const { tables } = await exportNotebook(db);
+  const { important_date: _, ...tables } = (await exportNotebook(db)).tables;
   const old = tables.bullet.map((row) =>
     row.text === 'Jazz'
       ? { ...row, text: 'Moving #situation', kind: 'situation', state: 'open' }
       : row,
   );
-  const payload = { schemaVersion: 3, tables: { ...tables, bullet: old } };
+  // Only as JSON: today's type has every table.
+  const file = encodeSnapshot({
+    payload: new TextEncoder().encode(
+      JSON.stringify({ schemaVersion: 3, tables: { ...tables, bullet: old } }),
+    ),
+    createdAt: new Date(),
+    schemaVersion: 3,
+    appVersion: '1.0.0',
+  });
 
   const phone = await emptyNotebook();
-  await restoreNotebook(phone.db, throughFile(payload));
-  const bullets = (await exportNotebook(phone.db)).tables.bullet;
+  await restoreNotebook(phone.db, decodePayload(decodeSnapshot(file).payload, SCHEMA_VERSION));
+  const restored = (await exportNotebook(phone.db)).tables;
+  // There were none before v5.
+  expect(restored.important_date).toEqual([]);
+  const bullets = restored.bullet;
   expect(bullets.find(({ text }) => text === 'Moving #situation')).toMatchObject({
     kind: null,
     state: null,

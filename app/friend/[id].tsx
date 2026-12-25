@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -19,21 +20,25 @@ import {
   type OpenItem,
   type ShownNote,
 } from '@/domain/brief';
+import type { ImportantDate } from '@/db/importantDates';
 import type { Relation } from '@/db/relations';
+import { orderDates } from '@/domain/importantDate';
 import { toLocalDate, type LocalDate } from '@/domain/localDate';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { formatLocalDate } from '@/i18n/format';
-import { friendDetail, openItemDetail } from '@/i18n/labels';
+import { friendDetail, importantDateLabel, openItemDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { CheckboxRow } from '@/ui/brief/CheckboxRow';
+import { ImportantDateRow } from '@/ui/brief/ImportantDateRow';
 import { RelationRow } from '@/ui/brief/RelationRow';
 import { NoteCard } from '@/ui/brief/NoteCard';
 import { TagFilter } from '@/ui/brief/TagFilter';
 import { useBrief } from '@/ui/brief/useBrief';
 import { withLingering } from '@/ui/brief/useTickableNotes';
 import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
+import { importantDateRoute } from '@/ui/dates/dateRoute';
 import type { MenuItem } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { HeaderMenu } from '@/ui/HeaderMenu';
@@ -62,14 +67,22 @@ const BACK_TITLES: Record<BriefOrigin | 'home', () => string | undefined> = {
 const HIGHLIGHT_MS = 2000;
 
 /**
- * The Brief (docs/design/screens/04): open Follow-ups, Relations, recent Notes.
+ * The Brief (docs/design/screens/04): open Follow-ups, Important dates, Relations, recent
+ * Notes.
  */
 export default function BriefScreen() {
   const {
     id,
     name: passedName,
     from,
-  } = useLocalSearchParams<{ id: string; name?: string; from?: BriefOrigin }>();
+    scrollToDates,
+  } = useLocalSearchParams<{
+    id: string;
+    name?: string;
+    from?: BriefOrigin;
+    /** See `briefDatesRoute`. */
+    scrollToDates?: string;
+  }>();
   const router = useRouter();
   const theme = useTheme();
   const headerOptions = useHeaderOptions();
@@ -159,6 +172,10 @@ export default function BriefScreen() {
           loading={problem === null}
           friendName={name}
           notes={data?.notes ?? null}
+          importantDates={data?.importantDates ?? []}
+          scrollToDates={scrollToDates}
+          onAddDate={() => router.push(importantDateRoute(id))}
+          onEditDate={(dateId) => router.push(importantDateRoute(id, dateId))}
           relations={data?.relations ?? []}
           onAddRelation={() => router.push(relationRoute(id))}
           onEditRelation={(relationId) => router.push(relationRoute(id, relationId))}
@@ -187,6 +204,11 @@ interface BriefBodyProps {
   loading: boolean;
   friendName: string;
   notes: BriefNote[] | null;
+  importantDates: readonly ImportantDate[];
+  /** Each new value scrolls to the Important dates once. */
+  scrollToDates: string | undefined;
+  onAddDate: () => void;
+  onEditDate: (dateId: string) => void;
   relations: readonly Relation[];
   onAddRelation: () => void;
   onEditRelation: (relationId: string) => void;
@@ -202,6 +224,10 @@ function BriefBody({
   loading,
   friendName,
   notes,
+  importantDates,
+  scrollToDates,
+  onAddDate,
+  onEditDate,
   relations,
   onAddRelation,
   onEditRelation,
@@ -222,6 +248,18 @@ function BriefBody({
   const noteTops = useRef(new Map<string, number>());
   /** A Note to scroll to as soon as it has been laid out. */
   const scrollTarget = useRef<string | null>(null);
+  /** Where the Important dates are; null until both they and all of the content are laid out. */
+  const datesTop = useRef<number | null>(null);
+  const hasSize = useRef(false);
+  const scrolledToDates = useRef<string | undefined>(undefined);
+
+  const revealDates = useCallback(() => {
+    if (scrollToDates === scrolledToDates.current) return;
+    if (datesTop.current === null || !hasSize.current) return;
+    scrolledToDates.current = scrollToDates;
+    scroll.current?.scrollTo({ y: datesTop.current, animated: true });
+  }, [scrollToDates]);
+  useEffect(revealDates, [revealDates]);
 
   useEffect(() => {
     if (highlighted === null) return;
@@ -237,6 +275,11 @@ function BriefBody({
         today,
       }),
     [notes, lingering, today],
+  );
+
+  const dates = useMemo(
+    () => orderDates(importantDates, today, importantDateLabel),
+    [importantDates, today],
   );
 
   const { shown, hasMore } = useMemo(() => notesUpTo(notes ?? [], pages, tag), [notes, pages, tag]);
@@ -287,7 +330,12 @@ function BriefBody({
   return (
     <ScrollView
       ref={scroll}
+      testID="brief-scroll"
       style={styles.fill}
+      onContentSizeChange={() => {
+        hasSize.current = true;
+        revealDates();
+      }}
       contentContainerStyle={{
         flexGrow: 1,
         paddingHorizontal: theme.size.screenPadding,
@@ -311,6 +359,39 @@ function BriefBody({
             empty={t('brief.followupsEmpty')}
             renderItem={openRow}
           />
+          <View
+            testID="brief-dates"
+            onLayout={(e) => {
+              datesTop.current = e.nativeEvent.layout.y;
+              revealDates();
+            }}
+          >
+            <SectionHeading
+              testID="heading-dates"
+              icon="calendar-number-outline"
+              title={t('dates.title')}
+              action={
+                <TextButton
+                  testID="brief-add-date"
+                  label={t('dates.add')}
+                  accessibilityLabel={t('dates.addA11y')}
+                  onPress={onAddDate}
+                />
+              }
+            />
+            {dates.length === 0 ? (
+              <AppText color="textSecondary">{t('dates.empty', { name: friendName })}</AppText>
+            ) : null}
+            {dates.map((date, index) => (
+              <ImportantDateRow
+                key={date.id}
+                testID={`date-row-${index}`}
+                isFirst={index === 0}
+                date={date}
+                onPress={() => onEditDate(date.id)}
+              />
+            ))}
+          </View>
           <View testID="brief-relations">
             <SectionHeading
               testID="heading-relations"

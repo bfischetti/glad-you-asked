@@ -1,5 +1,9 @@
-import type { FormatContext } from '../format';
+import { formatDayMonth, monthNames, type FormatContext } from '../format';
 import {
+  badDayMessage,
+  badYearMessage,
+  dateReminderPreview,
+  importantDateDetails,
   backupWhen,
   reminderPreview,
   meetupTitle,
@@ -187,5 +191,50 @@ describe('backupWhen', () => {
       'yesterday at 14:32',
       '12 Dec at 14:32',
     ]);
+  });
+});
+
+describe('Important dates', () => {
+  const us: FormatContext = { ...ctx, locale: 'en-US', uses24hourClock: false };
+
+  it('says the day in the order of the locale, 29 February too', () => {
+    expect(formatDayMonth({ month: 3, day: 14 }, ctx)).toBe('14 March');
+    expect(formatDayMonth({ month: 2, day: 29 }, us)).toBe('February 29');
+    expect(monthNames(us)[0]).toEqual({ short: 'Jan', long: 'January' });
+    expect(monthNames(us)[11]).toEqual({ short: 'Dec', long: 'December' });
+  });
+
+  it.each([
+    [0, 35, ['today', 'turns 35']],
+    [1, null, ['tomorrow']],
+    [14, 1, ['in 14 days', 'turns 1']],
+    [15, 35, ['turns 35']],
+    [15, null, []],
+  ])('says how soon from 14 days before: %i days, %p', (daysUntil, count, expected) => {
+    const birthday = { kind: 'birthday', label: null, next: '2027-01-01' } as const;
+    expect(importantDateDetails({ ...birthday, daysUntil, count })).toEqual(expected);
+  });
+
+  it('counts years for any other than a Birthday', () => {
+    const job = { kind: 'other', label: 'New job', next: '2027-01-01', daysUntil: 20 } as const;
+    expect(importantDateDetails({ ...job, count: 1 })).toEqual(['1 year']);
+    expect(importantDateDetails({ ...job, count: 5 })).toEqual(['5 years']);
+  });
+
+  it('says when the reminder comes, and where 29 February goes', () => {
+    expect(dateReminderPreview({ month: 3, day: 14 }, { ...ctx, timeZone: undefined })).toBe(
+      '14 March · Reminder at 09:00 on the day, every year',
+    );
+    expect(dateReminderPreview({ month: 2, day: 29 }, { ...us, timeZone: undefined })).toBe(
+      "February 29 · Reminder at 9:00 AM on the day, every year\nIn years without February 29, it's on February 28.",
+    );
+  });
+
+  it('explains mistakes', () => {
+    expect(badDayMessage({ month: 4, year: null, days: 30 }, ctx)).toBe('April has 30 days.');
+    expect(badDayMessage({ month: 2, year: 1990, days: 28 }, ctx)).toBe(
+      'February 1990 has 28 days.',
+    );
+    expect(badYearMessage({ min: 1900, max: 2026 })).toBe('Enter a year from 1900 to 2026.');
   });
 });

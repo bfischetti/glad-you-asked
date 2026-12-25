@@ -12,6 +12,7 @@ import {
   renameFriend,
   unarchiveFriend,
 } from '../friends';
+import { addImportantDate } from '../importantDates';
 import { createMeetup, listUpcomingMeetups } from '../meetups';
 import { listMeetupNotes, saveMeetupNote, saveStandaloneNote } from '../notes';
 import { addRelation, listRelations } from '../relations';
@@ -131,8 +132,28 @@ describe('deleteFriend', () => {
 
   it('says how many Notes and upcoming Meetups it affects', async () => {
     const { db, at, martin, lucia } = await withMeetups();
-    expect(await countBeforeDelete(db, martin, at)).toEqual({ notes: 2, upcomingMeetups: 2 });
-    expect(await countBeforeDelete(db, lucia, at)).toEqual({ notes: 1, upcomingMeetups: 2 });
+    await addImportantDate(
+      db,
+      martin,
+      {
+        kind: 'birthday',
+        label: null,
+        month: 3,
+        day: 14,
+        year: null,
+      },
+      at,
+    );
+    expect(await countBeforeDelete(db, martin, at)).toEqual({
+      notes: 2,
+      importantDates: 1,
+      upcomingMeetups: 2,
+    });
+    expect(await countBeforeDelete(db, lucia, at)).toEqual({
+      notes: 1,
+      importantDates: 0,
+      upcomingMeetups: 2,
+    });
   });
 
   it('removes everything about them, and nothing about anyone else', async () => {

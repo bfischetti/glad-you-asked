@@ -67,7 +67,8 @@ EXPO_PUBLIC_PRETEND_CLOUD=ok npx expo start --port <port> --clear
 In a dev build, this link makes the real notification of the earliest planned Meetup fire after
 some seconds. Use `kind=before` or `kind=after`. Then leave the app open, send it to the
 background or kill it, and tap the notification. For `kind=after` the Meetup must be today: one
-moved to a later day has nothing to remember yet. Release builds just go Home.
+moved to a later day has nothing to remember yet. `kind=date` fires the reminder of the next
+Important date; opening the app again puts it back on its own day. Release builds just go Home.
 
 ```sh
 xcrun simctl openurl booted 'gladyouasked://dev/notify?kind=before&seconds=10'

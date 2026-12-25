@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { FriendsImportantDate } from '@/db/importantDates';
 import type { Meetup } from '@/db/meetups';
+import type { ComingDate, Upcoming } from '@/domain/importantDate';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
+import { UpcomingDateRow } from '@/ui/dates/UpcomingDateRow';
 import { RowSeparator } from '@/ui/FriendRow';
 import { TextButton } from '@/ui/TextButton';
 
@@ -15,26 +18,29 @@ const SHOWN_FOLDED = 5;
 
 interface UpcomingSectionProps {
   /** Soonest first. */
-  meetups: readonly Meetup[];
+  items: readonly Upcoming<Meetup, FriendsImportantDate & ComingDate>[];
   now: Date;
   onPlan: () => void;
   onOpen: (meetup: Meetup) => void;
+  onOpenDate: (date: FriendsImportantDate) => void;
   onEdit: (meetup: Meetup) => void;
   onDelete: (meetup: Meetup) => void;
 }
 
-/** The Meetups ahead, at the top of Home. */
+/** The Meetups and Important dates ahead, at the top of Home. */
 export function UpcomingSection({
-  meetups,
+  items,
   now,
   onPlan,
   onOpen,
+  onOpenDate,
   onEdit,
   onDelete,
 }: UpcomingSectionProps) {
   const theme = useTheme();
   const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? meetups : meetups.slice(0, SHOWN_FOLDED);
+  const shown = showAll ? items : items.slice(0, SHOWN_FOLDED);
+  const dates = items.filter((item) => 'date' in item);
   return (
     <View style={{ paddingHorizontal: theme.size.screenPadding, paddingTop: theme.space.lg }}>
       <View testID="heading-upcoming" style={[styles.heading, { columnGap: theme.space.sm }]}>
@@ -51,22 +57,31 @@ export function UpcomingSection({
       <View
         style={[styles.card, { borderRadius: theme.radius.md, borderColor: theme.colors.border }]}
       >
-        {shown.map((meetup, index) => (
-          <View key={meetup.id}>
+        {shown.map((item, index) => (
+          <View key={'date' in item ? item.date.id : item.meetup.id}>
             {index > 0 ? <RowSeparator /> : null}
-            <UpcomingRow
-              meetup={meetup}
-              now={now}
-              onPress={() => onOpen(meetup)}
-              onEdit={() => onEdit(meetup)}
-              onDelete={() => onDelete(meetup)}
-            />
+            {'date' in item ? (
+              <UpcomingDateRow
+                testID={`upcoming-date-${dates.indexOf(item)}`}
+                date={item.date}
+                now={now}
+                onPress={() => onOpenDate(item.date)}
+              />
+            ) : (
+              <UpcomingRow
+                meetup={item.meetup}
+                now={now}
+                onPress={() => onOpen(item.meetup)}
+                onEdit={() => onEdit(item.meetup)}
+                onDelete={() => onDelete(item.meetup)}
+              />
+            )}
           </View>
         ))}
       </View>
-      {shown.length < meetups.length ? (
+      {shown.length < items.length ? (
         <TextButton
-          label={t('home.showAllUpcoming', { count: meetups.length })}
+          label={t('home.showAllUpcoming', { count: items.length })}
           onPress={() => setShowAll(true)}
         />
       ) : null}

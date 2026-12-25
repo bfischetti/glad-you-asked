@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 
 import { archiveFriend, unarchiveFriend } from '@/db/friends';
 import { t } from '@/i18n';
+import { friendUnarchived, refreshDateReminders } from '@/notifications/reminders';
 
 import { useSnackbar } from './SnackbarHost';
 
@@ -33,11 +34,13 @@ export function useArchiveFriend() {
   const save = async (friendId: string, archived: boolean): Promise<boolean> => {
     try {
       await (archived ? archiveFriend(db, friendId) : unarchiveFriend(db, friendId));
-      return true;
     } catch {
       showSnackbar(t('snackbar.updateFailed'));
       return false;
     }
+    // Saved either way; what fails here is tried again when the app next opens.
+    (archived ? refreshDateReminders(db) : friendUnarchived(db, friendId)).catch(() => {});
+    return true;
   };
   const saveAndTell = async (friendId: string, archived: boolean): Promise<boolean> => {
     const saved = await save(friendId, archived);

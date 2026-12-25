@@ -1,9 +1,18 @@
 import type { t } from '@/i18n';
 
+import type { ImportantDateKind } from './importantDate';
+
 /** What a tap needs to open the right screen. */
-export interface NotificationData {
+export type NotificationData = MeetupNotificationData | DateNotificationData;
+
+export interface MeetupNotificationData {
   readonly kind: 'before' | 'after';
   readonly meetupId: string;
+}
+
+export interface DateNotificationData {
+  readonly kind: 'date';
+  readonly friendId: string;
 }
 
 export interface NotificationContent {
@@ -56,6 +65,24 @@ export function afterNotification(
   return {
     body: translate('notif.after', { names: joinNames(names, translate) }),
     data: { kind: 'after', meetupId },
+  };
+}
+
+/**
+ * The reminder of an Important date. It says "birthday" for a Birthday only: the label of any other
+ * is what the owner wrote, so it must not come in here.
+ */
+export function dateNotification(
+  {
+    friendId,
+    name,
+    kind,
+  }: { readonly friendId: string; readonly name: string; readonly kind: ImportantDateKind },
+  translate: Translator,
+): NotificationContent {
+  return {
+    body: translate(kind === 'birthday' ? 'notif.birthday' : 'notif.importantDate', { name }),
+    data: { kind: 'date', friendId },
   };
 }
 
