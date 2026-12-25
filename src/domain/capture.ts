@@ -12,7 +12,8 @@ export interface BulletToSave {
 
 /**
  * The Bullets to store from what the owner typed: empty ones dropped, the rest trimmed,
- * numbered in order, with their Tags read from the text and Follow-ups Open. An empty result means there is no Note to save (it counts as a skip).
+ * numbered in order, with their Tags read from the text and Follow-ups Open. An empty
+ * result means there is no Note to save (it counts as a skip).
  */
 export function bulletsToSave(texts: readonly string[]): BulletToSave[] {
   return texts

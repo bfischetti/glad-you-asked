@@ -78,7 +78,7 @@ export async function setAppLock(db: SqlDatabase, on: boolean): Promise<void> {
 
 const FIRST_LAUNCH_KEY = 'first_launch_done';
 
-/** Whether the owner chose to start fresh or restored a notebook. */
+/** Whether the owner tapped "Get started" on the welcome screen, or had a notebook before it. */
 export async function isFirstLaunchDone(db: SqlDatabase): Promise<boolean> {
   return (await read(db, FIRST_LAUNCH_KEY)) === 'yes';
 }

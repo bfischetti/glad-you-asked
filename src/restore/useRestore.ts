@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { isPhraseInUse, restoreSnapshot } from '@/backup/backups';
 import { offeredCloud, type CloudPlace } from '@/backup/cloud';
@@ -25,7 +25,6 @@ import {
   type RecoveryPhraseProblem,
 } from '@/domain/recoveryPhrase';
 import { SnapshotError, type SnapshotHeader } from '@/domain/snapshot';
-import { finishFirstLaunch, useIsFirstLaunch } from '@/firstLaunch';
 import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { backupWhen } from '@/i18n/labels';
@@ -54,7 +53,6 @@ export function useRestore() {
   const db = useSQLiteContext();
   const router = useRouter();
   const showSnackbar = useSnackbar();
-  const isFirstLaunch = useIsFirstLaunch();
   const [working, setWorking] = useState<Working | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [encrypted, setEncrypted] = useState<{
@@ -126,11 +124,7 @@ export function useRestore() {
     AccessibilityInfo.announceForAccessibility(t('restore.restoring'));
     const backedUp = await restoreSnapshot(db, localBackupTarget, { payload, phrase, place });
     // The notebook is restored from here on, so nothing below may report a failure.
-    await finishFirstLaunch(db).catch(() => {});
     router.dismissTo('/');
-    // A new Home, not the one that was the first launch screen: there the large title stays small,
-    // as its header came on while this covered it.
-    if (isFirstLaunch && Platform.OS === 'ios') router.replace('/');
     haptic('success');
     showSnackbar(
       t(
@@ -273,7 +267,7 @@ export function useRestore() {
 
   /** Leaves from either step, to where it was opened. */
   const close = () => {
-    if (!locked.current) router.dismissTo(isFirstLaunch ? '/' : '/settings/backup');
+    if (!locked.current) router.dismissTo('/settings/backup');
   };
 
   return {

@@ -31,18 +31,16 @@ type Load =
   | { status: 'failed' }
   | { status: 'ready'; friends: FriendListItem[]; meetups: Meetup[]; now: Date };
 
-/** Home, or the first launch screen in its place until the owner starts fresh or restores. */
+/** Home, or the welcome screen in its place until the owner gets started. */
 export default function IndexScreen() {
   const db = useSQLiteContext();
-  const router = useRouter();
   if (!useIsFirstLaunch()) return <HomeScreen />;
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <Welcome
-        // If it can't be stored, the question comes back next time while the notebook is empty.
+        // If it can't be stored, this screen comes back next time while the notebook is empty.
         onStart={() => void finishFirstLaunch(db).catch(() => {})}
-        onRestore={() => router.navigate('/restore')}
       />
     </>
   );
