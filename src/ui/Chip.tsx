@@ -14,19 +14,29 @@ interface ChipProps {
   selected: boolean;
   colors: { fill: keyof ColorTokens; text: keyof ColorTokens };
   onPress: () => void;
+  /** One of a single choice, inside a `radiogroup`. */
+  isRadio?: boolean;
   testID?: string;
 }
 
 /** A pill to pick something with (DESIGN §9 Chips). */
-export function Chip({ label, accessibilityLabel, selected, colors, onPress, testID }: ChipProps) {
+export function Chip({
+  label,
+  accessibilityLabel,
+  selected,
+  colors,
+  onPress,
+  isRadio = false,
+  testID,
+}: ChipProps) {
   const theme = useTheme();
   const hitSlop = (theme.size.minTapTarget - theme.size.chipHeight) / 2;
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
+      accessibilityRole={isRadio ? 'radio' : 'button'}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected }}
+      accessibilityState={isRadio ? { checked: selected } : { selected }}
       onPress={() => {
         if (!selected) haptic('selection');
         onPress();

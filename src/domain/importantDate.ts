@@ -1,4 +1,4 @@
-import { daysBetween, type LocalDate } from './localDate';
+import { daysBetween, toLocalDate, type LocalDate } from './localDate';
 import { MORNING_HOUR } from './notificationTiming';
 
 /** A Birthday is stored as a kind, not as the English word, so that it can be translated. */
@@ -77,6 +77,34 @@ export function orderDates<D extends YearlyDate>(
   return dates
     .map((date) => ({ ...date, ...comingDate(date, today) }))
     .sort((a, b) => a.daysUntil - b.daysUntil || labelOf(a).localeCompare(labelOf(b)));
+}
+
+export type Upcoming<M, D> = { readonly meetup: M } | { readonly date: D };
+
+/**
+ * What is ahead on Home: Meetups, and Important dates from two weeks before. By day; on the same
+ * day dates come first, by the Friend's name.
+ */
+export function upcomingOnHome<
+  M extends { readonly startsAt: Date },
+  D extends YearlyDate & { readonly friend: { readonly name: string } },
+>(
+  /** Soonest first. */
+  meetups: readonly M[],
+  dates: readonly D[],
+  now: Date,
+): Upcoming<M, D & ComingDate>[] {
+  const soon = orderDates(dates, toLocalDate(now), ({ friend }) => friend.name)
+    .filter(({ daysUntil }) => daysUntil <= SOON_DAYS)
+    .map((date) => ({ day: date.next, order: 0, item: { date } }));
+  const planned = meetups.map((meetup) => ({
+    day: toLocalDate(meetup.startsAt),
+    order: 1,
+    item: { meetup },
+  }));
+  return [...soon, ...planned]
+    .sort((a, b) => (a.day === b.day ? a.order - b.order : a.day < b.day ? -1 : 1))
+    .map(({ item }) => item);
 }
 
 /** How the phone is told: every year, or at one moment. */

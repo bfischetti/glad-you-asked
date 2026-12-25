@@ -23,8 +23,13 @@ jest.mock('react-native-safe-area-context', () => {
   return mock;
 });
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
-jest.mock('@/notifications/reminders', () => ({ cancelReminders: jest.fn() }));
+jest.mock('@/notifications/reminders', () => ({
+  cancelReminders: jest.fn(),
+  friendUnarchived: jest.fn(async () => {}),
+  refreshDateReminders: jest.fn(async () => {}),
+}));
 jest.mock('@/db/meetups', () => ({ listUpcomingMeetups: async () => [] }));
+jest.mock('@/db/importantDates', () => ({ listActiveImportantDates: async () => [] }));
 jest.mock('@/db/friends', () => ({
   listFriends: jest.fn(),
   archiveFriend: jest.fn(),

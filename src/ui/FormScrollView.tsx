@@ -1,12 +1,13 @@
 import {
   createContext,
   useCallback,
+  useContext,
   useMemo,
   useRef,
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/useTheme';
 
@@ -36,7 +37,7 @@ interface FormScroll {
 export const FormScrollContext = createContext<FormScroll | null>(null);
 
 /**
- * Scrolls a form of `TextField`s, which must be its direct children, and keeps the one being
+ * Scrolls a form of `TextField`s, which must be its direct children or in a `FieldRow`, and keeps the one being
  * typed in above the keyboard. Goes inside a `KeyboardFrame`. Android scrolls by itself.
  */
 export function FormScrollView({
@@ -107,4 +108,50 @@ export function FormScrollView({
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+/** `TextField`s side by side in a `FormScrollView`, sharing the width. */
+export function FieldRow({ children }: { children: readonly ReactNode[] }) {
+  const theme = useTheme();
+  const form = useContext(FormScrollContext);
+  const rowTop = useRef(0);
+  const inRow = useMemo<FormScroll | null>(() => {
+    if (!form) return null;
+    /** The form tells fields apart by their function, so each needs the same one every time. */
+    const measures = new Map<Measure, Measure>();
+    const inForm = (field: Measure): Measure => {
+      const known = measures.get(field);
+      if (known) return known;
+      const measure = () => {
+        const position = field();
+        return { ...position, top: rowTop.current + position.top };
+      };
+      measures.set(field, measure);
+      return measure;
+    };
+    return {
+      onFocus: (field) => form.onFocus(inForm(field)),
+      onBlur: (field) => form.onBlur(inForm(field)),
+      onChange: (field) => form.onChange(inForm(field)),
+    };
+  }, [form]);
+  return (
+    <FormScrollContext value={inRow}>
+      <View
+        style={[styles.row, { gap: theme.space.lg }]}
+        onLayout={({ nativeEvent }) => {
+          rowTop.current = nativeEvent.layout.y;
+        }}
+      >
+        {children.map((field, index) => (
+          <View key={index} style={styles.fill}>
+            {field}
+          </View>
+        ))}
+      </View>
+    </FormScrollContext>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  row: { flexDirection: 'row' },
+});

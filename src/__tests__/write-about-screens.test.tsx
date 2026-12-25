@@ -5,6 +5,7 @@ import CaptureScreen from '../../app/capture';
 import { noteSaved } from '@/backup/noteSaved';
 import WriteAboutScreen from '../../app/write';
 import { addFriend, getFriend, listFriends, unarchiveFriend } from '@/db/friends';
+import { friendUnarchived } from '@/notifications/reminders';
 import { saveStandaloneNote } from '@/db/notes';
 import { listTagUses } from '@/db/tags';
 import { toLocalDate } from '@/domain/localDate';
@@ -30,6 +31,10 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 }));
 jest.mock('@/i18n/device', () => ({
   deviceFormatContext: () => ({ locale: 'en-GB', uses24hourClock: true }),
+}));
+jest.mock('@/notifications/reminders', () => ({
+  friendUnarchived: jest.fn(async () => {}),
+  refreshDateReminders: jest.fn(async () => {}),
 }));
 jest.mock('@/db/friends', () => ({
   listFriends: jest.fn(),
@@ -181,6 +186,7 @@ describe('Write about…', () => {
     await fireEvent.press(await screen.findByText('“Lucía” is archived · Unarchive'));
     expect(await screen.findByLabelText('Remove Lucía')).toBeOnTheScreen();
     expect(unarchiveFriend).toHaveBeenCalledWith(expect.anything(), 'f-lucia');
+    expect(friendUnarchived).toHaveBeenCalledWith(expect.anything(), 'f-lucia');
     expect(screen.getByLabelText(/^Lucía, .*, picked$/)).toBeOnTheScreen();
   });
 

@@ -11,10 +11,11 @@ import {
   unarchiveFriend,
   type FriendListItem,
 } from '@/db/friends';
+import { listImportantDates, type ImportantDate } from '@/db/importantDates';
 import { deleteNote } from '@/db/notes';
 import { listRelations } from '@/db/relations';
 import type { BriefBullet, BriefNote } from '@/domain/brief';
-import { friendDeleted } from '@/notifications/reminders';
+import { friendDeleted, friendUnarchived, refreshDateReminders } from '@/notifications/reminders';
 import { haptic } from '@/ui/haptics';
 import { SnackbarHost, useSnackbar } from '@/ui/SnackbarHost';
 
@@ -61,7 +62,12 @@ jest.mock('@/db/friends', () => ({
   countBeforeDelete: jest.fn(),
   deleteFriend: jest.fn(),
 }));
-jest.mock('@/notifications/reminders', () => ({ friendDeleted: jest.fn() }));
+jest.mock('@/notifications/reminders', () => ({
+  friendDeleted: jest.fn(),
+  friendUnarchived: jest.fn(async () => {}),
+  refreshDateReminders: jest.fn(async () => {}),
+}));
+jest.mock('@/db/importantDates', () => ({ listImportantDates: jest.fn(async () => []) }));
 jest.mock('@/db/relations', () => ({ listRelations: jest.fn(async () => []) }));
 jest.mock('@/db/notes', () => ({ deleteNote: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
@@ -125,6 +131,7 @@ describe('Brief', () => {
     expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
       'Martín',
       'Follow-ups',
+      'Important dates',
       'Relations',
       'Notes',
     ]);
@@ -485,6 +492,7 @@ describe("the Friend's menu", () => {
     await openBrief([]);
     expect(await choose('Archive')).toEqual(['Rename', 'Archive', 'Delete', 'Cancel']);
     expect(archiveFriend).toHaveBeenCalledWith(mockDb, 'f-1');
+    expect(refreshDateReminders).toHaveBeenCalledWith(mockDb);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
     expect(screen.getByText('Martín archived')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Undo'));
@@ -496,6 +504,7 @@ describe("the Friend's menu", () => {
     await openBrief([]);
     await choose('Archive');
     expect(screen.getByText("Couldn't update. Try again.")).toBeOnTheScreen();
+    expect(refreshDateReminders).not.toHaveBeenCalled();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 
@@ -503,6 +512,7 @@ describe("the Friend's menu", () => {
     await openBrief([], { ...martin, archived: true });
     jest.mocked(getFriend).mockResolvedValue(martin);
     expect(await choose('Unarchive')).toEqual(['Rename', 'Unarchive', 'Delete', 'Cancel']);
+    expect(friendUnarchived).toHaveBeenCalledWith(mockDb, 'f-1');
     expect(screen.queryByText('Martín is archived.')).toBeNull();
     jest.mocked(getFriend).mockResolvedValue({ ...martin, archived: true });
     await fireEvent.press(screen.getByText('Undo'));
@@ -528,7 +538,9 @@ describe("the Friend's menu", () => {
     const meetups = { deletedMeetupIds: ['m-1'], keptMeetupIds: ['m-2'] };
     beforeEach(() => {
       alert.mockReset();
-      jest.mocked(countBeforeDelete).mockResolvedValue({ notes: 14, upcomingMeetups: 2 });
+      jest
+        .mocked(countBeforeDelete)
+        .mockResolvedValue({ notes: 14, importantDates: 0, upcomingMeetups: 2 });
       jest.mocked(deleteFriend).mockResolvedValue(meetups);
       jest.mocked(friendDeleted).mockResolvedValue();
     });
@@ -540,12 +552,19 @@ describe("the Friend's menu", () => {
         14,
         2,
         'Delete Martín and 14 notes?',
-        /^Their relations .+ undone\.\n.+ 2 upcoming meetups\.$/,
+        /^Their relations, important dates .+ undone\.\n.+ 2 upcoming meetups\.$/,
       ],
-      [1, 1, 'Delete Martín and 1 note?', /^Their relations .+ undone\.\n.+ 1 upcoming meetup\.$/],
+      [
+        1,
+        1,
+        'Delete Martín and 1 note?',
+        /^Their relations, important dates .+ undone\.\n.+ 1 upcoming meetup\.$/,
+      ],
       [0, 0, 'Delete Martín?', /^This can't be undone\.$/],
     ])('asks first, with %i Notes and %i Meetups', async (notes, upcomingMeetups, title, body) => {
-      jest.mocked(countBeforeDelete).mockResolvedValue({ notes, upcomingMeetups });
+      jest
+        .mocked(countBeforeDelete)
+        .mockResolvedValue({ notes, importantDates: 0, upcomingMeetups });
       await openBrief([]);
       await choose('Delete');
       expect(alert.mock.lastCall![0]).toBe(title);
@@ -553,6 +572,18 @@ describe("the Friend's menu", () => {
       await answer('Cancel');
       expect(deleteFriend).not.toHaveBeenCalled();
       expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it('says that Important dates go too, also without Notes', async () => {
+      jest
+        .mocked(countBeforeDelete)
+        .mockResolvedValue({ notes: 0, importantDates: 1, upcomingMeetups: 0 });
+      await openBrief([]);
+      await choose('Delete');
+      expect(alert.mock.lastCall!.slice(0, 2)).toEqual([
+        'Delete Martín?',
+        "Their relations, important dates and follow-ups go too. This can't be undone.",
+      ]);
     });
 
     it('deletes them, updates the notifications and goes Home', async () => {
@@ -688,7 +719,7 @@ describe('Relations', () => {
       'Bruno',
     ]);
     const headings = screen.getAllByRole('header').map((heading) => heading.props.children);
-    expect(headings.slice(-3)).toEqual(['Follow-ups', 'Relations', 'Notes']);
+    expect(headings.slice(-4)).toEqual(['Follow-ups', 'Important dates', 'Relations', 'Notes']);
     await fireEvent.press(section.getByText('Sofía · daughter'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({
       pathname: '/relation',
@@ -713,5 +744,82 @@ describe('Relations', () => {
       pathname: '/relation',
       params: { friendId: 'f-1' },
     });
+  });
+});
+
+describe('Important dates', () => {
+  const date = (id: string, extra: Partial<ImportantDate>): ImportantDate => {
+    const base = { id, kind: 'other', label: null, month: 3, day: 14, year: null } as const;
+    return { ...base, ...extra };
+  };
+  const day = (inDays: number) => {
+    const then = new Date();
+    then.setDate(then.getDate() + inDays);
+    return { month: then.getMonth() + 1, day: then.getDate(), year: then.getFullYear() - 28 };
+  };
+  const rows = () => screen.getAllByTestId(/^date-row-/).map((r) => r.props.accessibilityLabel);
+
+  it('invites to add one', async () => {
+    await openBrief([]);
+    expect(
+      screen.getByText(
+        "No important dates yet. Add Martín's birthday to get a reminder on the day.",
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add important date' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/important-date',
+      params: { friendId: 'f-1' },
+    });
+  });
+
+  it('lists them soonest first, and opens one to edit', async () => {
+    jest
+      .mocked(listImportantDates)
+      .mockResolvedValueOnce([
+        date('d-1', { label: 'Moved in', ...day(60) }),
+        date('d-2', { label: 'Exam', ...day(5), year: null }),
+        date('d-3', { kind: 'birthday', ...day(1) }),
+      ]);
+    await openBrief([]);
+    expect(rows()).toEqual([
+      expect.stringMatching(/^Birthday, \d+ \w+, tomorrow, turns 28$/),
+      expect.stringMatching(/^Exam, \d+ \w+, in 5 days$/),
+      expect.stringMatching(/^Moved in, \d+ \w+, 28 years$/),
+    ]);
+    expect(screen.getByText('tomorrow · turns 28')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('date-row-1'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/important-date',
+      params: { friendId: 'f-1', dateId: 'd-2' },
+    });
+  });
+
+  it('scrolls to them once when opened from a reminder, and again for the next', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    try {
+      const layOut = async () => {
+        await fireEvent(screen.getByTestId('brief-dates'), 'layout', {
+          nativeEvent: { layout: { y: 300 } },
+        });
+        await fireEvent(screen.getByTestId('brief-scroll'), 'contentSizeChange', 400, 900);
+      };
+      mockParams = { id: 'f-1', scrollToDates: '1' };
+      jest.mocked(getFriend).mockResolvedValue(martin);
+      jest.mocked(listBriefNotes).mockResolvedValue([]);
+      const { rerender } = await render(<BriefScreen />);
+      await screen.findByTestId('brief-dates');
+      expect(scrollTo).not.toHaveBeenCalled();
+      await layOut();
+      await layOut();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 300, animated: true });
+      mockParams = { id: 'f-1', scrollToDates: '2' };
+      await rerender(<BriefScreen />);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    } finally {
+      scrollTo.mockRestore();
+      mockParams = {};
+    }
   });
 });

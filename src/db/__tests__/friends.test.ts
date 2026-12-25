@@ -132,13 +132,18 @@ describe('deleteFriend', () => {
 
   it('says how many Notes and upcoming Meetups it affects', async () => {
     const { db, at, martin, lucia } = await withMeetups();
-    await addImportantDate(db, martin, {
-      kind: 'birthday',
-      label: null,
-      month: 3,
-      day: 14,
-      year: null,
-    });
+    await addImportantDate(
+      db,
+      martin,
+      {
+        kind: 'birthday',
+        label: null,
+        month: 3,
+        day: 14,
+        year: null,
+      },
+      at,
+    );
     expect(await countBeforeDelete(db, martin, at)).toEqual({
       notes: 2,
       importantDates: 1,

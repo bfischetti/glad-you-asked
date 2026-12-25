@@ -6,7 +6,9 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listFriends, type FriendListItem } from '@/db/friends';
+import { listActiveImportantDates, type FriendsImportantDate } from '@/db/importantDates';
 import { listUpcomingMeetups, type Meetup } from '@/db/meetups';
+import { upcomingOnHome } from '@/domain/importantDate';
 import { orderFriendsForHome } from '@/domain/lastInTouch';
 import { toLocalDate } from '@/domain/localDate';
 import { finishFirstLaunch, useIsFirstLaunch } from '@/firstLaunch';
@@ -14,6 +16,7 @@ import { t } from '@/i18n';
 import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
+import { briefDatesRoute } from '@/ui/briefRoute';
 import { everyMinute } from '@/ui/everyMinute';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
 import { UpcomingSection } from '@/ui/meetup/UpcomingSection';
@@ -29,7 +32,13 @@ import { Welcome } from '@/ui/Welcome';
 type Load =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; friends: FriendListItem[]; meetups: Meetup[]; now: Date };
+  | {
+      status: 'ready';
+      friends: FriendListItem[];
+      meetups: Meetup[];
+      dates: FriendsImportantDate[];
+      now: Date;
+    };
 
 /** Home, or the welcome screen in its place until the owner gets started. */
 export default function IndexScreen() {
@@ -47,7 +56,7 @@ export default function IndexScreen() {
 }
 
 /**
- * Home (docs/design/screens/01): upcoming Meetups, Friends by Last in touch, and "Write about…".
+ * Home (docs/design/screens/01): upcoming Meetups and Important dates, Friends by Last in touch, and "Write about…".
  */
 function HomeScreen() {
   const db = useSQLiteContext();
@@ -58,8 +67,8 @@ function HomeScreen() {
 
   const refresh = useCallback(() => {
     const now = new Date();
-    Promise.all([listFriends(db), listUpcomingMeetups(db)]).then(
-      ([friends, meetups]) => setLoad({ status: 'ready', friends, meetups, now }),
+    Promise.all([listFriends(db), listUpcomingMeetups(db), listActiveImportantDates(db)]).then(
+      ([friends, meetups, dates]) => setLoad({ status: 'ready', friends, meetups, dates, now }),
       () => setLoad({ status: 'failed' }),
     );
   }, [db]);
@@ -76,6 +85,11 @@ function HomeScreen() {
 
   const friends = useMemo(
     () => (load.status === 'ready' ? orderFriendsForHome(load.friends) : []),
+    [load],
+  );
+
+  const upcoming = useMemo(
+    () => (load.status === 'ready' ? upcomingOnHome(load.meetups, load.dates, load.now) : []),
     [load],
   );
 
@@ -127,7 +141,7 @@ function HomeScreen() {
           body={t('home.error.body')}
           action={{ label: t('common.tryAgain'), onPress: refresh }}
         />
-      ) : friends.length === 0 && load.meetups.length === 0 ? (
+      ) : friends.length === 0 && upcoming.length === 0 ? (
         <>
           <ScreenMessage
             title={t('home.empty.title')}
@@ -143,12 +157,13 @@ function HomeScreen() {
           keyExtractor={(friend) => friend.id}
           ListHeaderComponent={
             <>
-              {load.meetups.length > 0 ? (
+              {upcoming.length > 0 ? (
                 <UpcomingSection
-                  meetups={load.meetups}
+                  items={upcoming}
                   now={load.now}
                   onPlan={planMeetup}
                   onOpen={openMeetup}
+                  onOpenDate={({ friend }) => router.push(briefDatesRoute(friend))}
                   onEdit={editMeetup}
                   onDelete={(meetup) =>
                     void deleteMeetup(meetup.id).then((deleted) => deleted && refresh())
@@ -173,7 +188,7 @@ function HomeScreen() {
           ListFooterComponent={
             <>
               {showArchived}
-              {load.meetups.length === 0 ? (
+              {upcoming.length === 0 ? (
                 <TextButton
                   testID="plan-meetup"
                   icon="calendar-outline"

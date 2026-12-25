@@ -1,9 +1,18 @@
+import {
+  isLeapDay,
+  SOON_DAYS,
+  type ComingDate,
+  type DateProblems,
+  type DayAndMonth,
+  type ImportantDateKind,
+} from '@/domain/importantDate';
 import { lastInTouchBucket } from '@/domain/lastInTouch';
 import { daysBetween, toLocalDate, type LocalDate } from '@/domain/localDate';
 
 import {
   afterNotificationTime,
   beforeNotificationTime,
+  MORNING_HOUR,
   type AfterTiming,
   type BeforeTiming,
 } from '@/domain/notificationTiming';
@@ -11,7 +20,9 @@ import {
 import { t } from '.';
 import {
   formatDate,
+  formatDayMonth,
   formatLocalDate,
+  formatMonth,
   formatRelativeDay,
   formatTime,
   formatWeekdayDate,
@@ -77,6 +88,73 @@ export function upcomingDayLabel(startsAt: Date, now: Date, ctx: FormatContext):
   if (days <= 0) return t('common.today');
   if (days === 1) return t('common.tomorrow');
   return days < 7 ? formatWeekdayDay(startsAt, ctx) : formatDate(startsAt, { ...ctx, now });
+}
+
+interface LabelledDate {
+  readonly kind: ImportantDateKind;
+  readonly label: string | null;
+}
+
+/** "Birthday", or what the owner called it. */
+export function importantDateLabel({ kind, label }: LabelledDate): string {
+  return kind === 'birthday' ? t('dates.birthday') : (label ?? '');
+}
+
+/** "turns 35" for a Birthday, "5 years" for any other; null when unknown. */
+function yearsLabel({ kind, count }: LabelledDate & Pick<ComingDate, 'count'>): string | null {
+  if (count === null) return null;
+  return kind === 'birthday' ? t('dates.turns', { count }) : t('dates.years', { count });
+}
+
+/** An Important date's second line on the Brief: "in 5 days", "turns 35", both or neither. */
+export function importantDateDetails(date: LabelledDate & ComingDate): string[] {
+  const { daysUntil } = date;
+  const soon =
+    daysUntil > SOON_DAYS
+      ? null
+      : daysUntil === 0
+        ? t('dates.today')
+        : daysUntil === 1
+          ? t('dates.tomorrow')
+          : t('dates.inDays', { count: daysUntil });
+  return [soon, yearsLabel(date)].filter((part) => part !== null);
+}
+
+/** An Important date in Upcoming: whose, and then what and how many years. */
+export function upcomingDateLabels(
+  date: LabelledDate & ComingDate & { readonly friend: { readonly name: string } },
+): { title: string; details: string[] } {
+  const { name } = date.friend;
+  const years = yearsLabel(date);
+  const details = years === null ? [] : [years];
+  return date.kind === 'birthday'
+    ? { title: t('dates.birthdayOf', { name }), details }
+    : { title: name, details: [importantDateLabel(date), ...details] };
+}
+
+/** "14 March · Reminder at 09:00 on the day, every year", with a line more for 29 February. */
+export function dateReminderPreview(date: DayAndMonth, ctx: FormatContext): string {
+  const preview = t('dates.preview', {
+    date: formatDayMonth(date, ctx),
+    time: formatTime(new Date(2024, 0, 1, MORNING_HOUR), ctx),
+  });
+  if (!isLeapDay(date)) return preview;
+  const leapDay = formatDayMonth(date, ctx);
+  const dayBefore = formatDayMonth({ month: 2, day: 28 }, ctx);
+  return `${preview}\n${t('dates.previewLeapDay', { leapDay, dayBefore })}`;
+}
+
+/** "April has 30 days." */
+export function badDayMessage(
+  { month, year, days }: NonNullable<DateProblems['day']>,
+  ctx: FormatContext,
+): string {
+  return t('dates.badDay', { month: formatMonth(month, year, ctx), count: days });
+}
+
+/** As text, or it could be written "1,900". */
+export function badYearMessage({ min, max }: NonNullable<DateProblems['year']>): string {
+  return t('dates.badYear', { min: String(min), max: String(max) });
 }
 
 /** When a Meetup is, in full: "Today, 20:00", "Sat 28 Dec, 13:30". Past ones have their date. */

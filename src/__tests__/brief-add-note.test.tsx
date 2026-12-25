@@ -38,6 +38,11 @@ jest.mock('@/backup/noteSaved', () => ({ noteSaved: jest.fn() }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/db/friends', () => ({ getFriend: jest.fn(), unarchiveFriend: jest.fn() }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
+jest.mock('@/notifications/reminders', () => ({
+  friendUnarchived: jest.fn(async () => {}),
+  refreshDateReminders: jest.fn(async () => {}),
+}));
+jest.mock('@/db/importantDates', () => ({ listImportantDates: jest.fn(async () => []) }));
 jest.mock('@/db/relations', () => ({ listRelations: jest.fn(async () => []) }));
 jest.mock('@/db/notes', () => ({ saveStandaloneNote: jest.fn() }));
 jest.mock('@/db/tags', () => ({ listTagUses: jest.fn() }));

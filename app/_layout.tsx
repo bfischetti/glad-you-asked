@@ -30,6 +30,10 @@ export default function RootLayout() {
               options={{ presentation: 'modal', gestureEnabled: false }}
             />
             <Stack.Screen
+              name="important-date"
+              options={{ presentation: 'modal', gestureEnabled: false }}
+            />
+            <Stack.Screen
               name="recovery-phrase"
               options={{ presentation: 'modal', gestureEnabled: false }}
             />

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, StyleSheet, View, type TextInput } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RelationDetails } from '@/db/relations';
@@ -7,14 +7,13 @@ import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 
 import { AppText } from './AppText';
-import { confirm } from './dialogs';
 import { ErrorBanner } from './ErrorBanner';
 import { FormScrollView } from './FormScrollView';
-import { haptic } from './haptics';
 import { KeyboardFrame } from './KeyboardFrame';
 import { ModalHeader } from './ModalHeader';
 import { TextButton } from './TextButton';
 import { TextField } from './TextField';
+import { useSheetForm } from './useSheetForm';
 
 interface RelationFormProps {
   friendName: string;
@@ -37,10 +36,6 @@ export function RelationForm({
 }: RelationFormProps) {
   const theme = useTheme();
   const [details, setDetails] = useState(initial);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  /** A ref, not state: a second tap can arrive before the re-render. */
-  const busy = useRef(false);
   const relationInput = useRef<ComponentRef<typeof TextInput>>(null);
   const noteInput = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -50,68 +45,10 @@ export function RelationForm({
     details.relation !== initial.relation ||
     details.note !== initial.note;
 
-  /**
-   * One save, removal or question at a time. `work` resolves to whether the form is closing:
-   * it stays on screen for a moment, and nothing may run again in it.
-   */
-  const run = useCallback(async (work: () => Promise<boolean>) => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      busy.current = await work();
-    } catch {
-      haptic('error');
-      setFailed(true);
-      setSaving(false);
-      busy.current = false;
-    }
-  }, []);
-
-  const save = () => {
-    if (!isValid) return;
-    void run(async () => {
-      setSaving(true);
-      setFailed(false);
-      await onSave(details);
-      return true;
-    });
+  const { saving, failed, save, removeAfter, close } = useSheetForm({ hasChanges, onClose });
+  const saveIfValid = () => {
+    if (isValid) save(() => onSave(details));
   };
-
-  const remove = (removeIt: () => Promise<void>) =>
-    void run(async () => {
-      const agreed = await confirm({
-        title: t('relation.removeTitle', { relation: initial.name, friend: friendName }),
-        confirmLabel: t('relation.removeConfirm'),
-        destructive: true,
-      });
-      if (agreed) await removeIt();
-      return agreed;
-    });
-
-  const close = useCallback(
-    () =>
-      void run(async () => {
-        const agreed =
-          !hasChanges ||
-          (await confirm({
-            title: t('relation.discardTitle'),
-            confirmLabel: t('common.discard'),
-            cancelLabel: t('relation.keepEditing'),
-            destructive: true,
-          }));
-        if (agreed) onClose();
-        return agreed;
-      }),
-    [hasChanges, onClose, run],
-  );
-
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      close();
-      return true;
-    });
-    return () => sub.remove();
-  }, [close]);
 
   const set = (field: keyof RelationDetails) => (text: string) =>
     setDetails((prev) => ({ ...prev, [field]: text }));
@@ -128,7 +65,7 @@ export function RelationForm({
             onClose={close}
             action={{
               label: t('common.save'),
-              onPress: save,
+              onPress: saveIfValid,
               disabled: !isValid || saving,
               testID: 'relation-save',
             }}
@@ -169,14 +106,26 @@ export function RelationForm({
             placeholder={t('relation.notePlaceholder')}
             lines={3}
             returnKeyType="done"
-            onSubmitEditing={save}
+            onSubmitEditing={saveIfValid}
           />
           {onRemove ? (
             <TextButton
               testID="relation-remove"
               destructive
               label={t('relation.remove')}
-              onPress={() => remove(onRemove)}
+              onPress={() =>
+                removeAfter(
+                  {
+                    title: t('relation.removeTitle', {
+                      relation: initial.name,
+                      friend: friendName,
+                    }),
+                    confirmLabel: t('relation.removeConfirm'),
+                    destructive: true,
+                  },
+                  onRemove,
+                )
+              }
             />
           ) : null}
         </FormScrollView>
