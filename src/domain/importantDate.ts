@@ -85,10 +85,10 @@ export type DateReminder = { readonly firesAt: Date } & (
 );
 
 /**
- * The reminder at 09:00 on the day; once that has passed, the next one. It repeats every year, also
- * if the app isn't opened. Only 29 February can't: Android would move it to 1 March and iOS skip
- * three years of four. That one is for a single day, and then from the 28th on until it is set
- * again, which happens each time the app opens.
+ * The reminder at 09:00 on the day; once that has passed, the next one. It repeats every year, so
+ * it also comes if the app isn't opened for that long. A 29 February repeats on the 28th, except
+ * when the next one is in a leap year: that can't repeat, as Android would go on to 1 March and
+ * iOS would skip three years. It is set again each time the app opens.
  */
 export function dateReminder(date: DayAndMonth, now: Date): DateReminder {
   const at = (year: number) => {

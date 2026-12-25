@@ -3,6 +3,7 @@ import { AppState, type NativeEventSubscription, Platform } from 'react-native';
 
 import { onFollowUpsChanged } from '@/db/followUpChanges';
 import type { MeetupsAfterDelete } from '@/db/friends';
+import { listActiveImportantDates, type FriendsImportantDate } from '@/db/importantDates';
 import { getMeetup, listMeetupsFrom, type Meetup } from '@/db/meetups';
 import {
   countOpenFollowUps,
@@ -15,10 +16,12 @@ import {
 } from '@/db/reminders';
 import { getNotificationTimings, type NotificationTimings } from '@/db/settings';
 import type { SqlDatabase } from '@/db/tx';
+import { dateReminder } from '@/domain/importantDate';
 import { toLocalDate } from '@/domain/localDate';
 import {
   afterNotification,
   beforeNotification,
+  dateNotification,
   type NotificationContent,
 } from '@/domain/notificationText';
 import { afterNotificationTime, beforeNotificationTime } from '@/domain/notificationTiming';
@@ -26,7 +29,7 @@ import { t } from '@/i18n';
 import { deviceFormatContext } from '@/i18n/device';
 import { formatTime } from '@/i18n/format';
 
-import { CHANNEL_ID, ensureChannel } from './channel';
+import { CHANNEL_ID, DATES_CHANNEL_ID, ensureChannels } from './channel';
 import { askReminderPermissionOnce, getReminderPermission } from './permission';
 
 export type ReminderOutcome = 'scheduled' | 'off' | 'failed';
@@ -36,6 +39,11 @@ const osIdOf = (meetupId: string, kind: ReminderKind) => `${meetupId}:${kind}`;
 
 /** Undefined for a notification that isn't about a Meetup. */
 const meetupIdOf = (osId: string) => /^(.+):(?:before|after)$/.exec(osId)?.[1];
+
+/** In the same way, for an Important date. */
+const DATE_PREFIX = 'date:';
+const dateOsIdOf = (dateId: string) => `${DATE_PREFIX}${dateId}`;
+const isDateOsId = (osId: string) => osId.startsWith(DATE_PREFIX);
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -79,38 +87,49 @@ const LATEST_AFTER_MS = 48 * 60 * 60 * 1000;
  * Makes the phone match the notebook, once notifications are allowed: Meetups planned while
  * they were off get theirs, and those still to come are scheduled again at the same time.
  * That brings back any the phone lost, and updates names and counts that changed meanwhile.
- * Any left from a Meetup that is gone are cancelled.
+ * Any left from a Meetup that is gone are cancelled. Important dates get theirs in the same way.
  */
 export function reconcileReminders(db: SqlDatabase): Promise<void> {
   return inTurn(() => reconcile(db));
 }
 
 /**
- * After the notebook is restored from a Snapshot: replaces every Meetup notification with those
- * of the restored Meetups that are still to come. If there are any and the owner was never asked,
- * asks to allow notifications. If they are off, `reconcileReminders` catches up once they are on.
+ * After the notebook is restored from a Snapshot: replaces every notification with those of the
+ * restored Meetups that are still to come, and of the restored Important dates of Friends who
+ * aren't Archived. If there are any and the owner was never asked, asks to allow notifications. If they are off, `reconcileReminders` catches up once they are on.
  */
 export function notebookRestored(db: SqlDatabase): Promise<void> {
   return inTurn(async () => {
     // All of them: a Meetup in both notebooks may have had another time.
     for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
-      if (meetupIdOf(identifier) === undefined) continue;
+      if (meetupIdOf(identifier) === undefined && !isDateOsId(identifier)) continue;
       // One the phone refuses must not keep the rest.
       await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
     }
-    if ((await listMeetupsFrom(db, new Date())).length > 0) await askReminderPermissionOnce(db);
+    const hasAny =
+      (await listMeetupsFrom(db, new Date())).length > 0 ||
+      (await listActiveImportantDates(db)).length > 0;
+    if (hasAny) await askReminderPermissionOnce(db);
     await reconcile(db);
   });
 }
 
 async function reconcile(db: SqlDatabase): Promise<void> {
+  try {
+    await reconcileMeetups(db);
+  } finally {
+    await syncDates(db);
+  }
+}
+
+async function reconcileMeetups(db: SqlDatabase): Promise<void> {
   if ((await getReminderPermission(db)) !== 'on') return;
   const now = new Date();
   // Also those that started: their after notification can still be ahead.
   const recent = await listMeetupsFrom(db, new Date(now.getTime() - LATEST_AFTER_MS));
   const meetups = new Map(recent.map((meetup) => [meetup.id, meetup]));
   const settled = new Set<string>();
-  await ensureChannel();
+  await ensureChannels();
 
   for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) {
     const meetupId = meetupIdOf(identifier);
@@ -158,7 +177,7 @@ export function scheduleReminders(db: SqlDatabase, meetupId: string): Promise<Re
       const timings = await getNotificationTimings(db);
       const now = new Date();
       const { before, after } = reminderTimes(meetup.startsAt, timings, now);
-      await ensureChannel();
+      await ensureChannels();
       await scheduleBefore(db, meetup, before, now);
       await schedule(db, meetup, 'after', after);
       return 'scheduled';
@@ -182,34 +201,40 @@ export function refreshBeforeNotificationsForFriend(
   db: SqlDatabase,
   friendId: string,
 ): Promise<void> {
-  return refreshPending(db, friendId, ['before']);
+  return inTurn(() => refreshPending(db, friendId, ['before']));
 }
 
 /**
  * After a Friend is renamed: schedules both notifications of each of their upcoming Meetups
- * again, at the same times but with the new name. Those that already fired are left alone.
+ * again, at the same times but with the new name. Those that already fired are left alone. Their
+ * Important dates' reminders get the new name too.
  */
 export function refreshNotificationsForFriend(db: SqlDatabase, friendId: string): Promise<void> {
-  return refreshPending(db, friendId, ['before', 'after']);
+  return inTurn(async () => {
+    try {
+      await refreshPending(db, friendId, ['before', 'after']);
+    } finally {
+      await syncDates(db);
+    }
+  });
 }
 
-function refreshPending(
+async function refreshPending(
   db: SqlDatabase,
   friendId: string,
   kinds: readonly ReminderKind[],
 ): Promise<void> {
-  return inTurn(async () => {
-    const pending = await listPendingReminders(db, friendId, new Date());
-    await scheduleAgain(
-      db,
-      pending.filter(({ kind }) => kinds.includes(kind)),
-    );
-  });
+  const pending = await listPendingReminders(db, friendId, new Date());
+  await scheduleAgain(
+    db,
+    pending.filter(({ kind }) => kinds.includes(kind)),
+  );
 }
 
 /**
  * After a Friend is deleted: cancels the notifications of Meetups that went with them, and
- * schedules those of the others again without them, at the same times.
+ * schedules those of the others again without them, at the same times. Their Important dates'
+ * reminders are cancelled.
  */
 export function friendDeleted(
   db: SqlDatabase,
@@ -223,10 +248,121 @@ export function friendDeleted(
     const now = new Date();
     const kept = new Set(keptMeetupIds);
     const reminders = await listReminders(db);
-    await scheduleAgain(
-      db,
-      reminders.filter(({ meetupId, firesAt }) => kept.has(meetupId) && firesAt > now),
-    );
+    try {
+      await scheduleAgain(
+        db,
+        reminders.filter(({ meetupId, firesAt }) => kept.has(meetupId) && firesAt > now),
+      );
+    } finally {
+      await syncDates(db);
+    }
+  });
+}
+
+/**
+ * After an Important date is saved: asks for permission the first time, then schedules its
+ * reminder in place of any it had. Those of an Archived friend have none, so there is nothing to
+ * ask or to report. Never throws: the date is saved.
+ */
+export function scheduleDateReminder(db: SqlDatabase, dateId: string): Promise<ReminderOutcome> {
+  return inTurn(async (): Promise<ReminderOutcome> => {
+    try {
+      const isActive = (await listActiveImportantDates(db)).some(({ id }) => id === dateId);
+      const allowed = !isActive || (await askReminderPermissionOnce(db));
+      const refused = await syncDates(db);
+      if (!allowed) return 'off';
+      return refused.has(dateId) ? 'failed' : 'scheduled';
+    } catch {
+      return 'failed';
+    }
+  });
+}
+
+/** After an Important date is deleted, or a Friend is archived: cancels what no longer applies. */
+export function refreshDateReminders(db: SqlDatabase): Promise<void> {
+  return inTurn(async () => void (await syncDates(db)));
+}
+
+/**
+ * After a Friend is unarchived: brings the reminders of their Important dates back. If they have
+ * any and the owner was never asked, asks to allow notifications.
+ */
+export function friendUnarchived(db: SqlDatabase, friendId: string): Promise<void> {
+  return inTurn(async () => {
+    const dates = await listActiveImportantDates(db);
+    if (dates.some(({ friend }) => friend.id === friendId)) await askReminderPermissionOnce(db);
+    await syncDates(db);
+  });
+}
+
+/** iOS keeps this many scheduled notifications for an app, and drops the rest. */
+const IOS_MAX_SCHEDULED = 64;
+/** Left free for Meetups planned before the app is next opened. */
+const SPARE_FOR_MEETUPS = 10;
+
+/**
+ * Makes the phone's reminders of Important dates those of the notebook: one for each date of a
+ * Friend who isn't Archived. Their ids and content follow from the notebook, so unlike a Meetup's
+ * they need no record. On iPhone, only as many of the soonest as there is room for next to the
+ * Meetups; the others follow as the app is opened over the year.
+ * Resolves to the dates the phone refused.
+ */
+async function syncDates(db: SqlDatabase): Promise<ReadonlySet<string>> {
+  const now = new Date();
+  const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).map(
+    ({ identifier }) => identifier,
+  );
+  const others = scheduled.filter((osId) => !isDateOsId(osId)).length;
+  const room =
+    Platform.OS === 'ios' ? Math.max(0, IOS_MAX_SCHEDULED - SPARE_FOR_MEETUPS - others) : Infinity;
+  const wanted = (await listActiveImportantDates(db))
+    .map((date) => ({ date, reminder: dateReminder(date, now) }))
+    .sort((a, b) => a.reminder.firesAt.getTime() - b.reminder.firesAt.getTime())
+    .slice(0, room);
+
+  // Also while notifications are off, or they would come once those are on again.
+  const wantedIds = new Set(wanted.map(({ date }) => dateOsIdOf(date.id)));
+  for (const osId of scheduled) {
+    if (!isDateOsId(osId) || wantedIds.has(osId)) continue;
+    // One the phone refuses must not keep the rest; it is tried again the next time.
+    await Notifications.cancelScheduledNotificationAsync(osId).catch(() => {});
+  }
+
+  const refused = new Set<string>();
+  if (wanted.length === 0 || (await getReminderPermission(db)) !== 'on') return refused;
+  await ensureChannels();
+  for (const { date, reminder } of wanted) {
+    const trigger: Notifications.SchedulableNotificationTriggerInput = reminder.repeats
+      ? {
+          type: Notifications.SchedulableTriggerInputTypes.YEARLY,
+          // Expo counts months from 0.
+          month: reminder.month - 1,
+          day: reminder.day,
+          hour: reminder.firesAt.getHours(),
+          minute: reminder.firesAt.getMinutes(),
+          channelId: DATES_CHANNEL_ID,
+        }
+      : dateTrigger(reminder.firesAt, DATES_CHANNEL_ID);
+    await scheduleDate(date, trigger).catch(() => refused.add(date.id));
+  }
+  return refused;
+}
+
+const dateTrigger = (date: Date, channelId: string) =>
+  ({ type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId }) as const;
+
+/** Replaces the one with the same id. */
+async function scheduleDate(
+  { id, kind, friend }: FriendsImportantDate,
+  trigger: Notifications.SchedulableNotificationTriggerInput,
+): Promise<void> {
+  const { body, data } = dateNotification({ friendId: friend.id, name: friend.name, kind }, t);
+  const identifier = dateOsIdOf(id);
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    // Each in a group of its own, as for Meetups: never merged.
+    content: { body, data: { ...data }, sound: true, threadIdentifier: identifier },
+    trigger,
   });
 }
 
@@ -240,17 +376,28 @@ async function scheduleAgain(db: SqlDatabase, pending: readonly StoredReminder[]
   }
 }
 
-/** Dev builds only, for `app/dev/notify.tsx`: fires the earliest Meetup's notification soon. */
+/**
+ * Dev builds only, for `app/dev/notify.tsx`: fires the notification of the earliest Meetup, or of
+ * the next Important date, soon.
+ */
 export function notifySoonForTesting(
   db: SqlDatabase,
-  kind: ReminderKind,
+  kind: ReminderKind | 'date',
   seconds: number,
 ): Promise<void> {
   return inTurn(async () => {
     const now = Date.now();
+    if (kind === 'date') {
+      const firesAt = (date: FriendsImportantDate) => +dateReminder(date, new Date(now)).firesAt;
+      const [date] = (await listActiveImportantDates(db)).sort((a, b) => firesAt(a) - firesAt(b));
+      if (!date) throw new Error('Add an Important date first.');
+      await ensureChannels();
+      await scheduleDate(date, dateTrigger(new Date(now + seconds * 1000), DATES_CHANNEL_ID));
+      return;
+    }
     const [meetup] = await listMeetupsFrom(db, new Date(now - LATEST_AFTER_MS));
     if (!meetup) throw new Error('Plan a Meetup first.');
-    await ensureChannel();
+    await ensureChannels();
     await schedule(db, meetup, kind, new Date(now + seconds * 1000));
   });
 }
@@ -310,11 +457,7 @@ async function schedule(
       // without a group either, or Android stacks them itself.
       threadIdentifier: Platform.OS === 'ios' ? meetup.id : osIdOf(meetup.id, kind),
     },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: firesAt,
-      channelId: CHANNEL_ID,
-    },
+    trigger: dateTrigger(firesAt, CHANNEL_ID),
   });
   await storeReminder(db, { meetupId: meetup.id, kind, osId, firesAt });
 }

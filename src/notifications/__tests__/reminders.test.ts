@@ -6,7 +6,14 @@ import { initDatabase } from '@/db';
 import { listBriefNotes, setBulletDone } from '@/db/brief';
 import type { RepoDeps } from '@/db/deps';
 import { onFollowUpsChanged } from '@/db/followUpChanges';
-import { addFriend, deleteFriend, renameFriend } from '@/db/friends';
+import {
+  addFriend,
+  archiveFriend,
+  deleteFriend,
+  renameFriend,
+  unarchiveFriend,
+} from '@/db/friends';
+import { addImportantDate, removeImportantDate, updateImportantDate } from '@/db/importantDates';
 import { createMeetup, deleteMeetup, updateMeetup } from '@/db/meetups';
 import { exportNotebook, restoreNotebook } from '@/db/notebook';
 import { saveStandaloneNote } from '@/db/notes';
@@ -17,11 +24,14 @@ import { getReminderPermission } from '../permission';
 import {
   cancelReminders,
   friendDeleted,
+  friendUnarchived,
   notebookRestored,
   notifySoonForTesting,
   reconcileReminders,
+  refreshDateReminders,
   refreshBeforeNotificationsForFriend,
   refreshNotificationsForFriend,
+  scheduleDateReminder,
   scheduleReminders,
   startReminders,
 } from '../reminders';
@@ -29,7 +39,20 @@ import {
 interface Scheduled {
   body: string;
   at: Date;
+  yearly?: true;
 }
+interface YearlyOnPhone {
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+/** When the phone would show it next, and then every year. */
+const mockNextYearly = ({ month, day, hour, minute }: YearlyOnPhone) => {
+  const now = new Date();
+  const thisYear = new Date(now.getFullYear(), month, day, hour, minute);
+  return thisYear > now ? thisYear : new Date(now.getFullYear() + 1, month, day, hour, minute);
+};
 /** The phone: what it would show, by notification id. */
 const mockPhone = {
   scheduled: new Map<string, Scheduled>(),
@@ -38,15 +61,24 @@ const mockPhone = {
 
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 5 },
-  SchedulableTriggerInputTypes: { DATE: 'date' },
+  SchedulableTriggerInputTypes: { DATE: 'date', YEARLY: 'yearly' },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
   getPermissionsAsync: jest.fn(async () => mockPhone.permission),
   requestPermissionsAsync: jest.fn(async () => mockPhone.permission),
   scheduleNotificationAsync: jest.fn(
-    async (request: { identifier: string; content: { body: string }; trigger: { date: Date } }) => {
+    async (request: {
+      identifier: string;
+      content: { body: string };
+      trigger: { type: string; date: Date } | ({ type: 'yearly' } & YearlyOnPhone);
+    }) => {
       const { identifier, content, trigger } = request;
-      mockPhone.scheduled.set(identifier, { body: content.body, at: trigger.date });
+      const at = 'date' in trigger ? trigger.date : mockNextYearly(trigger);
+      mockPhone.scheduled.set(identifier, {
+        body: content.body,
+        at,
+        ...('date' in trigger ? {} : { yearly: true }),
+      });
       return identifier;
     },
   ),
@@ -734,4 +766,191 @@ it('cancels both and forgets them when the Meetup is deleted', async () => {
   await cancelReminders(id);
   expect(phone()).toEqual({});
   expect(rows()).toEqual([]);
+});
+
+describe('Important dates', () => {
+  const birthday = { kind: 'birthday', label: null, month: 3, day: 14, year: 1992 } as const;
+  const secret = { kind: 'other', label: "Mum's funeral", month: 9, day: 2, year: null } as const;
+  const undecided = { granted: false, canAskAgain: true, status: 'undetermined' };
+  const yearly = (body: string, year: number, month: number, day: number) => ({
+    body,
+    at: new Date(year, month - 1, day, 9),
+    yearly: true,
+  });
+  const agree = () =>
+    jest.mocked(Notifications.requestPermissionsAsync).mockImplementationOnce((async () => {
+      mockPhone.permission = on;
+      return on;
+    }) as never);
+
+  async function dated() {
+    const book = await notebook();
+    const add = (
+      friendId: string,
+      details: Parameters<typeof addImportantDate>[2] = birthday,
+    ): Promise<string> => addImportantDate(book.db, friendId, details, book.deps);
+    return { ...book, add };
+  }
+
+  it('reminds at 09:00 on the day every year, without what the owner wrote', async () => {
+    const { db, ana, ben, add } = await dated();
+    const first = await add(ana);
+    const second = await add(ben, secret);
+    expect(await scheduleDateReminder(db, first)).toBe('scheduled');
+    expect(await scheduleDateReminder(db, second)).toBe('scheduled');
+    expect(phone()).toEqual({
+      [`date:${first}`]: yearly("Ana's birthday today", 2027, 3, 14),
+      [`date:${second}`]: yearly('An important date for Ben today', 2027, 9, 2),
+    });
+    const calls = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls;
+    expect(JSON.stringify(calls)).not.toMatch(/funeral|1992|34|35/);
+    expect(calls[0]![0]).toMatchObject({
+      content: { data: { kind: 'date', friendId: ana }, threadIdentifier: `date:${first}` },
+      // Months count from 0 here.
+      trigger: { month: 2, day: 14, hour: 9, minute: 0, channelId: 'important-dates' },
+    });
+  });
+
+  it('sets a 29 February for one day in a leap year, and for the 28th every year before', async () => {
+    const { db, ana, add } = await dated();
+    const id = await add(ana, { ...birthday, month: 2, day: 29 });
+    await scheduleDateReminder(db, id);
+    expect(phone()).toEqual({ [`date:${id}`]: yearly("Ana's birthday today", 2027, 2, 28) });
+    jest.setSystemTime(new Date(2027, 1, 28, 10));
+    await reconcileReminders(db);
+    expect(phone()).toEqual({
+      [`date:${id}`]: { body: "Ana's birthday today", at: new Date(2028, 1, 29, 9) },
+    });
+  });
+
+  it('replaces it when the date is changed, and cancels it when it is deleted', async () => {
+    const { db, ana, add } = await dated();
+    const id = await add(ana);
+    await scheduleDateReminder(db, id);
+    await updateImportantDate(db, id, { ...birthday, day: 15 });
+    await scheduleDateReminder(db, id);
+    expect(phone()).toEqual({ [`date:${id}`]: yearly("Ana's birthday today", 2027, 3, 15) });
+    await removeImportantDate(db, id);
+    await refreshDateReminders(db);
+    expect(phone()).toEqual({});
+  });
+
+  it('follows the Friend: renamed, archived, unarchived and deleted', async () => {
+    const { db, deps, ana, ben, add, plan } = await dated();
+    const id = await add(ana);
+    const meetup = await plan(at(28, 20), ben);
+    await scheduleReminders(db, meetup);
+    const others = phone();
+    await scheduleDateReminder(db, id);
+    await renameFriend(db, ana, 'Anita');
+    await refreshNotificationsForFriend(db, ana);
+    const theirs = { [`date:${id}`]: yearly("Anita's birthday today", 2027, 3, 14) };
+    expect(phone()).toEqual({ ...others, ...theirs });
+    await archiveFriend(db, ana, deps);
+    await refreshDateReminders(db);
+    expect(phone()).toEqual(others);
+    await unarchiveFriend(db, ana);
+    await friendUnarchived(db, ana);
+    expect(phone()).toEqual({ ...others, ...theirs });
+    // Also while notifications are off, or it would come once they are on again.
+    mockPhone.permission = denied;
+    await friendDeleted(db, await deleteFriend(db, ana));
+    expect(phone()).toEqual(others);
+  });
+
+  it('asks for permission with the first one only, and catches up once it is given', async () => {
+    const { db, ana, add } = await dated();
+    mockPhone.permission = neverAsked;
+    const id = await add(ana);
+    expect(await scheduleDateReminder(db, id)).toBe('off');
+    expect(await scheduleDateReminder(db, await add(ana, secret))).toBe('off');
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(phone()).toEqual({});
+    mockPhone.permission = on;
+    await reconcileReminders(db);
+    expect(Object.keys(phone())).toHaveLength(2);
+  });
+
+  it('neither asks nor complains for an Archived friend, and asks once they are back', async () => {
+    const { db, deps, ana, ben, add } = await dated();
+    mockPhone.permission = undecided;
+    await archiveFriend(db, ana, deps);
+    const id = await add(ana);
+    expect(await scheduleDateReminder(db, id)).toBe('scheduled');
+    await notebookRestored(db);
+    // Without any dates there is nothing to ask for.
+    await friendUnarchived(db, ben);
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    agree();
+    await unarchiveFriend(db, ana);
+    await friendUnarchived(db, ana);
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Object.keys(phone())).toEqual([`date:${id}`]);
+  });
+
+  it('asks after a restore, and sets the restored ones in place of the old', async () => {
+    const old = await dated();
+    const id = await old.add(old.ana);
+    const payload = await exportNotebook(old.db);
+    const { db, ben, add } = await dated();
+    await scheduleDateReminder(db, await add(ben, secret));
+    mockPhone.permission = undecided;
+    agree();
+    await restoreNotebook(db, payload);
+    await notebookRestored(db);
+    expect(phone()).toEqual({ [`date:${id}`]: yearly("Ana's birthday today", 2027, 3, 14) });
+  });
+
+  it('says when the phone refuses it, and still sets the others', async () => {
+    const { db, ana, ben, add } = await dated();
+    const refused = await add(ana);
+    const fine = await add(ben, secret);
+    jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no'));
+    expect(await scheduleDateReminder(db, refused)).toBe('failed');
+    expect(Object.keys(phone())).toEqual([`date:${fine}`]);
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'keeps the soonest that fit next to the Meetups on iPhone only: %s',
+    async (os) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      try {
+        const { db, ana, plan, add } = await dated();
+        await scheduleReminders(db, await plan(at(28, 20), ana));
+        for (let n = 0; n < 70; n++) {
+          await add(ana, { ...birthday, month: 1 + Math.floor(n / 20), day: 1 + (n % 20) });
+        }
+        await reconcileReminders(db);
+        const dates = Object.entries(phone()).filter(([id]) => id.startsWith('date:'));
+        // Two for the Meetup, and ten kept free.
+        expect(dates).toHaveLength(os === 'ios' ? 52 : 70);
+        const last = Math.max(...dates.map(([, { at: when }]) => when.getTime()));
+        expect(new Date(last)).toEqual(
+          new Date(2027, os === 'ios' ? 2 : 3, os === 'ios' ? 12 : 10, 9),
+        );
+      } finally {
+        platform.restore();
+      }
+    },
+  );
+
+  it('sets them even if a Meetup cannot be', async () => {
+    const { db, ana, plan, add } = await dated();
+    await plan(at(28, 20), ana);
+    const id = await add(ana);
+    jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('no'));
+    await expect(reconcileReminders(db)).rejects.toThrow('no');
+    expect(Object.keys(phone())).toEqual([`date:${id}`]);
+  });
+
+  it('brings the next one forward for QA', async () => {
+    const { db, ana, ben, add } = await dated();
+    await expect(notifySoonForTesting(db, 'date', 10)).rejects.toThrow('Important date');
+    await add(ben, secret);
+    const id = await add(ana);
+    await notifySoonForTesting(db, 'date', 10);
+    expect(phone()).toEqual({
+      [`date:${id}`]: { body: "Ana's birthday today", at: new Date(2026, 11, 23, 15, 0, 10) },
+    });
+  });
 });

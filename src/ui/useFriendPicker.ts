@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { friendUnarchived } from '@/notifications/reminders';
 import { addFriend, listFriends, unarchiveFriend, type FriendListItem } from '@/db/friends';
 import type { SqlDatabase } from '@/db/tx';
 import { searchFriends, type FriendSearchResult } from '@/domain/friendSearch';
@@ -65,6 +66,8 @@ export function useFriendPicker(db: SqlDatabase, initiallyPicked: readonly strin
   const unarchiveAndPick = (friend: FriendListItem) =>
     once(friend.name, async () => {
       await unarchiveFriend(db, friend.id);
+      // Tried again when the app next opens.
+      friendUnarchived(db, friend.id).catch(() => {});
       setFriends((prev) =>
         (prev ?? []).map((f) => (f.id === friend.id ? { ...f, archived: false } : f)),
       );

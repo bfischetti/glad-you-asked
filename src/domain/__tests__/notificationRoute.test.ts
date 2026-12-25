@@ -10,6 +10,10 @@ describe('readNotificationData', () => {
       meetupId: 'm-1',
     });
     expect(readNotificationData({ kind: 'after', meetupId: 'm-1' })?.kind).toBe('after');
+    expect(readNotificationData({ kind: 'date', friendId: 'f-1', label: 'x' })).toEqual({
+      kind: 'date',
+      friendId: 'f-1',
+    });
   });
 
   it.each([
@@ -21,6 +25,8 @@ describe('readNotificationData', () => {
     { kind: 'before', meetupId: '' },
     { kind: 'before', meetupId: 7 },
     { kind: 'backup', meetupId: 'm-1' },
+    { kind: 'date', meetupId: 'm-1' },
+    { kind: 'date', friendId: '' },
   ])('ignores %j', (payload) => {
     expect(readNotificationData(payload)).toBeNull();
   });

@@ -3,13 +3,16 @@ import { usePathname, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
 
+import { getFriend } from '@/db/friends';
 import { getMeetup } from '@/db/meetups';
 import {
+  dateNotificationRoute,
   notificationRoute,
   readNotificationData,
   type NotificationRoute,
 } from '@/domain/notificationRoute';
 import { keepCovered, useIsCovered } from '@/security/appLock';
+import { briefDatesRoute } from '@/ui/briefRoute';
 import { captureMeetupRoute } from '@/ui/captureRoute';
 
 /** The phone's own animation of a screen opening. */
@@ -20,7 +23,7 @@ const SCREEN_OPENS_MS = 500;
  * replace the notebook.
  */
 const isWriting = (pathname: string) =>
-  /^\/(capture|write|relation|meetup\/new|recovery-phrase(\/.+)?|restore(\/.+)?|settings\/backup\/phrase)$|\/(edit|rename)$/.test(
+  /^\/(capture|write|relation|important-date|meetup\/new|recovery-phrase(\/.+)?|restore(\/.+)?|settings\/backup\/phrase)$|\/(edit|rename)$/.test(
     pathname,
   );
 
@@ -39,7 +42,7 @@ export function NotificationTaps() {
   const writing = isWriting(pathname);
   /** Stays until it is cleared below, so it is also what holds a waiting tap. */
   const response = useLastNotificationResponse();
-  /** The screen on show by the time the Meetup has been read. */
+  /** The screen on show by the time the notebook has been read. */
   const current = useRef(pathname);
   /** The phone can report one tap twice: when the app starts, and to the listener. */
   const lastTap = useRef<string | null>(null);
@@ -62,7 +65,7 @@ export function NotificationTaps() {
     let opened = false;
     const uncover = keepCovered();
     const open = (route: NotificationRoute) => {
-      // A form opened, or another notification was tapped, while the Meetup was being read.
+      // A form opened, or another notification was tapped, while the notebook was being read.
       if (cancelled) return;
       lastTap.current = tap;
       opened = true;
@@ -75,6 +78,12 @@ export function NotificationTaps() {
         const { friendId: id, name } = route;
         if (current.current === `/friend/${id}`) return;
         router.push({ pathname: '/friend/[id]', params: { id, name } });
+      } else if (route.screen === 'briefDates') {
+        const { friendId: id, name } = route;
+        const brief = briefDatesRoute({ id, name });
+        // Already open: it only has to scroll.
+        if (current.current === `/friend/${id}`) router.setParams(brief.params);
+        else router.push(brief);
       } else if (route.screen === 'capture') {
         router.push(captureMeetupRoute(route.meetupId));
       } else {
@@ -83,10 +92,13 @@ export function NotificationTaps() {
         router.push({ pathname: '/meetup/[id]/brief', params: { id } });
       }
     };
-    getMeetup(db, data.meetupId).then(
-      (meetup) => open(notificationRoute(data, meetup, new Date())),
-      () => open({ screen: 'home' }),
-    );
+    const route =
+      data.kind === 'date'
+        ? getFriend(db, data.friendId).then(dateNotificationRoute)
+        : getMeetup(db, data.meetupId).then((meetup) =>
+            notificationRoute(data, meetup, new Date()),
+          );
+    route.then(open, () => open({ screen: 'home' }));
     return () => {
       cancelled = true;
       if (!opened) uncover();
