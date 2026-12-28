@@ -53,6 +53,14 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `home.planA11y` | Plan a meetup |
 | `home.planMeetup` | Plan a meetup |
 | `home.showAllUpcoming` | Show all ({{count}}) |
+| `home.drafts` | Continue writing |
+| `home.draftFrom` | draft from {{relative}} |
+| `home.draftSpokeOn` | spoke on {{date}} |
+| `home.draftMeetup` | meetup on {{date}} |
+| `home.draftEditing` | editing the note from {{date}} |
+| `home.draftThen` | then {{names}} |
+| `home.draftHint` | Continues writing |
+| `home.showAllDrafts` | Show all ({{count}}) |
 | `home.friends` | Friends |
 | `home.showArchived` | Show archived ({{count}}) |
 | `home.writeAbout` | Write aboutâ€¦ |
@@ -66,6 +74,8 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `snackbar.noteSaved` | Note saved |
 | `snackbar.notesSaved_one` | {{count}} note saved |
 | `snackbar.notesSaved_other` | {{count}} notes saved |
+
+`{{relative}}` in `home.draftFrom` and `capture.draftFrom` is as for `date.inTouch`. `{{names}}` in `home.draftThen` uses `common.namesTwo` / `common.namesMore`. The parts of a Draft row are joined with " Â· ".
 
 ## Write aboutâ€¦
 
@@ -96,7 +106,11 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `capture.save` | Save |
 | `capture.placeholder` | What did you talk about? |
 | `capture.appliesToAll_other` | Applies to all {{count}} notes |
+| `capture.appliesToSome` | Applies to {{count}} of {{total}} notes |
+| `capture.draftFrom` | Draft from {{relative}} |
+| `capture.draftOwnDate` | Draft from {{relative}}. It keeps its own date. |
 | `capture.discard.title` | Discard this note? |
+| `capture.discard.editTitle` | Discard changes? |
 | `capture.discard.confirm` | Discard |
 | `capture.discard.keep` | Keep writing |
 | `capture.deleteNote` | Delete note |
@@ -129,6 +143,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `brief.note.delete` | Delete note |
 | `brief.note.deleteTitle` | Delete this note? |
 | `brief.note.deleteBody` | Its follow-ups go too. |
+| `brief.note.deleteBodyDraft` | Its follow-ups and your draft go too. |
 | `brief.note.spokeOnPlace` | Spoke on {{date}} Â· {{place}} |
 | `brief.sensitiveA11y` | Sensitive: {{text}} |
 | `brief.fadedA11y` | {{text}}, from {{date}} |
@@ -379,6 +394,7 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `restore.error.wrongPhrase` | These words don't open this backup. If you've reset your recovery phrase, use the words from before. If you're sure they're right, the backup is damaged. |
 | `restore.confirm.title` | Replace everything in this notebook? |
 | `restore.confirm.body` | Your friends, notes and meetups will be replaced by the backup from {{when}}. This can't be undone. |
+| `restore.confirm.drafts` | Your drafts will be deleted. |
 | `restore.confirm.plain` | New backups won't be encrypted. |
 | `restore.confirm.newPhrase` | The words you just typed will be your recovery phrase from now on. |
 | `restore.confirm.replace` | Replace |
@@ -425,6 +441,8 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `friend.deleteBody` | Their relations, important dates and follow-ups go too. This can't be undone. |
 | `friend.deleteMeetups_one` | They'll be removed from {{count}} upcoming meetup. |
 | `friend.deleteMeetups_other` | They'll be removed from {{count}} upcoming meetups. |
+| `friend.deleteDrafts_one` | Your draft about them goes too. |
+| `friend.deleteDrafts_other` | Your {{count}} drafts about them go too. |
 | `archived.title` | Archived friends |
 | `archived.unarchive` | Unarchive |
 | `archived.unarchiveA11y` | Unarchive {{name}} |

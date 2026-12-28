@@ -36,6 +36,7 @@ Friend lifecycle actions from the Brief's ⋯ menu, and the Archived friends lis
 | 1 Note | "Delete Martín and 1 note?" | "Their relations, important dates and follow-ups go too. This can't be undone." |
 | n Notes | "Delete Martín and 14 notes?" | "Their relations, important dates and follow-ups go too. This can't be undone." |
 | In upcoming Meetups (adds a line) | — | "They'll be removed from 2 upcoming meetups." |
+| With Drafts of any kind (adds a line) | — | "Your draft about them goes too." or "Your 2 drafts about them go too." |
 
 Buttons: [Delete] (destructive) / [Cancel] (default). The message doesn't mention Archive; it sits right above Delete in the menu.
 

@@ -78,7 +78,7 @@ Route: `app/friend/[id].tsx`. A Friend's page, read in the minute before you see
 - Heading "Notes", `document-text-outline`.
 - Tag filter chips row: "All" + every free-form tag used in this Friend's Notes, by use count. Only shown when at least one free-form tag exists. Selecting a tag shows only Notes containing a bullet with that tag (whole Note shown, matching bullets not highlighted in v1). One filter at a time. Filter applies to Notes only, not the Follow-ups above.
 - Each Note is a card (`surface`, `border`, `radius.md`):
-  - Header: "Spoke on 12 Dec" (locale date; add year if not this year), plus " · {place}" for Meetup notes with a place. ⋯ menu: "Edit note" → Capture edit mode; "Delete note" → confirm "Delete this note? Its follow-ups go too." [Delete].
+  - Header: "Spoke on 12 Dec" (locale date; add year if not this year), plus " · {place}" for Meetup notes with a place. ⋯ menu: "Edit note" → Capture edit mode; "Delete note" → confirm "Delete this note? Its follow-ups go too." [Delete]. With an unfinished edit of it: "Its follow-ups and your draft go too."
   - Bullets in order. Follow-up bullets show their checkbox (tickable here too). Done ones struck through with "done 3 Jan". Sensitive ones with the marker.
 - Newest Spoke on first. First 3 in full; then "Show more notes" loads 10 more each tap. Hidden when there are no more.
 - Empty (no Notes): "No notes about {name} yet." `textSecondary`. The dock's "Add note" is the action.

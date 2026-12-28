@@ -43,6 +43,42 @@ Route: `app/index.tsx`. The first screen on every launch. Two jobs: start writin
 - Title: "Glad You Asked". iOS: large title collapsing to inline on scroll. Android: standard top app bar.
 - Right: Settings icon button (`settings-outline`, label "Settings") → Settings.
 
+### Drafts
+
+Shown first, above Upcoming, only when there is a **Draft** (#111). It offers to carry on with what wasn't saved; nothing opens by itself.
+
+```
+│ Continue writing                        │  heading
+│ ┌─────────────────────────────────────┐ │
+│ │ ✎  Martín                           │ │  bodyStrong
+│ │    draft from yesterday             │ │  callout, textSecondary
+│ ├─────────────────────────────────────┤ │
+│ │ ✎  Ana                              │ │
+│ │    draft from 3 days ago ·          │ │
+│ │    editing the note from 12 Dec     │ │
+│ └─────────────────────────────────────┘ │
+│                                         │
+│ Upcoming                     [+ Plan]   │
+```
+
+- The same card as Upcoming, on `surface`, never `accentSoft`: that means today. `create-outline` on the left in `textSecondary`, hidden from screen readers.
+- One row per Draft, also when a Friend has several. Changed last first. More than 3: show 3 and "Show all (5)", which expands in place.
+- First line: the Friend's name.
+- Second line, "draft from {relative}": the day it was last changed, in the words of "in touch". Then what tells it apart, joined with " · ":
+
+| Draft of | Second line |
+| --- | --- |
+| A Standalone note | "draft from yesterday" |
+| A Standalone note, when that Friend has two such Drafts | "draft from yesterday · spoke on 12 Dec", on both rows |
+| A Friend at a Meetup | "draft from yesterday · meetup on 20 Dec" |
+| A Note being edited | "draft from yesterday · editing the note from 12 Dec", with the date the saved Note has |
+| A run with Friends left | adds "then Lucía", "then Lucía and Sam" or "then Lucía, Sam +1" |
+
+- **Never any of the text**: it may be Sensitive, and home is what others see over your shoulder.
+- Tap → Capture with that Draft ([03](./03-capture.md)). No long-press menu.
+- An Archived friend's Draft is here too, like any other.
+- A Draft doesn't change the Friend's row below: "no notes yet" stays until it is saved.
+
 ### Upcoming
 - Lists future Meetups, and Important dates in the next 14 days ([17](./17-important-dates.md) says how those rows look and sort). Shown only when there is at least one of either. Hidden entirely otherwise; the "Plan a meetup" action then moves to below the Friends list (see empty states).
 - Heading "Upcoming" with a right-aligned text button "+ Plan" (a11y label "Plan a meetup") → Meetup create.
@@ -97,6 +133,9 @@ Route: `app/index.tsx`. The first screen on every launch. Two jobs: start writin
 
 The first time, the welcome screen ([16](./16-welcome.md)) comes before this.
 
+### Drafts, but no Friends on home
+Only when every Friend is archived. The Drafts section, then Show archived and "Plan a meetup". Not the text of the empty notebook.
+
 ### Friends but nothing upcoming
 Upcoming section hidden. After the Friends list (and Show archived), a text button "Plan a meetup" (`calendar-outline`).
 
@@ -108,6 +147,7 @@ Plain virtualised list (`FlatList`/`SectionList`), no index scrubber in v1. Upco
 
 ### Long and accented names
 - Friend row: name wraps to 2 lines, then truncates at end. "Grandmother Wilhelmina Brennan-Ó Súilleabháin" → 2 lines.
+- Draft row: the name wraps to 2 lines, then truncates at the end. The second line wraps in full.
 - Upcoming row: names truncate as a whole line ("Wilhelmina Brennan-Ó Súill… +2"); "+N" never gets cut — render it as a separate non-shrinking Text.
 
 ### Loading
@@ -123,7 +163,12 @@ Replace the lists with:
 "Write about…" stays visible but disabled while in this state.
 
 ### After returning from Capture
-Snackbar "Note saved" (or "2 notes saved" after a multi-Friend run). Friend rows re-sort immediately.
+Snackbar "Note saved" (or "2 notes saved" after a multi-Friend run). Friend rows re-sort immediately, and a Draft that was saved or discarded is gone from its section.
 
 ### Large text (200%)
-Rows grow; Upcoming row stacks day/time above names instead of side by side when the left column would exceed 35% width.
+Rows grow. A Draft row keeps its icon beside the first line, and both lines wrap. Upcoming row stacks day/time above names instead of side by side when the left column would exceed 35% width.
+
+### Accessibility
+A Draft row is one button: "Martín, draft from yesterday, then Lucía", hint "Continues writing". "Continue writing" is a heading.
+
+`testID`s: `heading-drafts`, `draft-row-0`…, `show-all-drafts`.
