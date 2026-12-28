@@ -77,6 +77,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "bfischetti",
+    "extra": {
+      "eas": {
+        "projectId": "8b3ee742-6b20-4a52-bc4b-4e44cf3f7343"
+      }
     }
   }
 }
