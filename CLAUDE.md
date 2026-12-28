@@ -15,6 +15,8 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
 - **M1 Core loop**: friends, "Write about…" capture, tags, Brief, Relations, home, archive/delete, meetups, local notifications, Settings for timings, i18n layer.
 - **M2 Safety**: Snapshot format, optional encryption with Recovery phrase, local snapshot scheduling, export/restore from file, app lock.
 - **M3 Cloud**: iCloud Drive and Google Drive appdata `BackupTarget`s; needs the owner's Apple team and Google OAuth client.
+- **M4 MVP changes**: owner feedback after the first install: welcome screen, Important dates, no Situations.
+- **M5 Friends and family**: ready for a wider TestFlight group: iCloud Drive checked on a real iPhone, Drafts.
 
 ## Stack and code layout
 

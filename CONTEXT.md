@@ -48,6 +48,10 @@ _Avoid_: Seen on, written at, date
 A **Note** with no **Meetup**; the normal case. Created by "Write about…": search or add a Friend, write. Counts toward **Last in touch**. A Note also becomes standalone, keeping its **Spoke on** date, when its Meetup is deleted or its Friend is removed from that Meetup.
 _Avoid_: Quick note, orphan note
 
+**Draft**:
+The unsaved text of a **Note** being written or edited, kept on this phone until the owner saves or discards it. Not a Note yet: it never counts toward **Last in touch**, has no **Follow-ups** and isn't in **Snapshots**.
+_Avoid_: Unsaved note, pending note, autosave
+
 ### Bullets and tags
 
 **Bullet**:
