@@ -99,11 +99,10 @@ Issue #111. The rules are in DECISIONS.md, "Drafts": what counts as one, what it
 
 **Continuing a run from home:** opens at the Friend it stopped at and goes on with those that were left. The counter goes on too: "2 of 3", then "3 of 3". The snackbar at the end counts only the Notes saved since continuing.
 
-- **The run keeps its original shared Spoke on date, never today.** Started on Monday with "Today" and continued on Tuesday, the Friends that were left get Monday too: the chip says "Spoke on Yesterday". It can be changed as usual.
+- **The run keeps the shared Spoke on date it had when it stopped, never today.** Started on Monday with "Today" and continued on Tuesday, the Friends that were left get Monday too: the chip says "Spoke on Yesterday". It can be changed as usual.
 - The Draft it stopped at was started in this run, so it shares that date: changing it there changes the Notes after it. Unless it was a Draft from before the run, which keeps its own.
-- The footnote under the chip is on the first screen that shares the date, and counts only the Notes that change with it: "Applies to 2 of 3 notes". If that is only one, it isn't shown. It comes below "Draft from yesterday" when both are there.
+- The footnote under the chip is on the first screen that shares the date, and counts only the Notes that change with it: "Applies to 2 of 3 notes", or "Applies to all 3 notes" if it stopped at the first Friend. If that is only one, it isn't shown. It comes below "Draft from yesterday" when both are there.
 - For a Meetup the date is the Meetup's, as always.
-
 - A Friend who was deleted meanwhile, or removed from the Meetup, is left out and the total goes down. An Archived friend stays.
 - If the Draft's Meetup is deleted, or its Friend is removed from it, the run ends: it is just that one Note.
 - A run stopped at a Friend with nothing typed leaves no Draft, so there is nothing to continue. Notes already saved stay.
