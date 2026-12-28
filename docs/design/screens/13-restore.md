@@ -73,7 +73,7 @@ Only when the notebook isn't empty. Native destructive confirm, haptic `warning`
 Added to the message when it applies, as a restore also removes Drafts and changes how backups work:
 
 - The backup is Not encrypted, and backups are off or Encrypted: "New backups won't be encrypted."
-- There are Drafts, which no backup has: "Your drafts will be deleted."
+- There are Drafts, which no backup has: "Your draft will be deleted." or "Your 2 drafts will be deleted."
 - The typed phrase isn't the stored one: "The words you just typed will be your recovery phrase from now on."
 
 Cancel goes back to the choose screen.

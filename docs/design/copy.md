@@ -75,7 +75,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `snackbar.notesSaved_one` | {{count}} note saved |
 | `snackbar.notesSaved_other` | {{count}} notes saved |
 
-`{{relative}}` in `home.draftFrom` and `capture.draftFrom` is as for `date.inTouch`. `{{names}}` in `home.draftThen` uses `common.namesTwo` / `common.namesMore`. The parts of a Draft row are joined with " · ".
+`{{relative}}` in `home.draftFrom` and `capture.draftFrom` is as for `date.inTouch`. `{{names}}` in `home.draftThen` is the name of the one Friend left, or uses `common.namesTwo` / `common.namesMore`. The parts of a Draft row are joined with " · ".
 
 ## Write about…
 
@@ -394,7 +394,8 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `restore.error.wrongPhrase` | These words don't open this backup. If you've reset your recovery phrase, use the words from before. If you're sure they're right, the backup is damaged. |
 | `restore.confirm.title` | Replace everything in this notebook? |
 | `restore.confirm.body` | Your friends, notes and meetups will be replaced by the backup from {{when}}. This can't be undone. |
-| `restore.confirm.drafts` | Your drafts will be deleted. |
+| `restore.confirm.drafts_one` | Your draft will be deleted. |
+| `restore.confirm.drafts_other` | Your {{count}} drafts will be deleted. |
 | `restore.confirm.plain` | New backups won't be encrypted. |
 | `restore.confirm.newPhrase` | The words you just typed will be your recovery phrase from now on. |
 | `restore.confirm.replace` | Replace |

@@ -86,18 +86,23 @@ Issue #111. The rules are in DECISIONS.md, "Drafts": what counts as one, what it
 | Case | Footnote |
 | --- | --- |
 | Any Draft | "Draft from yesterday" |
-| Another date was picked in Write about… | "Draft from yesterday. It keeps its own date." |
+| The date in Write about… differs from the Draft's, also an untouched "Today" | "Draft from yesterday. It keeps its own date." |
 
 - The day is the one it was last changed before opening. The footnote stays as it is while the screen is open.
 - The chip shows the Draft's real date: a Draft started yesterday with "Today" says "Spoke on Yesterday". It can be changed as usual. For a Meetup it is the Meetup's date, read-only, and follows the Meetup if that is moved.
 - An edit whose text was all cleared opens with one empty Bullet and "Delete note", as it was left.
 
-**A Draft inside a run:**
+**A Draft from before the run**, opened on its Friend's screen in a new run:
 
 - Its date is its own. Changing it doesn't change the other Notes, and changing theirs doesn't change it.
 - "Applies to all 3 notes" is shown on the first screen **without** an earlier Draft. If some Friends have one, it says "Applies to 2 of 3 notes". If only one Friend has none, it isn't shown.
 
 **Continuing a run from home:** opens at the Friend it stopped at and goes on with those that were left. The counter goes on too: "2 of 3", then "3 of 3". The snackbar at the end counts only the Notes saved since continuing.
+
+- **The run keeps its original shared Spoke on date, never today.** Started on Monday with "Today" and continued on Tuesday, the Friends that were left get Monday too: the chip says "Spoke on Yesterday". It can be changed as usual.
+- The Draft it stopped at was started in this run, so it shares that date: changing it there changes the Notes after it. Unless it was a Draft from before the run, which keeps its own.
+- The footnote under the chip is on the first screen that shares the date, and counts only the Notes that change with it: "Applies to 2 of 3 notes". If that is only one, it isn't shown. It comes below "Draft from yesterday" when both are there.
+- For a Meetup the date is the Meetup's, as always.
 
 - A Friend who was deleted meanwhile, or removed from the Meetup, is left out and the total goes down. An Archived friend stays.
 - If the Draft's Meetup is deleted, or its Friend is removed from it, the run ends: it is just that one Note.
@@ -131,6 +136,7 @@ Issue #111. The rules are in DECISIONS.md, "Drafts": what counts as one, what it
 - Write the Draft at most a second after the last change, and at once when the app goes to the background or another screen covers it. Never on every key.
 - Remove the Draft in the same transaction that saves the Note. Otherwise a crash in between offers a Note that is already saved.
 - If the Draft is already open in Capture, a second way in (such as tapping the after notification) shows that one, not a copy.
+- Keep a run's shared date with the run. The Draft it stopped at can have another one, if it is from before the run.
 - An edit's Draft must remember which saved Bullet each line was, or saving would lose their Done state.
 - The dates in "draft from" are days in the phone's timezone, with the strings of "in touch": Hermes has no `Intl.RelativeTimeFormat`.
 - `testID`: `capture-draft-from`.
