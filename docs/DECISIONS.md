@@ -17,6 +17,17 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 
 - Deleting a Meetup, or removing a Friend from it, turns the affected Notes into Standalone notes that keep the Meetup's date. Deleting a Meetup with notes confirms: "2 notes will be kept as standalone notes." Deleting a Note is always its own explicit action.
 
+## Drafts
+
+M5, #111. Losing a half-written Note is the worst thing Capture can do.
+
+- What is typed in Capture is kept on this phone as a **Draft** while typing, also when editing a Note. It survives the app being closed, killed or restarted.
+- A Draft goes away only when it is saved, discarded or skipped, or when its Friend, or the Note being edited, is deleted. If its Meetup is deleted or its Friend is removed from it, the Draft stays and becomes one for a Standalone note with the Meetup's date.
+- After a restart, home offers to continue it. Capture never opens by itself, and there is no notification. This isn't the "pending notes" row below: it is only there when something was typed.
+- Opening Capture for the same Friend, Meetup or Note brings its Draft back, with its Spoke on date. Writing about someone else leaves it alone, so there can be more than one.
+- Continuing a run of several Friends goes on with the ones that were left.
+- Drafts aren't in Snapshots, and a restore removes them with the rest of the notebook. Like the notebook, they stay out of the phone's own cloud backup.
+
 ## Bullets and tags
 
 - Tags are parsed from bullet text on every save; text is the source of truth. Several tags per bullet are allowed. Removing `#followup` from the text removes the checkbox.
@@ -112,6 +123,15 @@ Confirmed for the M3 cloud targets (PR #117; details in `docs/design/screens/15-
 - Locks on cold start and when returning from background after more than **1 minute** (constant, not a setting).
 - While enabled, app content is hidden in the OS app switcher.
 - Opening from a notification requires unlocking first, then routes to the Brief or capture.
+
+## Friends and family testing (M5)
+
+Owner, 2026-12-28.
+
+- Before a public release, friends and family test the app through TestFlight. The public release is a later milestone, shaped by their feedback.
+- **The wider group is invited only once a build has iCloud Drive backups that were checked on a real iPhone** (#42, #45) and keeps Drafts (#111). Until then it is the owner and one or two people who know it's early.
+- Feedback comes through TestFlight itself. Nothing is added to the app for it (#145 is for the public release).
+- No accounts: ADR-0003 stands (ideas: #145, #146).
 
 ## Language and formats
 
