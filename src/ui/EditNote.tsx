@@ -66,7 +66,6 @@ export function EditNote({ noteId }: { noteId: string }) {
           showSnackbar(t('snackbar.noteSaved'));
           close();
         }}
-        onSkip={close}
         onCancel={close}
       />
     );

@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { FlatList, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { orderFriendsForHome } from '@/domain/lastInTouch';
@@ -10,30 +10,59 @@ import { returnKeyAction } from '@/domain/writeAbout';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
-import { captureRoute } from '@/ui/captureRoute';
+import { writeAboutRoute } from '@/ui/captureRoute';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { FriendResultRow } from '@/ui/FriendResultRow';
 import { RowSeparator } from '@/ui/FriendRow';
 import { FriendSearchBox } from '@/ui/FriendSearchBox';
+import { haptic } from '@/ui/haptics';
 import { KeyboardFrame } from '@/ui/KeyboardFrame';
 import { ModalHeader } from '@/ui/ModalHeader';
-import { PickedFriends } from '@/ui/PickedFriends';
-import { PrimaryButton } from '@/ui/PrimaryButton';
-import { SpokeOnChip } from '@/ui/SpokeOnChip';
-import { useFriendPicker } from '@/ui/useFriendPicker';
+import { useFriendSearch } from '@/ui/useFriendSearch';
 
 const RECENT_COUNT = 8;
 
-/** "Write about…": find or add Friends, then one Capture screen each (docs/design/screens/02). */
+/** "Write about…": find or add a Friend, then write about them (docs/design/screens/02). */
 export default function WriteAboutScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const navigation = useNavigation();
   const theme = useTheme();
-  const picker = useFriendPicker(db);
-  const { friends, query, setQuery, trimmed, picked, pickedFriends, pending } = picker;
-  const [spokeOn, setSpokeOn] = useState(() => toLocalDate(new Date()));
-  const openedRef = useRef(false);
+  const box = useRef<ComponentRef<typeof TextInput>>(null);
+  /** Capture is open, or opening. */
+  const opened = useRef(false);
+
+  const openCapture = (friendId: string) => {
+    if (opened.current) return;
+    opened.current = true;
+    haptic('selection');
+    // On top of this screen, which is still as it was if the owner comes back without writing.
+    router.push(writeAboutRoute(friendId));
+  };
+  const search = useFriendSearch(db, openCapture);
+  const { friends, query, setQuery, trimmed, results } = search;
   const today = toLocalDate(new Date());
+
+  const comingBack = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!opened.current) return;
+      opened.current = false;
+      comingBack.current = true;
+      box.current?.focus();
+    }, []),
+  );
+  // Android opens no keyboard for a screen that isn't back in the window yet.
+  useEffect(
+    () =>
+      // Expo Router's type leaves out the native stack's own events.
+      (navigation as unknown as NativeStackEvents).addListener('transitionEnd', (event) => {
+        if (event.data?.closing || !comingBack.current) return;
+        comingBack.current = false;
+        box.current?.focus();
+      }),
+    [navigation],
+  );
 
   const rows = useMemo(
     () =>
@@ -41,26 +70,19 @@ export default function WriteAboutScreen() {
         ? orderFriendsForHome(friends)
             .slice(0, RECENT_COUNT)
             .map((friend) => ({ type: 'friend' as const, friend }))
-        : picker.results,
-    [friends, picker.results, trimmed],
+        : results,
+    [friends, results, trimmed],
   );
 
-  const openCapture = (friendIds: readonly string[]) => {
-    if (openedRef.current) return;
-    openedRef.current = true;
-    router.replace(captureRoute(friendIds, spokeOn));
-  };
-
-  /** The shortcut for the usual case, one Friend: type the name, Return, write. */
+  /** The shortcut for the usual case: type the name, Return, write. */
   const onReturn = () => {
-    if (picker.isBusy() || picked.length > 0) return;
-    const action = returnKeyAction(rows);
-    if (action?.type === 'add') void picker.add(action.name, (id) => openCapture([id]));
-    else if (action?.type === 'pick') openCapture([action.friend.id]);
+    if (search.isBusy() || opened.current) return;
+    const action = returnKeyAction(results);
+    if (action?.type === 'add') void search.add(action.name);
+    else if (action?.type === 'pick') openCapture(action.friend.id);
   };
 
-  const noFriendsYet =
-    !picker.readFailed && friends !== null && friends.length === 0 && trimmed === '';
+  const noFriendsYet = !search.readFailed && friends?.length === 0 && trimmed === '';
 
   return (
     <SafeAreaView
@@ -70,6 +92,7 @@ export default function WriteAboutScreen() {
       <View style={{ paddingHorizontal: theme.size.screenPadding, gap: theme.space.sm }}>
         <ModalHeader title={t('write.title')} onClose={() => router.back()} />
         <FriendSearchBox
+          ref={box}
           testID="write-search"
           autoFocus
           value={query}
@@ -78,10 +101,9 @@ export default function WriteAboutScreen() {
           returnKeyType="go"
           placeholder={t('write.searchPlaceholder')}
         />
-        {picker.readFailed ? <ErrorBanner message={t('home.error.title')} /> : null}
-        {picker.error ? <ErrorBanner message={picker.error} /> : null}
+        {search.readFailed ? <ErrorBanner message={t('home.error.title')} /> : null}
+        {search.error ? <ErrorBanner message={search.error} /> : null}
       </View>
-      <PickedFriends friends={pickedFriends} onUnpick={picker.unpick} />
 
       <KeyboardFrame>
         {noFriendsYet ? (
@@ -93,7 +115,6 @@ export default function WriteAboutScreen() {
         ) : (
           <FlatList
             data={rows}
-            extraData={picked}
             style={styles.screen}
             keyboardShouldPersistTaps="handled"
             keyExtractor={(row) => (row.type === 'add' ? 'add' : `${row.type}:${row.friend.id}`)}
@@ -117,49 +138,28 @@ export default function WriteAboutScreen() {
               <FriendResultRow
                 row={item}
                 today={today}
-                onPress={picker.onResult}
-                disabled={pending}
-                picked={item.type === 'friend' && picked.includes(item.friend.id)}
+                onPress={(row) => {
+                  if (!opened.current) search.onResult(row);
+                }}
+                disabled={search.pending}
               />
             )}
           />
         )}
-        <View
-          style={[
-            styles.bar,
-            {
-              backgroundColor: theme.colors.surfaceMuted,
-              paddingHorizontal: theme.size.screenPadding,
-              paddingVertical: theme.space.sm,
-              gap: theme.space.sm,
-            },
-          ]}
-        >
-          <View>
-            <SpokeOnChip value={spokeOn} onChange={setSpokeOn} onBar />
-          </View>
-          <PrimaryButton
-            testID="write-go"
-            size="compact"
-            label={picked.length > 1 ? t('write.goCount', { count: picked.length }) : t('write.go')}
-            trailingIcon="arrow-forward"
-            onPress={() => openCapture(picked)}
-            disabled={pending || picked.length === 0}
-          />
-        </View>
       </KeyboardFrame>
     </SafeAreaView>
   );
 }
 
+interface NativeStackEvents {
+  addListener: (
+    type: 'transitionEnd',
+    listener: (event: { readonly data?: { readonly closing: boolean } }) => void,
+  ) => () => void;
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  bar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },
   centred: { textAlign: 'center' },
 });

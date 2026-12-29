@@ -21,7 +21,7 @@ export function shortenName(name: string): string {
 }
 
 /**
- * What Return does in the "Write about…" search box: add the Friend when the add row is
+ * What Return does in a box to search Friends: add the Friend when the add row is
  * the only row; pick the Friend when exactly one (not archived) has precisely the typed
  * name; otherwise nothing, so a stray Return never picks the wrong person.
  */

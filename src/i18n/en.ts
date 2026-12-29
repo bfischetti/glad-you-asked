@@ -80,8 +80,6 @@ export const en = {
     addAnother: 'Add another “{{name}}”',
     archivedMatch: '“{{name}}” is archived · Unarchive',
     noFriends: 'Type a name to add your first friend.',
-    go: 'Write',
-    goCount: 'Write ({{count}})',
     pickedA11y: '{{name}}, picked',
     unpickA11y: 'Remove {{name}}',
     error: {
@@ -96,8 +94,6 @@ export const en = {
     skip: 'Skip',
     next: 'Next',
     save: 'Save',
-    appliesToAll_one: 'Applies to {{count}} note',
-    appliesToAll_other: 'Applies to all {{count}} notes',
     placeholder: 'What did you talk about?',
     bulletA11y: 'Bullet {{index}}',
     tagA11y: 'Tag {{tag}}',

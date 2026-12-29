@@ -92,7 +92,7 @@ export function MeetupForm({
     if (picker.isBusy()) return;
     const action = returnKeyAction(picker.results);
     if (action?.type === 'add') void picker.add(action.name);
-    else if (action && !picker.picked.includes(action.friend.id)) picker.toggle(action.friend.id);
+    else if (action && !picker.picked.includes(action.friend.id)) picker.choose(action.friend.id);
   };
 
   const noFriendsYet = !picker.readFailed && picker.friends?.length === 0 && picker.trimmed === '';
@@ -120,7 +120,7 @@ export function MeetupForm({
         >
           <Field label={t('meetup.with')}>
             {picker.pickedFriends.length > 0 ? (
-              <PickedFriends wrap friends={picker.pickedFriends} onUnpick={picker.unpick} />
+              <PickedFriends friends={picker.pickedFriends} onUnpick={picker.unpick} />
             ) : null}
             <FriendSearchBox
               testID="meetup-search"

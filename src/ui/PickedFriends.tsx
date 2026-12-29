@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { shortenName } from '@/domain/writeAbout';
 import { t } from '@/i18n';
@@ -10,12 +10,10 @@ import { AppText } from './AppText';
 interface PickedFriendsProps {
   friends: readonly { readonly id: string; readonly name: string }[];
   onUnpick: (friendId: string) => void;
-  /** On several lines, for a form, instead of one line that scrolls. */
-  wrap?: boolean;
 }
 
 /** The Friends picked so far, in order, as chips that unpick on tap. */
-export function PickedFriends({ friends, onUnpick, wrap }: PickedFriendsProps) {
+export function PickedFriends({ friends, onUnpick }: PickedFriendsProps) {
   const theme = useTheme();
   if (friends.length === 0) return null;
   const chips = friends.map((friend) => (
@@ -45,28 +43,10 @@ export function PickedFriends({ friends, onUnpick, wrap }: PickedFriendsProps) {
     </Pressable>
   ));
 
-  if (wrap) {
-    return <View style={[styles.wrap, { gap: theme.space.sm }]}>{chips}</View>;
-  }
-  return (
-    <ScrollView
-      horizontal
-      keyboardShouldPersistTaps="always"
-      showsHorizontalScrollIndicator={false}
-      style={styles.strip}
-      contentContainerStyle={{
-        gap: theme.space.sm,
-        paddingHorizontal: theme.size.screenPadding,
-        paddingVertical: theme.space.sm,
-      }}
-    >
-      {chips}
-    </ScrollView>
-  );
+  return <View style={[styles.wrap, { gap: theme.space.sm }]}>{chips}</View>;
 }
 
 const styles = StyleSheet.create({
-  strip: { flexGrow: 0 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: { flexDirection: 'row', alignItems: 'center' },
 });

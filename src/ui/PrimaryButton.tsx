@@ -11,8 +11,6 @@ interface PrimaryButtonProps {
   label: string;
   onPress: () => void;
   icon?: ComponentProps<typeof Ionicons>['name'];
-  /** After the label, e.g. an arrow for "goes on to the next step". */
-  trailingIcon?: ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
   /** Shows a spinner and ignores taps while its action runs. */
   busy?: boolean;
@@ -29,7 +27,6 @@ export function PrimaryButton({
   label,
   onPress,
   icon,
-  trailingIcon,
   disabled,
   busy = false,
   size = 'dock',
@@ -77,9 +74,6 @@ export function PrimaryButton({
         >
           {label}
         </AppText>
-        {trailingIcon ? (
-          <Ionicons name={trailingIcon} size={theme.size.iconSmall} color={theme.colors[content]} />
-        ) : null}
       </View>
     </Pressable>
   );

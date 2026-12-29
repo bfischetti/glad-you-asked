@@ -24,7 +24,8 @@ export function FriendResultRow({
   today: string;
   onPress: (row: Row) => void;
   disabled: boolean;
-  picked: boolean;
+  /** For a list that picks several: whether this one is. */
+  picked?: boolean;
 }) {
   const theme = useTheme();
   const rowStyle = ({ pressed }: { pressed: boolean }) => [
