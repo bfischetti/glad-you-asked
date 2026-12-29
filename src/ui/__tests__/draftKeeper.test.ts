@@ -39,16 +39,44 @@ it('writes at once when the app goes away, and only if something is waiting', ()
   expect(keep).toHaveBeenCalledTimes(1);
 });
 
-it('removes the Draft once there is nothing to keep, and starts another after that', () => {
+it('removes the Draft once there is nothing to keep, and keeps what is typed after that', () => {
   const { keeper, keep, remove } = setUp('old');
   expect(keeper.keptId()).toBe('old');
   keeper.changed(null);
   keeper.flush();
   expect(remove).toHaveBeenCalledWith('old');
-  expect(keeper.keptId()).toBeUndefined();
   keeper.changed(content('Rome'));
   keeper.flush();
-  expect(keep).toHaveBeenCalledWith('d-1', content('Rome'));
+  expect(keep).toHaveBeenCalledWith('old', content('Rome'));
+});
+
+it('does not bring cleared text back when a write fails after that', async () => {
+  const { keeper, keep, remove } = setUp('old');
+  let fail = () => {};
+  keep.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('disk')))));
+  keeper.changed(content('Rome'));
+  keeper.flush();
+  keeper.changed(null);
+  fail();
+  await jest.advanceTimersByTimeAsync(KEEP_EVERY_MS);
+  expect(remove.mock.calls).toEqual([['old']]);
+  expect(keep).toHaveBeenCalledTimes(1);
+});
+
+it('tries again to remove the Draft, and still knows it when more is typed', async () => {
+  const { keeper, keep, remove } = setUp('old');
+  remove.mockRejectedValueOnce(new Error('disk')).mockRejectedValueOnce(new Error('disk'));
+  keeper.changed(null);
+  keeper.flush();
+  await jest.advanceTimersByTimeAsync(0);
+  keeper.flush();
+  expect(remove).toHaveBeenCalledTimes(2);
+  // The notebook has one Draft per edit: another id would be refused.
+  keeper.changed(content('Rome'));
+  await jest.advanceTimersByTimeAsync(KEEP_EVERY_MS);
+  expect(keep.mock.calls).toEqual([['old', content('Rome')]]);
+  keeper.flush();
+  expect(remove).toHaveBeenCalledTimes(2);
 });
 
 it('writes nothing for a Note that never had text', async () => {

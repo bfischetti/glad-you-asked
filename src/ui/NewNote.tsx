@@ -45,8 +45,9 @@ export function WriteNote({
 
   const closed = useRef(false);
   /**
-   * After writing, saved, kept or discarded, past "Write about…" to Home. Otherwise only one step back, so that
-   * a tap on the wrong Friend costs nothing. Once: a second tap would close the next screen too.
+   * After writing, saved, kept or discarded, past "Write about…" to Home. Otherwise only one step
+   * back, so that a tap on the wrong Friend costs nothing. Once: a second tap would close the next
+   * screen too.
    */
   const close = (wrote: boolean) => {
     if (closed.current) return;

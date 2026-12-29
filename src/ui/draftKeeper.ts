@@ -31,7 +31,7 @@ export interface DraftKeeper {
  */
 export function draftKeeper(store: DraftStore, existingId: string | undefined): DraftKeeper {
   let id = existingId;
-  /** Undefined when all of it was written. */
+  /** Null to remove the Draft. Undefined when nothing is left to write. */
   let waiting: DraftContent | null | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let paused = false;
@@ -49,19 +49,19 @@ export function draftKeeper(store: DraftStore, existingId: string | undefined): 
     if (waiting === undefined) return;
     const content = waiting;
     waiting = undefined;
-    if (content === null) {
-      if (id !== undefined) store.remove(id).catch(() => {});
-      id = undefined;
-      return;
-    }
+    if (content === null && id === undefined) return;
+    // The same id from now on, also after removing it: that may fail.
     id ??= store.newId();
-    written = store.keep(id, content).then(
+    const write = content === null ? store.remove(id) : store.keep(id, content);
+    const latest: Promise<void> = write.then(
       () => {},
       () => {
-        // Tried again with the next change, or when the app goes to the background.
-        waiting ??= content;
+        // Tried again with the next change, or when the app goes to the background. Not if
+        // something newer is waiting, which may be to remove it, or was already written.
+        if (waiting === undefined && written === latest) waiting = content;
       },
     );
+    written = latest;
   };
 
   const pause = () => {
