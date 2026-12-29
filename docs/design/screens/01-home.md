@@ -72,10 +72,9 @@ Shown first, above Upcoming, only when there is a **Draft** (#111). It offers to
 | A Standalone note, when that Friend has two such Drafts | "draft from yesterday · spoke on 12 Dec", on both rows |
 | A Friend at a Meetup | "draft from yesterday · meetup on 20 Dec" |
 | A Note being edited | "draft from yesterday · editing the note from 12 Dec", with the date the saved Note has |
-| A run with Friends left | adds "then Lucía", "then Lucía and Sam" or "then Lucía, Sam +1" |
 
 - **Never any of the text**: it may be Sensitive, and home is what others see over your shoulder.
-- Tap → Capture with that Draft ([03](./03-capture.md)). No long-press menu.
+- Tap → Capture with that Draft, for that one Note ([03](./03-capture.md)). No long-press menu.
 - An Archived friend's Draft is here too, like any other.
 - A Draft doesn't change the Friend's row below: "no notes yet" stays until it is saved.
 
@@ -163,12 +162,12 @@ Replace the lists with:
 "Write about…" stays visible but disabled while in this state.
 
 ### After returning from Capture
-Snackbar "Note saved" (or "2 notes saved" after a multi-Friend run). Friend rows re-sort immediately, and a Draft that was saved or discarded is gone from its section.
+Snackbar "Note saved" (or "2 notes saved" after writing about several attendees of a Meetup). Friend rows re-sort immediately, and a Draft that was saved or discarded is gone from its section.
 
 ### Large text (200%)
 Rows grow. A Draft row keeps its icon beside the first line, and both lines wrap. Upcoming row stacks day/time above names instead of side by side when the left column would exceed 35% width.
 
 ### Accessibility
-A Draft row is one button: "Martín, draft from yesterday, then Lucía", hint "Continues writing". "Continue writing" is a heading.
+A Draft row is one button: "Martín, draft from yesterday, meetup on 20 Dec", hint "Continues writing". "Continue writing" is a heading.
 
 `testID`s: `heading-drafts`, `draft-row-0`…, `show-all-drafts`.

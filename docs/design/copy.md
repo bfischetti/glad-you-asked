@@ -58,7 +58,6 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `home.draftSpokeOn` | spoke on {{date}} |
 | `home.draftMeetup` | meetup on {{date}} |
 | `home.draftEditing` | editing the note from {{date}} |
-| `home.draftThen` | then {{names}} |
 | `home.draftHint` | Continues writing |
 | `home.showAllDrafts` | Show all ({{count}}) |
 | `home.friends` | Friends |
@@ -75,7 +74,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `snackbar.notesSaved_one` | {{count}} note saved |
 | `snackbar.notesSaved_other` | {{count}} notes saved |
 
-`{{relative}}` in `home.draftFrom` and `capture.draftFrom` is as for `date.inTouch`. `{{names}}` in `home.draftThen` is the name of the one Friend left, or uses `common.namesTwo` / `common.namesMore`. The parts of a Draft row are joined with " · ".
+`{{relative}}` in `home.draftFrom` and `capture.draftFrom` is as for `date.inTouch`. The parts of a Draft row are joined with " · ".
 
 ## Write about…
 
@@ -88,11 +87,11 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `write.addAnother` | Add another “{{name}}” |
 | `write.archivedMatch` | “{{name}}” is archived · Unarchive |
 | `write.noFriends` | Type a name to add your first friend. |
-| `write.go` | Write |
-| `write.goCount` | Write ({{count}}) |
 | `write.pickedA11y` | {{name}}, picked |
 | `write.unpickA11y` | Remove {{name}} |
 | `write.error.add` | Couldn't add {{name}}. Try again. |
+
+`write.pickedA11y` and `write.unpickA11y` are for the Meetup form, where several Friends can be picked.
 
 ## Capture
 
@@ -105,10 +104,7 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `�
 | `capture.next` | Next |
 | `capture.save` | Save |
 | `capture.placeholder` | What did you talk about? |
-| `capture.appliesToAll_other` | Applies to all {{count}} notes |
-| `capture.appliesToSome` | Applies to {{count}} of {{total}} notes |
 | `capture.draftFrom` | Draft from {{relative}} |
-| `capture.draftOwnDate` | Draft from {{relative}}. It keeps its own date. |
 | `capture.discard.title` | Discard this note? |
 | `capture.discard.editTitle` | Discard changes? |
 | `capture.discard.confirm` | Discard |

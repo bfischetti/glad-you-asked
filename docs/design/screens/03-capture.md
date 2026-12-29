@@ -1,6 +1,6 @@
 # 03 · Capture
 
-Route: `app/capture.tsx` (params: friend ids in order, Spoke on date or Meetup id, optional note id for edit mode). Writing the Bullets of one Note for one Friend. Used from "Write about…", from the Brief's "Add note", from a Note's "Edit", and from the after notification (one screen per attendee).
+Route: `app/capture.tsx` (opened for a Friend, for a Meetup, for a Note to edit, or for a Draft). Writing the Bullets of one Note for one Friend. Used from "Write about…", from the Brief's "Add note", from a Note's "Edit", from a Draft on Home, and from the after notification. Only that last one can have several Friends: one screen per attendee, called a **sequence** here.
 
 ## Layout (writing, sequence of 3)
 
@@ -10,7 +10,7 @@ Route: `app/capture.tsx` (params: friend ids in order, Spoke on date or Meetup i
 │                                         │
 │ What do you remember                    │  callout, textSecondary
 │ about Martín?                           │  title (name in text colour)
-│ Spoke on (Today ▾)                      │  chip; read-only for Meetup notes
+│ Spoke on Sat 28 Dec                     │  read-only for a Meetup; else (Today ▾)
 │                                         │
 │ •  Started at the new job, likes team   │  body; each bullet a multiline TextInput
 │ •  #followup ask how the apartment      │  tags tinted inline where feasible
@@ -25,7 +25,7 @@ Route: `app/capture.tsx` (params: friend ids in order, Spoke on date or Meetup i
 └─────────────────────────────────────────┘
 ```
 
-Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (saves this Note, then goes to the next Friend). Single Friend: "Save".
+Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (saves this Note, then goes to the next Friend). A single Friend: "Save", and no counter or Skip.
 
 ## Header
 
@@ -38,7 +38,7 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 - Prompt: "What do you remember about {name}?" (two lines as above when it wraps; the name may wrap freely).
 - Edit mode prompt: "{name}" as title, no question.
 - Spoke on chip:
-  - Standalone note: "Spoke on Today ▾" → date picker (past dates up to today). In a "Write about…" sequence, changing it on any screen changes it for the remaining screens of that run, and the chip says so with a footnote: "Applies to all 3 notes". Not for a Friend with an earlier Draft; see "Drafts".
+  - Standalone note: "Spoke on Today ▾" → date picker (past dates up to today). Always today when Capture opens, unless there is a Draft.
   - Meetup note (from after notification): "Spoke on Sat 28 Dec" without ▾; not editable here (the Meetup owns the date).
   - Edit mode: editable for Standalone notes; read-only for Meetup notes.
 
@@ -61,15 +61,15 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 
 ## Saving
 
-- Empty bullets (after trim) are dropped. If no bullets remain, **nothing is saved** and it counts as a skip (no error, no toast).
+- Empty bullets (after trim) are dropped. If no bullets remain, **nothing is saved** and it counts as a skip (no error, no toast). From "Write about…" that goes back to its search, like Cancel.
 - Save is optimistic: dismiss/advance immediately, write in the background. Haptic `success`.
-- Done: return to where the run started (Home, Brief, or wherever the notification landed). Snackbar: "Note saved", or "{n} notes saved" for a sequence (only counting non-empty Notes). If every screen was skipped/empty: no snackbar.
+- Done: return to Home from "Write about…" or a Draft, to the Brief from there, or to wherever the notification landed. Snackbar: "Note saved", or "{n} notes saved" for a sequence (only counting non-empty Notes). If every screen was skipped/empty: no snackbar.
 - Edit mode: Save writes changes; removing all bullets is not a delete. If all bullets are removed, the button becomes "Delete note" (`danger`) and asks: "Delete this note? Its follow-ups go too." [Delete] [Cancel].
 
 ## Leaving
 
-- Cancel with no typed text, or no changes when editing: close silently. In a sequence, this ends the run; Notes already saved stay saved.
-- Cancel with typed text: confirm "Discard this note?" — [Discard] (destructive) / [Keep writing]. When editing with changes: "Discard changes?", same buttons. Discard removes the Draft.
+- Cancel with no typed text, or no changes when editing: close silently. From "Write about…", back to its search ([02](./02-write-about.md)). In a sequence, this ends it; Notes already saved stay saved.
+- Cancel with typed text: confirm "Discard this note?" — [Discard] (destructive) / [Keep writing]. When editing with changes: "Discard changes?", same buttons. Discard removes the Draft. From "Write about…", it goes to Home, not to the search.
 - **Still open (#147):** whether Cancel also offers to keep the Draft. The owner decides; until then don't build a change to Cancel.
 - Skip with unsaved text or changes asks "Discard this note?" (or "Discard changes?") — [Discard] / [Keep writing]. Discard goes on to the next Friend. It also asks on an earlier Draft that wasn't touched, as skipping removes it.
 - Android system back = Cancel.
@@ -83,37 +83,22 @@ Issue #111. The rules are in DECISIONS.md, "Drafts": what counts as one, what it
 
 **Opened with a Draft**, from home or any other way: the same screen, with its Bullets, its Spoke on date, and the cursor at the end of the last Bullet with the keyboard up. A footnote in `textSecondary` under the Spoke on chip says where the text comes from:
 
-| Case | Footnote |
-| --- | --- |
-| Any Draft | "Draft from yesterday" |
-| The date in Write about… differs from the Draft's, also an untouched "Today" | "Draft from yesterday. It keeps its own date." |
+> Draft from yesterday
 
 - The day is the one it was last changed before opening. The footnote stays as it is while the screen is open.
 - The chip shows the Draft's real date: a Draft started yesterday with "Today" says "Spoke on Yesterday". It can be changed as usual. For a Meetup it is the Meetup's date, read-only, and follows the Meetup if that is moved.
 - An edit whose text was all cleared opens with one empty Bullet and "Delete note", as it was left.
 
-**A Draft from before the run**, opened on its Friend's screen in a new run:
+**A Draft is always one Note.** Continued from Home, it has no counter and no Skip, also when it was written in a sequence. After it is saved, the attendees who were left are not offered.
 
-- Its date is its own. Changing it doesn't change the other Notes, and changing theirs doesn't change it.
-- "Applies to all 3 notes" is shown on the first screen **without** an earlier Draft. If some Friends have one, it says "Applies to 2 of 3 notes". If only one Friend has none, it isn't shown.
-
-**Continuing a run from home:** opens at the Friend it stopped at and goes on with those that were left. The counter goes on too: "2 of 3", then "3 of 3". The snackbar at the end counts only the Notes saved since continuing.
-
-- **The run keeps the shared Spoke on date it had when it stopped, never today.** Started on Monday with "Today" and continued on Tuesday, the Friends that were left get Monday too: the chip says "Spoke on Yesterday". It can be changed as usual.
-- The Draft it stopped at was started in this run, so it shares that date: changing it there changes the Notes after it. Unless it was a Draft from before the run, which keeps its own.
-- The footnote under the chip is on the first screen that shares the date, and counts only the Notes that change with it: "Applies to 2 of 3 notes", or "Applies to all 3 notes" if it stopped at the first Friend. If that is only one, it isn't shown. It comes below "Draft from yesterday" when both are there.
-- For a Meetup the date is the Meetup's, as always.
-- A Friend who was deleted meanwhile, or removed from the Meetup, is left out and the total goes down. An Archived friend stays.
-- If the Draft's Meetup is deleted, or its Friend is removed from it, the run ends: it is just that one Note.
-- A run stopped at a Friend with nothing typed leaves no Draft, so there is nothing to continue. Notes already saved stay.
-- Opened any other way, there is no counter and no Skip, unless it is part of a new run.
+**In a sequence**, an attendee with a Draft for this Meetup, or for the Note they have for it, gets their screen with that Draft. The others are as usual.
 
 ## Per-attendee sequence (after notification)
 
 - Order = order attendees were added to the Meetup.
 - Each screen as above with the Meetup's date.
 - Friends who already have a Note for this Meetup open that Note in edit mode instead (at most one Note per Friend per Meetup).
-- Quitting midway keeps what's saved; there's no later reminder.
+- Quitting midway keeps what's saved; there's no later reminder, and Home doesn't offer to go on with the rest.
 - If a Friend was removed from the Meetup or deleted after the notification fired, skip them silently.
 
 ## States
@@ -135,7 +120,6 @@ Issue #111. The rules are in DECISIONS.md, "Drafts": what counts as one, what it
 - Write the Draft at most a second after the last change, and at once when the app goes to the background or another screen covers it. Never on every key.
 - Remove the Draft in the same transaction that saves the Note. Otherwise a crash in between offers a Note that is already saved.
 - If the Draft is already open in Capture, a second way in (such as tapping the after notification) shows that one, not a copy.
-- Keep a run's shared date with the run. The Draft it stopped at can have another one, if it is from before the run.
 - An edit's Draft must remember which saved Bullet each line was, or saving would lose their Done state.
 - The dates in "draft from" are days in the phone's timezone, with the strings of "in touch": Hermes has no `Intl.RelativeTimeFormat`.
 - `testID`: `capture-draft-from`.

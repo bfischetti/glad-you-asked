@@ -213,7 +213,7 @@ Motion confirms, it doesn't decorate. Durations: `fast 120` · `base 200` · `sl
 | --- | --- | --- |
 | Tick a Follow-up | Checkbox fills (`fast`), text strikes through, row lingers `tickLingerMs` (600) then collapses out of the open list (`base`). Snackbar "Follow-up done · Undo". | `selection` |
 | Untick | Reverse; row returns to its date-ordered place | `selection` |
-| Pick a Friend in "Write about…" | Check icon scales in (`fast`) | `selection` |
+| Pick a Friend for a Meetup | Check icon scales in (`fast`) | `selection` |
 | Select a tag chip | Chip fill (`fast`), tag text inserted at cursor | `selection` |
 | Save a Note | Screen dismisses (native), snackbar "Note saved" on Brief/Home | `success` |
 | Delete confirm appears | Native dialog | `warning` |
@@ -247,7 +247,7 @@ A strip pinned to the bottom safe area holding the screen's primary action (and 
 
 ### Keyboard accessory bar
 
-On Capture and "Write about…", a bar directly above the keyboard. Holds chips on the left (horizontally scrollable) and the primary action on the right. This is the thumb zone when typing.
+On Capture, a bar directly above the keyboard. Holds chips on the left (horizontally scrollable) and the primary action on the right. This is the thumb zone when typing.
 
 ```
 ├─────────────────────────────────────────┤
@@ -347,7 +347,7 @@ Expo Router stack. No tab bar: there are only two top-level places (Home and Set
 
 ```
 Home (index)
-├── "Write about…" (modal)            ──► Capture (stack, one per picked Friend) ──► back to origin
+├── "Write about…" (modal)            ──► Capture (one Friend) ──► Home
 ├── Brief /friend/[id]
 │     ├── Add note ──► Capture (Friend preselected)
 │     ├── Edit note ──► Capture (edit mode)
