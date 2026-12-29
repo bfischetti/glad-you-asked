@@ -33,14 +33,14 @@ appId: com.bfischetti.gladyouasked
 - tapOn:
     id: mode-continue
 - extendedWaitUntil:
-    visible: Anyone with access to your iCloud/Google account can read these notes\.
+    visible: Anyone (with access to your iCloud/Google account can read these notes|who gets one of these backups can read your notes)\.
     timeout: 10000
 - takeScreenshot: backup-plain-warning
 - tapOn: (?i)Cancel
 - tapOn:
     id: mode-continue
 - extendedWaitUntil:
-    visible: Anyone with access to your iCloud/Google account can read these notes\.
+    visible: Anyone (with access to your iCloud/Google account can read these notes|who gets one of these backups can read your notes)\.
     timeout: 10000
 - tapOn: (?i)Turn on
 - extendedWaitUntil:
