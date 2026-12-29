@@ -8,6 +8,8 @@ export type EditNoteParams = { noteId: string };
 
 export type CaptureMeetupParams = { meetupId: string };
 
+export type ContinueDraftParams = { draftId: string };
+
 /** Opens Capture to edit a saved Note. */
 export function editNoteRoute(noteId: string) {
   const params: EditNoteParams = { noteId };
@@ -17,6 +19,12 @@ export function editNoteRoute(noteId: string) {
 /** Opens Capture for each Friend at a Meetup, in the order they were added. */
 export function captureMeetupRoute(meetupId: string) {
   const params: CaptureMeetupParams = { meetupId };
+  return { pathname: '/capture' as const, params };
+}
+
+/** Opens Capture to go on with a Draft. */
+export function continueDraftRoute(draftId: string) {
+  const params: ContinueDraftParams = { draftId };
   return { pathname: '/capture' as const, params };
 }
 

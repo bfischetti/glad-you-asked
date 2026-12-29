@@ -1,5 +1,7 @@
 import { formatDayMonth, monthNames, type FormatContext } from '../format';
 import {
+  draftDetails,
+  draftFromLabel,
   badDayMessage,
   badYearMessage,
   dateReminderPreview,
@@ -236,5 +238,39 @@ describe('Important dates', () => {
       'February 1990 has 28 days.',
     );
     expect(badYearMessage({ min: 1900, max: 2026 })).toBe('Enter a year from 1900 to 2026.');
+  });
+});
+
+describe('Drafts', () => {
+  const ctx: FormatContext = { locale: 'en-GB', uses24hourClock: true };
+  const now = new Date(2026, 11, 29, 9);
+  const draft = (friend: string, extra = {}) => ({
+    friend: { id: friend },
+    // The evening before: another day, though less than 24 hours ago.
+    changedAt: new Date(2026, 11, 28, 23, 30),
+    spokeOn: '2026-12-12',
+    editsNoteFrom: null,
+    meetupOn: null,
+    ...extra,
+  });
+
+  it('says since when', () => {
+    expect(draftFromLabel(new Date(2026, 11, 28, 23, 30), now)).toBe('Draft from yesterday');
+    expect(draftFromLabel(new Date(2026, 11, 26), now)).toBe('Draft from 3 days ago');
+  });
+
+  it('tells the Drafts about one Friend apart', () => {
+    const one = draft('ana');
+    const meetup = draft('ana', { meetupOn: '2026-12-20' });
+    const edit = draft('ana', { editsNoteFrom: '2025-12-12' });
+    const details = (which: typeof one, all: (typeof one)[]) =>
+      draftDetails(which, all, now, ctx).join(' · ');
+    const others = [meetup, edit, draft('ben')];
+    expect(details(one, [one, ...others])).toBe('draft from yesterday');
+    expect(details(one, [one, draft('ana'), ...others])).toBe(
+      'draft from yesterday · spoke on 12 Dec',
+    );
+    expect(details(meetup, others)).toBe('draft from yesterday · meetup on 20 Dec');
+    expect(details(edit, others)).toBe('draft from yesterday · editing the note from 12 Dec 2025');
   });
 });

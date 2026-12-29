@@ -15,6 +15,7 @@ import {
 import { pickBackupFile } from '@/backup/pickBackupFile';
 import { signOutIfUnused } from '@/backup/place';
 import { getBackupPlace, type BackupPlace } from '@/db/cloudBackup';
+import { countDrafts } from '@/db/drafts';
 import { isEmptyNotebook } from '@/db/notebook';
 import { getBackupMode } from '@/db/settings';
 import { asksBeforePlainCloud } from '@/domain/cloudStatus';
@@ -144,9 +145,12 @@ export function useRestore() {
   const agrees = async (createdAt: Date, phrase: string | null, newPlace: CloudPlace | null) => {
     const when = backupWhen(createdAt, new Date(), deviceFormatContext(), NOW_INLINE);
     const message = [t('restore.confirm.body', { when })];
-    if (phrase === null) {
-      if ((await getBackupMode(db)) !== 'plain') message.push(t('restore.confirm.plain'));
-    } else if (!(await isPhraseInUse(db, phrase))) {
+    if (phrase === null && (await getBackupMode(db)) !== 'plain') {
+      message.push(t('restore.confirm.plain'));
+    }
+    const drafts = await countDrafts(db);
+    if (drafts > 0) message.push(t('restore.confirm.drafts', { count: drafts }));
+    if (phrase !== null && !(await isPhraseInUse(db, phrase))) {
       message.push(t('restore.confirm.newPhrase'));
     }
     if (newPlace) message.push(t('restore.confirm.cloud', { place: placeName(newPlace) }));

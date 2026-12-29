@@ -1,0 +1,7 @@
+# Waits 2 seconds: what is typed is kept at most a second later. Nothing on screen says so.
+appId: com.bfischetti.gladyouasked
+---
+- extendedWaitUntil:
+    visible: This is never shown
+    timeout: 2000
+    optional: true

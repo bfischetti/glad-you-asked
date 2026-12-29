@@ -26,6 +26,9 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
   bullet text on every save.
 - An **Important date** (`important_date`) is `month`, `day` and maybe `year` as numbers, never a
   timestamp. `label` is NULL for a Birthday, which is a `kind`.
+- A **Draft** (`draft`) belongs to this phone: it isn't in a Snapshot, and a restore removes it with
+  its Friend. `bullets` is JSON, as the text isn't a Note's yet. With `note_id` it is an unfinished
+  edit, with `meetup_id` a new Note for that Meetup, and with neither a new Standalone note.
 - `position` columns order rows within their parent. In `meetup_friend` it is the order
   Friends were added, which is the after-prompt order.
 
@@ -35,8 +38,11 @@ SQLite through `expo-sqlite`. One connection, opened by `<SQLiteProvider>` in
 | --- | --- |
 | Deleting a Meetup keeps its Notes as Standalone notes (ADR-0001) | `note.meetup_id … ON DELETE SET NULL` |
 | Removing a Friend from a Meetup makes their Note standalone | trigger `note_standalone_when_attendance_removed` |
-| Deleting a Friend removes their Notes, Bullets, Tags, Relations, Important dates and attendance; Meetups stay | `ON DELETE CASCADE` chains |
+| Deleting a Friend removes their Notes, Bullets, Tags, Relations, Important dates, Drafts and attendance; Meetups stay | `ON DELETE CASCADE` chains |
 | Deleting a Meetup removes its scheduled notifications | `ON DELETE CASCADE` (then cancel the OS ones: `cancelReminders`) |
+| Deleting a Note removes its unfinished edit | `draft.note_id … ON DELETE CASCADE` |
+| Deleting a Meetup, or removing a Friend from it, makes the Draft one for a Standalone note | `ON DELETE SET NULL`, trigger `draft_standalone_when_attendance_removed` |
+| At most one Draft per Note, and per Friend per Meetup | partial unique indexes |
 | At most one Note per Friend per Meetup | partial unique index `note_one_per_friend_per_meetup` |
 
 **Editing a Meetup's attendees:** delete only the Friends actually removed and insert only

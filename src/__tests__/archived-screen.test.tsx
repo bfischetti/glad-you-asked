@@ -30,6 +30,7 @@ jest.mock('@/notifications/reminders', () => ({
 }));
 jest.mock('@/db/meetups', () => ({ listUpcomingMeetups: async () => [] }));
 jest.mock('@/db/importantDates', () => ({ listActiveImportantDates: async () => [] }));
+jest.mock('@/db/drafts', () => ({ listDrafts: async () => [] }));
 jest.mock('@/db/friends', () => ({
   listFriends: jest.fn(),
   archiveFriend: jest.fn(),

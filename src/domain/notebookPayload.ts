@@ -61,6 +61,8 @@ export const payloadMigrations: readonly PayloadMigration[] = [
   // Situations became plain Bullets.
   { version: 4, up: withoutSituations },
   { version: 5, up: (tables) => ({ ...tables, important_date: [] }) },
+  // draft only, which isn't in a Snapshot.
+  { version: 6, up: unchanged },
 ];
 
 /** The payload as the bytes `encodeSnapshot` takes. */

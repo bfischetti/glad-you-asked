@@ -121,6 +121,15 @@ describe('notebook schema', () => {
       'fires_at',
     ]);
     expect(columns(raw, 'setting')).toEqual(['key', 'value']);
+    expect(columns(raw, 'draft')).toEqual([
+      'id',
+      'friend_id',
+      'note_id',
+      'meetup_id',
+      'spoke_on',
+      'bullets',
+      'changed_at',
+    ]);
   });
 
   it('switches foreign keys on for the connection, including during migrations', async () => {
