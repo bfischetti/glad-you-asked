@@ -24,6 +24,7 @@ appId: com.bfischetti.gladyouasked
     timeout: 10000
 - tapOn:
     id: backup-switch
+- runFlow: subflows/save-to-phone.yaml
 - extendedWaitUntil:
     visible:
       id: mode-continue

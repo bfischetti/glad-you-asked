@@ -7,7 +7,7 @@ import { CloudError } from '../cloudError';
 
 import { icloudBackupTarget, type ICloudBackups } from './icloudBackupTarget';
 
-/** `extra.icloudContainerId` in app.json. Missing until the owner has made one (#42). */
+/** `extra.icloudContainerId` in app.json. */
 const isConfigured = (): boolean => !!Constants.expoConfig?.extra?.icloudContainerId;
 
 /** Null on Android, and in a build without an iCloud container: then nothing may mention iCloud. */

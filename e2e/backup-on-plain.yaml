@@ -23,6 +23,7 @@ appId: com.bfischetti.gladyouasked
 - takeScreenshot: backup-off
 - tapOn:
     id: backup-switch
+- runFlow: subflows/save-to-phone.yaml
 - extendedWaitUntil:
     visible: Encrypted \(recommended\), Only someone with your 12-word.*
     timeout: 10000

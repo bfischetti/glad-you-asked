@@ -1,0 +1,17 @@
+# After turning on backups: where there is a cloud (iPhone), says to save to this phone only.
+# Elsewhere the app goes straight to Encrypted or not.
+appId: com.bfischetti.gladyouasked
+---
+- extendedWaitUntil:
+    visible:
+      id: (place|mode)-continue
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: place-continue
+    commands:
+      - tapOn:
+          id: place-phone
+      - tapOn:
+          id: place-continue

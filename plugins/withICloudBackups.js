@@ -10,6 +10,8 @@ module.exports = function withICloudBackups(config) {
   return withEntitlementsPlist(config, (entitlements) => {
     Object.assign(entitlements.modResults, {
       'com.apple.developer.icloud-container-identifiers': [container],
+      // EAS copies this into the export, and never fills it in. TestFlight needs Production.
+      'com.apple.developer.icloud-container-environment': 'Production',
       'com.apple.developer.icloud-services': ['CloudDocuments'],
       'com.apple.developer.ubiquity-container-identifiers': [container],
     });
