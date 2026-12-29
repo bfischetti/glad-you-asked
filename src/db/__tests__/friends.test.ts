@@ -148,11 +148,13 @@ describe('deleteFriend', () => {
       notes: 2,
       importantDates: 1,
       upcomingMeetups: 2,
+      drafts: 0,
     });
     expect(await countBeforeDelete(db, lucia, at)).toEqual({
       notes: 1,
       importantDates: 0,
       upcomingMeetups: 2,
+      drafts: 0,
     });
   });
 

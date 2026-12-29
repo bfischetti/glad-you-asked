@@ -4,6 +4,7 @@ import { notebook } from './0002-notebook';
 import { reminderTimes } from './0003-reminder-times';
 import { dropSituations } from './0004-drop-situations';
 import { importantDates } from './0005-important-dates';
+import { drafts } from './0006-drafts';
 
 /**
  * Every schema change, in order. Append new migrations as `000N-name.ts`; never edit
@@ -15,4 +16,5 @@ export const migrations: readonly Migration[] = [
   reminderTimes,
   dropSituations,
   importantDates,
+  drafts,
 ];

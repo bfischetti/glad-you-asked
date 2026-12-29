@@ -15,6 +15,12 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
+jest.mock('@/db/drafts', () => ({
+  findDraft: async () => null,
+  findDrafts: async () => [],
+  keepDraft: async () => {},
+  removeDraft: async () => {},
+}));
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -166,7 +172,7 @@ it('asks before discarding changes, and only then', async () => {
 
   await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves blues');
   await fireEvent.press(screen.getByTestId('modal-close'));
-  expect(alert.mock.calls[0]?.[0]).toBe('Discard changes?');
+  expect(alert.mock.calls[0]?.[0]).toBe('Keep your changes as a draft?');
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 

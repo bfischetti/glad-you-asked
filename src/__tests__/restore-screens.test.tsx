@@ -7,6 +7,7 @@ import RestorePhraseScreen from '../../app/restore/phrase';
 import { isPhraseInUse, restoreSnapshot } from '@/backup/backups';
 import { localBackupTarget } from '@/backup/localBackupTarget';
 import { pickBackupFile } from '@/backup/pickBackupFile';
+import { countDrafts } from '@/db/drafts';
 import { isEmptyNotebook, SCHEMA_VERSION } from '@/db/notebook';
 import { getBackupMode } from '@/db/settings';
 import { encodePayload, PAYLOAD_TABLES, type NotebookPayload } from '@/domain/notebookPayload';
@@ -51,6 +52,7 @@ const mockShowSnackbar = jest.fn();
 jest.mock('@/ui/SnackbarHost', () => ({ useSnackbar: () => mockShowSnackbar }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/notifications/reminders', () => ({ notebookRestored: jest.fn() }));
+jest.mock('@/db/drafts', () => ({ countDrafts: jest.fn(async () => 0) }));
 jest.mock('@/db/settings', () => ({
   ...jest.requireActual<object>('@/db/settings'),
   getBackupMode: jest.fn(),
@@ -313,6 +315,16 @@ describe('Replacing', () => {
       expect(message()).toBe(`${body} New backups won't be encrypted.`);
     },
   );
+
+  it.each([
+    [1, 'Your draft will be deleted.'],
+    [2, 'Your 2 drafts will be deleted.'],
+  ])('says that Drafts go too (%i)', async (drafts, line) => {
+    jest.mocked(countDrafts).mockResolvedValueOnce(drafts);
+    const { choose } = await open(snapshot(null));
+    await choose();
+    expect(message()).toBe(`${body} New backups won't be encrypted. ${line}`);
+  });
 
   it.each([
     [false, `${body} The words you just typed will be your recovery phrase from now on.`],

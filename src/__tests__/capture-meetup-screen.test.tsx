@@ -18,6 +18,12 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({ meetupId: 'm-1' }),
 }));
+jest.mock('@/db/drafts', () => ({
+  findDraft: async () => null,
+  findDrafts: async () => [],
+  keepDraft: async () => {},
+  removeDraft: async () => {},
+}));
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -118,7 +124,6 @@ it("shows the Meetup's date without letting it change", async () => {
   await screen.findByText('What do you remember about Martín?');
   expect(screen.getByText(/^Spoke on .*28 Dec/)).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Spoke on/ })).toBeNull();
-  expect(screen.queryByText(/^Applies to all/)).toBeNull();
 });
 
 it('opens the Note a Friend already has, and changes that one', async () => {
@@ -167,6 +172,61 @@ it('backs up nothing when the owner quits before saving a Note', async () => {
   await fireEvent.press(screen.getByText('Cancel'));
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   expect(noteSaved).not.toHaveBeenCalled();
+});
+
+it.each(['capture-save', 'capture-skip'])(
+  'ignores the second half of a double tap on %s',
+  async (button) => {
+    await render(<CaptureScreen />);
+    await screen.findByText('What do you remember about Martín?');
+    await press(button);
+    await screen.findByText('What do you remember about Lucía?');
+    clock += 120;
+    await fireEvent.press(screen.getByTestId(button));
+    expect(screen.getByText('2 of 2')).toBeOnTheScreen();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    await press(button);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('counts only the Notes really saved, and starts each Friend with no text', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Martín?');
+  await type('Never saved');
+  await press('capture-skip');
+  await act(async () => alert.mock.lastCall![2]!.find((b) => b.text === 'Discard')!.onPress!());
+  await screen.findByText('What do you remember about Lucía?');
+  expect(screen.getByTestId('bullet-0').props.value).toBe('');
+  await type('New job');
+  await press('capture-save');
+  expect(jest.mocked(saveMeetupNote).mock.calls.map(([, note]) => note.friendId)).toEqual(['f-2']);
+  expect(mockShowSnackbar.mock.calls).toEqual([['1 note saved']]);
+});
+
+it('says nothing when every Friend was skipped or left empty', async () => {
+  // What the repository answers when every Bullet is empty.
+  jest.mocked(saveMeetupNote).mockResolvedValue(null);
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Martín?');
+  await press('capture-skip');
+  await screen.findByText('What do you remember about Lucía?');
+  await press('capture-save');
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(mockShowSnackbar).not.toHaveBeenCalled();
+});
+
+it('stays on the Friend whose Note could not be saved', async () => {
+  jest.mocked(saveMeetupNote).mockRejectedValue(new Error('disk'));
+  await render(<CaptureScreen />);
+  await screen.findByText('What do you remember about Martín?');
+  await type('New job');
+  await press('capture-save');
+  expect(
+    await screen.findByText("Couldn't save this note. Your text is still here."),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('What do you remember about Martín?')).toBeOnTheScreen();
 });
 
 it('has no counter or Skip for one Friend', async () => {

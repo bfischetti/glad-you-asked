@@ -24,6 +24,12 @@ jest.mock('react-native-safe-area-context', () => {
   const { default: mock } = jest.requireActual('react-native-safe-area-context/jest/mock');
   return mock;
 });
+jest.mock('@/db/drafts', () => ({
+  findDraft: async () => null,
+  findDrafts: async () => [],
+  keepDraft: async () => {},
+  removeDraft: async () => {},
+}));
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('@react-native-community/datetimepicker', () => ({

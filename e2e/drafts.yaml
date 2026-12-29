@@ -1,0 +1,110 @@
+# Drafts: kill the app halfway through a Note about Ana. Home offers to continue it, with the text
+# as it was. Unchanged, it closes without asking; saving it ends the Draft. Then an edit of that Note
+# is kept with Cancel and discarded later: the saved Note stays as it was.
+# Run: maestro test -e METRO_PORT=<port> e2e/drafts.yaml (see README).
+appId: com.bfischetti.gladyouasked
+---
+- clearState
+- openLink: exp+glad-you-asked://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- runFlow: subflows/start-fresh.yaml
+- extendedWaitUntil:
+    visible: Who did you talk to lately?
+    timeout: 60000
+
+- runFlow:
+    file: subflows/write-about-new-friend.yaml
+    env:
+      NAME: Ana
+- inputText: Loves jazz
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: bullet-1
+    timeout: 5000
+- inputText: Half a thought
+- runFlow: subflows/draft-kept.yaml
+- runFlow: subflows/relaunch-to-home.yaml
+
+# Capture doesn't open by itself, and Ana has no Note yet.
+- extendedWaitUntil:
+    visible: Continue writing
+    timeout: 10000
+- assertVisible: Ana, draft from today
+- assertVisible: Ana, no notes yet
+- takeScreenshot: drafts-home
+- tapOn:
+    id: draft-row-0
+- extendedWaitUntil:
+    visible: Draft from today
+    timeout: 10000
+- assertVisible:
+    id: bullet-0
+    text: Loves jazz
+- assertVisible:
+    id: bullet-1
+    text: Half a thought
+- takeScreenshot: drafts-continued
+- tapOn:
+    id: modal-close
+- extendedWaitUntil:
+    visible: Continue writing
+    timeout: 10000
+- tapOn:
+    id: draft-row-0
+- extendedWaitUntil:
+    visible: Draft from today
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    id: capture-save
+- extendedWaitUntil:
+    visible: Ana, in touch today
+    timeout: 10000
+- assertNotVisible: Continue writing
+
+- tapOn: Ana, in touch today
+- extendedWaitUntil:
+    visible:
+      id: 'note-more-.*'
+    timeout: 10000
+- tapOn:
+    id: 'note-more-.*'
+- tapOn: (?i)Edit note
+- extendedWaitUntil:
+    visible:
+      id: bullet-1
+    timeout: 10000
+- inputText: ' and a half'
+- tapOn:
+    id: modal-close
+- assertVisible: Keep your changes as a draft\?
+- takeScreenshot: drafts-cancel
+- tapOn: (?i)keep draft
+- extendedWaitUntil:
+    visible: Draft kept
+    timeout: 5000
+- runFlow: subflows/relaunch-to-home.yaml
+- extendedWaitUntil:
+    visible: Ana, draft from today, editing the note from .*
+    timeout: 10000
+- tapOn:
+    id: draft-row-0
+- extendedWaitUntil:
+    visible:
+      id: bullet-1
+      text: Half a thought and a half
+    timeout: 10000
+- inputText: '!'
+- tapOn:
+    id: modal-close
+- assertVisible: Keep your changes as a draft\?
+- tapOn: (?i)discard
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 10000
+- assertNotVisible: Continue writing
+- tapOn: Ana, in touch today
+- extendedWaitUntil:
+    visible: Half a thought
+    timeout: 10000

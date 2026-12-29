@@ -16,8 +16,6 @@ interface SpokeOnChipProps {
   value: LocalDate;
   /** Without it the date is only shown: it belongs to a Meetup. */
   onChange?: (date: LocalDate) => void;
-  /** On the bar above the keyboard, whose fill is the chip's usual one. */
-  onBar?: boolean;
 }
 
 /** Local midday on a calendar date, so no time zone shifts it to another day. */
@@ -30,7 +28,7 @@ function middayOf(date: LocalDate): Date {
  * "Spoke on Today ▾": opens the native date picker (dates only), up to today. iOS shows
  * an inline calendar in a sheet; Android the Material date dialog.
  */
-export function SpokeOnChip({ value, onChange, onBar }: SpokeOnChipProps) {
+export function SpokeOnChip({ value, onChange }: SpokeOnChipProps) {
   const theme = useTheme();
   const [iosOpen, setIosOpen] = useState(false);
   const today = toLocalDate(new Date());
@@ -81,11 +79,7 @@ export function SpokeOnChip({ value, onChange, onBar }: SpokeOnChipProps) {
             borderRadius: theme.radius.pill,
             paddingHorizontal: theme.space.md,
             gap: theme.space.xs,
-            backgroundColor: pressed
-              ? theme.colors.surfacePressed
-              : onBar
-                ? theme.colors.surface
-                : theme.colors.surfaceMuted,
+            backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surfaceMuted,
           },
         ]}
       >

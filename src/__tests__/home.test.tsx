@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { ActionSheetIOS, Alert, AppState, Platform } from 'react-native';
 
 import HomeScreen from '../../app/index';
+import { listDrafts, type DraftListItem } from '@/db/drafts';
 import { listFriends, type FriendListItem } from '@/db/friends';
 import { listActiveImportantDates, type FriendsImportantDate } from '@/db/importantDates';
 import {
@@ -50,6 +51,7 @@ jest.mock('@/db/meetups', () => ({
   deleteMeetup: jest.fn(),
 }));
 jest.mock('@/db/importantDates', () => ({ listActiveImportantDates: jest.fn(async () => []) }));
+jest.mock('@/db/drafts', () => ({ listDrafts: jest.fn(async () => []) }));
 jest.mock('@/notifications/reminders', () => ({ cancelReminders: async () => {} }));
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/device', () => ({
@@ -79,6 +81,7 @@ function friendRows() {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(listUpcomingMeetups).mockResolvedValue([]);
+  jest.mocked(listDrafts).mockResolvedValue([]);
 });
 
 describe('Home', () => {
@@ -123,6 +126,47 @@ describe('Home', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/friend/[id]',
       params: { id: 'f-Ana', name: 'Ana' },
+    });
+  });
+
+  describe('Drafts', () => {
+    const draft = (id: string, name: string, extra: Partial<DraftListItem> = {}) => ({
+      id,
+      friend: { id: `f-${name}`, name },
+      changedAt: new Date(),
+      spokeOn: daysAgo(0),
+      editsNoteFrom: null,
+      meetupOn: null,
+      ...extra,
+    });
+
+    it('offers to continue them, the first three until asked for all', async () => {
+      jest.mocked(listFriends).mockResolvedValue([friend('Ana', null)]);
+      jest
+        .mocked(listDrafts)
+        .mockResolvedValue([1, 2, 3, 4].map((n) => draft(`d-${n}`, `Ana ${n}`)));
+      await render(<HomeScreen />);
+      expect(await screen.findByRole('header', { name: 'Continue writing' })).toBeOnTheScreen();
+      expect(screen.getAllByTestId(/^draft-row-/)).toHaveLength(3);
+      // Not in touch, and with no Note, until it is saved.
+      expect(friendRows()).toEqual(['Ana, no notes yet']);
+      await fireEvent.press(screen.getByText('Show all (4)'));
+      await fireEvent.press(screen.getByLabelText('Ana 4, draft from today'));
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/capture',
+        params: { draftId: 'd-4' },
+      });
+    });
+
+    it('shows them when every Friend is archived, instead of the empty notebook', async () => {
+      jest.mocked(listFriends).mockResolvedValue([friend('Ana', null, { archived: true })]);
+      jest.mocked(listDrafts).mockResolvedValue([draft('d-1', 'Ana')]);
+      await render(<HomeScreen />);
+      expect(await screen.findByTestId('draft-row-0')).toBeOnTheScreen();
+      expect(screen.queryByText('Who did you talk to lately?')).toBeNull();
+      expect(screen.queryByText('Friends')).toBeNull();
+      expect(screen.getByText('Show archived (1)')).toBeOnTheScreen();
+      expect(screen.getByText('Plan a meetup')).toBeOnTheScreen();
     });
   });
 

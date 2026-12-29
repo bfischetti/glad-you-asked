@@ -168,6 +168,11 @@ export async function updateMeetup(
       toLocalDate(details.startsAt),
       id,
     ]);
+    await tx.runAsync(
+      `UPDATE draft SET spoke_on = ?
+       WHERE meetup_id = ? OR note_id IN (SELECT id FROM note WHERE meetup_id = ?)`,
+      [toLocalDate(details.startsAt), id, id],
+    );
   });
 }
 

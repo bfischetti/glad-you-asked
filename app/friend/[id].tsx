@@ -37,7 +37,7 @@ import { NoteCard } from '@/ui/brief/NoteCard';
 import { TagFilter } from '@/ui/brief/TagFilter';
 import { useBrief } from '@/ui/brief/useBrief';
 import { withLingering } from '@/ui/brief/useTickableNotes';
-import { captureRoute, editNoteRoute } from '@/ui/captureRoute';
+import { addNoteRoute, editNoteRoute } from '@/ui/captureRoute';
 import { importantDateRoute } from '@/ui/dates/dateRoute';
 import type { MenuItem } from '@/ui/dialogs';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -191,7 +191,7 @@ export default function BriefScreen() {
             icon="create-outline"
             label={t('brief.addNote')}
             disabled={data === null}
-            onPress={() => router.push(captureRoute([id], toLocalDate(new Date())))}
+            onPress={() => router.push(addNoteRoute(id))}
           />
         </View>
       </SafeAreaView>

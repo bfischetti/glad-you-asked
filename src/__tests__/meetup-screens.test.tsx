@@ -105,6 +105,8 @@ describe('Plan a meetup', () => {
     expect(save()).toBeDisabled();
     await pickFriend('Lucía');
     await pickFriend('Martín');
+    // Ready to search for the next Friend.
+    expect(screen.getByTestId('meetup-search').props.value).toBe('');
     expect(screen.getAllByLabelText(/^Remove /).map((c) => c.props.accessibilityLabel)).toEqual([
       'Remove Lucía',
       'Remove Martín',

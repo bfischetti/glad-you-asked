@@ -11,6 +11,7 @@ import {
   unarchiveFriend,
   type FriendListItem,
 } from '@/db/friends';
+import { hasUnfinishedEdit } from '@/db/drafts';
 import { listImportantDates, type ImportantDate } from '@/db/importantDates';
 import { deleteNote } from '@/db/notes';
 import { listRelations } from '@/db/relations';
@@ -70,6 +71,7 @@ jest.mock('@/notifications/reminders', () => ({
 jest.mock('@/db/importantDates', () => ({ listImportantDates: jest.fn(async () => []) }));
 jest.mock('@/db/relations', () => ({ listRelations: jest.fn(async () => []) }));
 jest.mock('@/db/notes', () => ({ deleteNote: jest.fn() }));
+jest.mock('@/db/drafts', () => ({ hasUnfinishedEdit: jest.fn(async () => false) }));
 jest.mock('@/db/brief', () => ({ listBriefNotes: jest.fn(), setBulletDone: jest.fn() }));
 
 const martin: FriendListItem = {
@@ -540,7 +542,7 @@ describe("the Friend's menu", () => {
       alert.mockReset();
       jest
         .mocked(countBeforeDelete)
-        .mockResolvedValue({ notes: 14, importantDates: 0, upcomingMeetups: 2 });
+        .mockResolvedValue({ notes: 14, importantDates: 0, upcomingMeetups: 2, drafts: 0 });
       jest.mocked(deleteFriend).mockResolvedValue(meetups);
       jest.mocked(friendDeleted).mockResolvedValue();
     });
@@ -564,7 +566,7 @@ describe("the Friend's menu", () => {
     ])('asks first, with %i Notes and %i Meetups', async (notes, upcomingMeetups, title, body) => {
       jest
         .mocked(countBeforeDelete)
-        .mockResolvedValue({ notes, importantDates: 0, upcomingMeetups });
+        .mockResolvedValue({ notes, importantDates: 0, upcomingMeetups, drafts: 0 });
       await openBrief([]);
       await choose('Delete');
       expect(alert.mock.lastCall![0]).toBe(title);
@@ -577,13 +579,25 @@ describe("the Friend's menu", () => {
     it('says that Important dates go too, also without Notes', async () => {
       jest
         .mocked(countBeforeDelete)
-        .mockResolvedValue({ notes: 0, importantDates: 1, upcomingMeetups: 0 });
+        .mockResolvedValue({ notes: 0, importantDates: 1, upcomingMeetups: 0, drafts: 0 });
       await openBrief([]);
       await choose('Delete');
       expect(alert.mock.lastCall!.slice(0, 2)).toEqual([
         'Delete Martín?',
         "Their relations, important dates and follow-ups go too. This can't be undone.",
       ]);
+    });
+
+    it.each([
+      [1, 'Your draft about them goes too.'],
+      [2, 'Your 2 drafts about them go too.'],
+    ])('says that Drafts go too (%i)', async (drafts, line) => {
+      jest
+        .mocked(countBeforeDelete)
+        .mockResolvedValue({ notes: 0, importantDates: 0, upcomingMeetups: 0, drafts });
+      await openBrief([]);
+      await choose('Delete');
+      expect(alert.mock.lastCall![1]).toBe(`This can't be undone.\n${line}`);
     });
 
     it('deletes them, updates the notifications and goes Home', async () => {
@@ -677,6 +691,12 @@ describe("a Note's menu", () => {
     });
     expect(screen.queryByRole('menuitem')).toBeNull();
     jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+
+  it('says that an unfinished edit goes too', async () => {
+    jest.mocked(hasUnfinishedEdit).mockResolvedValueOnce(true);
+    await choose('Delete note');
+    expect(alert.mock.lastCall![1]).toBe('Its follow-ups and your draft go too.');
   });
 
   it('deletes it only after asking, and it leaves the Brief', async () => {

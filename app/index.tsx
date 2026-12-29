@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { listDrafts, type DraftListItem } from '@/db/drafts';
 import { listFriends, type FriendListItem } from '@/db/friends';
 import { listActiveImportantDates, type FriendsImportantDate } from '@/db/importantDates';
 import { listUpcomingMeetups, type Meetup } from '@/db/meetups';
@@ -17,6 +18,8 @@ import { friendDetail } from '@/i18n/labels';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from '@/ui/AppText';
 import { briefDatesRoute } from '@/ui/briefRoute';
+import { continueDraftRoute } from '@/ui/captureRoute';
+import { DraftsSection } from '@/ui/DraftsSection';
 import { everyMinute } from '@/ui/everyMinute';
 import { FriendRow, RowSeparator } from '@/ui/FriendRow';
 import { UpcomingSection } from '@/ui/meetup/UpcomingSection';
@@ -37,6 +40,7 @@ type Load =
       friends: FriendListItem[];
       meetups: Meetup[];
       dates: FriendsImportantDate[];
+      drafts: DraftListItem[];
       now: Date;
     };
 
@@ -56,7 +60,7 @@ export default function IndexScreen() {
 }
 
 /**
- * Home (docs/design/screens/01): upcoming Meetups and Important dates, Friends by Last in
+ * Home (docs/design/screens/01): Drafts to continue, upcoming Meetups and Important dates, Friends by Last in
  * touch, and "Write about…".
  */
 function HomeScreen() {
@@ -68,8 +72,14 @@ function HomeScreen() {
 
   const refresh = useCallback(() => {
     const now = new Date();
-    Promise.all([listFriends(db), listUpcomingMeetups(db), listActiveImportantDates(db)]).then(
-      ([friends, meetups, dates]) => setLoad({ status: 'ready', friends, meetups, dates, now }),
+    Promise.all([
+      listFriends(db),
+      listUpcomingMeetups(db),
+      listActiveImportantDates(db),
+      listDrafts(db),
+    ]).then(
+      ([friends, meetups, dates, drafts]) =>
+        setLoad({ status: 'ready', friends, meetups, dates, drafts, now }),
       () => setLoad({ status: 'failed' }),
     );
   }, [db]);
@@ -142,7 +152,7 @@ function HomeScreen() {
           body={t('home.error.body')}
           action={{ label: t('common.tryAgain'), onPress: refresh }}
         />
-      ) : friends.length === 0 && upcoming.length === 0 ? (
+      ) : friends.length === 0 && upcoming.length === 0 && load.drafts.length === 0 ? (
         <>
           <ScreenMessage
             title={t('home.empty.title')}
@@ -158,6 +168,13 @@ function HomeScreen() {
           keyExtractor={(friend) => friend.id}
           ListHeaderComponent={
             <>
+              {load.drafts.length > 0 ? (
+                <DraftsSection
+                  drafts={load.drafts}
+                  now={load.now}
+                  onOpen={({ id }) => router.push(continueDraftRoute(id))}
+                />
+              ) : null}
               {upcoming.length > 0 ? (
                 <UpcomingSection
                   items={upcoming}

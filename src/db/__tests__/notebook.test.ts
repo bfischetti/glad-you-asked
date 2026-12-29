@@ -15,6 +15,7 @@ import { decodeSnapshot, encodeSnapshot } from '@/domain/snapshot';
 import { initDatabase } from '..';
 import { setBulletDone } from '../brief';
 import type { RepoDeps } from '../deps';
+import { keepDraft } from '../drafts';
 import { addFriend, archiveFriend } from '../friends';
 import { createMeetup } from '../meetups';
 import { migrations } from '../migrations';
@@ -105,6 +106,13 @@ async function fullNotebook() {
   await setNotificationTiming(db, 'before', '1h');
   await markNotificationPermissionAsked(db);
   await storeReminder(db, { meetupId, kind: 'after', osId: 'os-1', firesAt: deps.now() });
+  await keepDraft(
+    db,
+    'd-1',
+    { friendId: zoe, noteId: null, meetupId: null },
+    { spokeOn: '2026-12-20', bullets: [{ id: null, text: 'Half a thought' }] },
+    deps,
+  );
   return { db, raw, zoe, deps };
 }
 
@@ -133,7 +141,7 @@ it('has something in every table, so the tests below cover them all', async () =
 
 it('exports every row and column, except what belongs to the phone', async () => {
   const { db, raw } = await fullNotebook();
-  const { scheduled_notification: _, setting, ...everything } = dump(raw);
+  const { scheduled_notification: _, draft: __, setting, ...everything } = dump(raw);
   expect(setting).toHaveLength(2);
   expect(await exportNotebook(db)).toEqual({
     schemaVersion: SCHEMA_VERSION,
@@ -151,6 +159,7 @@ it('comes back identical on a new phone', async () => {
   expect(dump(phone.raw)).toEqual({
     ...before,
     scheduled_notification: [],
+    draft: [],
     setting: [{ key: 'notification_timing_before', value: '1h' }],
   });
   expect(await exportNotebook(phone.db)).toEqual(payload);
@@ -173,11 +182,11 @@ it('replaces everything that was there, but keeps what belongs to the phone', as
 
 it('goes back to an earlier Snapshot of the same notebook', async () => {
   const { db, raw, zoe, deps } = await fullNotebook();
-  const { scheduled_notification: _, ...before } = dump(raw);
+  const { scheduled_notification: _, draft: __, ...before } = dump(raw);
   const payload = await exportNotebook(db);
   await saveStandaloneNote(db, { friendId: zoe, spokeOn: '2026-12-02', bullets: ['Later'] }, deps);
   await restoreNotebook(db, payload);
-  expect(dump(raw)).toMatchObject({ ...before, scheduled_notification: [] });
+  expect(dump(raw)).toMatchObject({ ...before, scheduled_notification: [], draft: [] });
 });
 
 it('restores a Snapshot of v3: Situations as plain Bullets, and no Important dates', async () => {
@@ -281,7 +290,7 @@ describe('after a schema change', () => {
   it('knows every table but those that belong to the phone', async () => {
     const { raw } = await emptyNotebook();
     expect(Object.keys(dump(raw)).sort()).toEqual(
-      [...PAYLOAD_TABLES, 'scheduled_notification'].sort(),
+      [...PAYLOAD_TABLES, 'scheduled_notification', 'draft'].sort(),
     );
   });
 });

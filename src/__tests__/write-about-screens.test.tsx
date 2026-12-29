@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Platform, ScrollView, TextInput } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Platform, ScrollView, TextInput } from 'react-native';
 
 import CaptureScreen from '../../app/capture';
 import { noteSaved } from '@/backup/noteSaved';
 import WriteAboutScreen from '../../app/write';
+import { keepDraft as keepDraftInNotebook } from '@/db/drafts';
 import { addFriend, getFriend, listFriends, unarchiveFriend } from '@/db/friends';
 import { friendUnarchived } from '@/notifications/reminders';
 import { saveStandaloneNote } from '@/db/notes';
@@ -11,12 +12,35 @@ import { listTagUses } from '@/db/tags';
 import { toLocalDate } from '@/domain/localDate';
 import { haptic } from '@/ui/haptics';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
 
-jest.mock('expo-router', () => ({
-  useRouter: () => mockRouter,
-  useLocalSearchParams: () => mockParams,
+let mockRefocus: () => void = () => {};
+let mockTransitionEnd: (event: { data: { closing: boolean } }) => void = () => {};
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  const navigation = {
+    addListener: (_: string, listener: typeof mockTransitionEnd) => {
+      mockTransitionEnd = listener;
+      return () => {};
+    },
+  };
+  return {
+    useRouter: () => mockRouter,
+    useLocalSearchParams: () => mockParams,
+    useNavigation: () => navigation,
+    // Runs on mount like a first focus; tests call mockRefocus() to come back to the screen.
+    useFocusEffect: (effect: () => void) => {
+      mockRefocus = effect;
+      useEffect(() => effect(), [effect]);
+    },
+  };
+});
+jest.mock('@/db/drafts', () => ({
+  findDraft: async () => null,
+  findDrafts: async () => [],
+  keepDraft: jest.fn(async () => {}),
+  removeDraft: async () => {},
 }));
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
@@ -59,7 +83,6 @@ const martin = {
 const ana = { ...martin, id: 'f-ana', name: 'Ana' };
 const lucia = { id: 'f-lucia', name: 'Lucía', archived: true, lastInTouch: null, hasNotes: true };
 
-const today = toLocalDate(new Date());
 const yesterday = toLocalDate(new Date(Date.now() - 24 * 3600 * 1000));
 
 beforeEach(() => {
@@ -80,27 +103,43 @@ describe('Write about…', () => {
     expect(screen.queryByText('Lucía')).toBeNull();
   });
 
+  const capture = (friendId: string) => ({
+    pathname: '/capture',
+    params: { friendId, from: 'write' },
+  });
+  const comeBack = () => act(() => mockRefocus());
+
+  it('opens Capture on one tap, and only once on a double tap', async () => {
+    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+    await render(<WriteAboutScreen />);
+    await fireEvent.press(await screen.findByText('Martín'));
+    await fireEvent.press(screen.getByText('Martín'));
+    await fireEvent.press(screen.getByText('Ana'));
+    expect(mockRouter.push.mock.calls).toEqual([[capture('f-martin')]]);
+    expect(jest.mocked(haptic).mock.calls).toEqual([['selection']]);
+  });
+
+  it('offers no way to pick several, and no date', async () => {
+    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+    await render(<WriteAboutScreen />);
+    await fireEvent.press(await screen.findByText('Martín'));
+    expect(screen.queryByLabelText(/picked|Remove/)).toBeNull();
+    expect(screen.queryByText(/^Spoke on/)).toBeNull();
+    expect(screen.queryByText('Write')).toBeNull();
+  });
+
   it('adds a new Friend and opens Capture for them', async () => {
     jest.mocked(listFriends).mockResolvedValue([martin]);
-    jest.mocked(addFriend).mockResolvedValue({ ...martin, id: 'f-ana', name: 'Ana' });
+    jest.mocked(addFriend).mockResolvedValue(ana);
     await render(<WriteAboutScreen />);
     expect(await screen.findByText('Martín')).toBeOnTheScreen();
-
     await fireEvent.changeText(screen.getByTestId('write-search'), 'Ana');
     await fireEvent.press(screen.getByText('Add “Ana”'));
-    expect(await screen.findByLabelText('Remove Ana')).toBeOnTheScreen();
-    expect(screen.getByTestId('write-search').props.value).toBe('');
-    expect(mockRouter.replace).not.toHaveBeenCalled();
-
-    await fireEvent.press(screen.getByTestId('write-go'));
-    expect(mockRouter.replace).toHaveBeenCalledWith({
-      pathname: '/capture',
-      params: { friendIds: 'f-ana', spokeOn: today },
-    });
+    await waitFor(() => expect(mockRouter.push.mock.calls).toEqual([[capture('f-ana')]]));
     expect(addFriend).toHaveBeenCalledWith(expect.anything(), 'Ana');
   });
 
-  it('adds the Friend only once when Add is tapped twice', async () => {
+  it('adds the Friend only once when Add is tapped twice, also while Capture opens', async () => {
     jest.mocked(listFriends).mockResolvedValue([]);
     let finish: (f: typeof martin) => void = () => {};
     jest.mocked(addFriend).mockReturnValue(new Promise((resolve) => (finish = resolve)));
@@ -111,10 +150,33 @@ describe('Write about…', () => {
     await fireEvent.press(screen.getByText('Add “Ana”'));
     await fireEvent.press(screen.getByText('Add “Ana”'));
     await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
-    finish({ ...martin, id: 'f-ana', name: 'Ana' });
-
-    expect(await screen.findAllByLabelText('Remove Ana')).toHaveLength(1);
+    await act(async () => finish(ana));
+    // She is in the list now, so the row says "another".
+    await fireEvent.press(screen.getByText('Add another “Ana”'));
+    await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
     expect(addFriend).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the search for coming back, with the Friend just added', async () => {
+    jest.mocked(listFriends).mockResolvedValue([]);
+    jest.mocked(addFriend).mockResolvedValue(ana);
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    await render(<WriteAboutScreen />);
+    await fireEvent.changeText(screen.getByTestId('write-search'), 'Ana');
+    await fireEvent.press(await screen.findByText('Add “Ana”'));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
+
+    await comeBack();
+    expect(screen.getByTestId('write-search').props.value).toBe('Ana');
+    expect(focus).toHaveBeenCalledTimes(1);
+    // Again once the screen is back, for Android's keyboard, and not after that.
+    await act(() => mockTransitionEnd({ data: { closing: false } }));
+    await act(() => mockTransitionEnd({ data: { closing: false } }));
+    expect(focus).toHaveBeenCalledTimes(2);
+
+    await fireEvent.press(screen.getByLabelText(/^Ana, /));
+    expect(mockRouter.push).toHaveBeenCalledTimes(2);
   });
 
   it('says Friends could not be read instead of inviting a first Friend', async () => {
@@ -124,86 +186,46 @@ describe('Write about…', () => {
     expect(screen.queryByText('Type a name to add your first friend.')).toBeNull();
   });
 
-  it('opens Capture for an existing Friend', async () => {
-    jest.mocked(listFriends).mockResolvedValue([martin]);
-    await render(<WriteAboutScreen />);
-    await waitFor(() => expect(screen.getByText('Martín')).toBeOnTheScreen());
-    expect(screen.getByTestId('write-go')).toBeDisabled();
-    await fireEvent.press(screen.getByText('Martín'));
-    expect(screen.getByText('Write')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('write-go'));
-    expect(mockRouter.replace).toHaveBeenCalledWith({
-      pathname: '/capture',
-      params: { friendIds: 'f-martin', spokeOn: today },
-    });
-  });
-
-  it('picks several Friends, in order, with one Spoke on date for all', async () => {
-    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
-    await render(<WriteAboutScreen />);
-    await fireEvent.changeText(screen.getByTestId('write-search'), 'mart');
-    await fireEvent.press(await screen.findByText('Martín'));
-    // The search is ready for the next Friend.
-    expect(screen.getByTestId('write-search').props.value).toBe('');
-    await fireEvent.press(screen.getByLabelText(/^Ana, /));
-    expect(screen.getByLabelText('Remove Martín')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Remove Ana')).toBeOnTheScreen();
-    expect(jest.mocked(haptic).mock.calls).toEqual([['selection'], ['selection']]);
-
-    await fireEvent(screen.getByTestId('spoke-on'), 'press');
-    await fireEvent(
-      screen.getByTestId('date-picker'),
-      'change',
-      {},
-      new Date(`${yesterday}T12:00`),
-    );
-    expect(screen.getByText('Spoke on Yesterday')).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByText('Write (2)'));
-    expect(mockRouter.replace).toHaveBeenCalledWith({
-      pathname: '/capture',
-      params: { friendIds: 'f-martin,f-ana', spokeOn: yesterday },
-    });
-  });
-
-  it('unpicks a Friend from the row or the chip', async () => {
-    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
-    await render(<WriteAboutScreen />);
-    await fireEvent.press(await screen.findByLabelText(/^Ana, /));
-    await fireEvent.press(screen.getByLabelText(/^Martín, /));
-    await fireEvent.press(screen.getByLabelText(/^Ana, .*, picked$/));
-    expect(screen.queryByLabelText('Remove Ana')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Remove Martín'));
-    expect(screen.queryByLabelText('Remove Martín')).toBeNull();
-    expect(screen.getByTestId('write-go')).toBeDisabled();
-  });
-
-  it('unarchives and picks an Archived friend with exactly the typed name', async () => {
+  it('unarchives an Archived friend with exactly the typed name and opens Capture', async () => {
     jest.mocked(listFriends).mockResolvedValue([lucia]);
     jest.mocked(unarchiveFriend).mockResolvedValue(undefined);
     await render(<WriteAboutScreen />);
     await fireEvent.changeText(screen.getByTestId('write-search'), 'lucia');
     await fireEvent.press(await screen.findByText('“Lucía” is archived · Unarchive'));
-    expect(await screen.findByLabelText('Remove Lucía')).toBeOnTheScreen();
+    await waitFor(() => expect(mockRouter.push.mock.calls).toEqual([[capture('f-lucia')]]));
     expect(unarchiveFriend).toHaveBeenCalledWith(expect.anything(), 'f-lucia');
     expect(friendUnarchived).toHaveBeenCalledWith(expect.anything(), 'f-lucia');
-    expect(screen.getByLabelText(/^Lucía, .*, picked$/)).toBeOnTheScreen();
   });
 
-  it('goes straight to Capture on Return, but only while nothing is picked', async () => {
-    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+  it('stays when the Friend could not be added, ready to try again', async () => {
+    jest.mocked(listFriends).mockResolvedValue([]);
+    jest.mocked(addFriend).mockRejectedValueOnce(new Error('disk')).mockResolvedValueOnce(ana);
     await render(<WriteAboutScreen />);
-    await fireEvent.press(await screen.findByLabelText(/^Ana, /));
-    await fireEvent.changeText(screen.getByTestId('write-search'), 'martin');
-    await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('write-search'), 'Ana');
+    await fireEvent.press(await screen.findByText('Add “Ana”'));
+    expect(await screen.findByText("Couldn't add Ana. Try again.")).toBeOnTheScreen();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Add “Ana”'));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
+  });
 
-    await fireEvent.press(screen.getByLabelText('Remove Ana'));
-    await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
-    expect(mockRouter.replace).toHaveBeenCalledWith({
-      pathname: '/capture',
-      params: { friendIds: 'f-martin', spokeOn: today },
-    });
+  it('opens or adds on Return when it is clear who is meant, and else does nothing', async () => {
+    jest.mocked(listFriends).mockResolvedValue([ana, martin]);
+    jest.mocked(addFriend).mockResolvedValue({ ...ana, id: 'f-ben', name: 'Ben' });
+    await render(<WriteAboutScreen />);
+    await screen.findByText('Ana');
+    const typeAndReturn = async (text: string) => {
+      await fireEvent.changeText(screen.getByTestId('write-search'), text);
+      await fireEvent(screen.getByTestId('write-search'), 'submitEditing');
+    };
+    await typeAndReturn('');
+    await typeAndReturn('mart');
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await typeAndReturn('martin');
+    expect(mockRouter.push.mock.calls).toEqual([[capture('f-martin')]]);
+    await comeBack();
+    await typeAndReturn('Ben');
+    await waitFor(() => expect(mockRouter.push).toHaveBeenLastCalledWith(capture('f-ben')));
   });
 
   it('explains how to start when there are no Friends', async () => {
@@ -232,7 +254,7 @@ const tapAfterPause = async (element: Parameters<typeof fireEvent.press>[0]) => 
 
 describe('Capture', () => {
   beforeEach(() => {
-    mockParams = { friendIds: 'f-martin', spokeOn: today };
+    mockParams = { friendId: 'f-martin', from: 'write' };
     jest.mocked(getFriend).mockResolvedValue(martin);
     jest.mocked(listTagUses).mockResolvedValue([]);
   });
@@ -333,7 +355,8 @@ describe('Capture', () => {
     await fireEvent.changeText(screen.getByTestId('bullet-1'), 'Ask about Rome #followup');
     await tapAfterPause(screen.getByTestId('capture-save'));
 
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    await waitFor(() => expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]));
+    expect(mockRouter.back).not.toHaveBeenCalled();
     expect(saveStandaloneNote).toHaveBeenCalledWith(expect.anything(), {
       friendId: 'f-martin',
       spokeOn: toLocalDate(new Date()),
@@ -344,12 +367,13 @@ describe('Capture', () => {
     expect(noteSaved).toHaveBeenCalledTimes(1);
   });
 
-  it('says nothing when there was no Note to save', async () => {
+  it('goes back to the search when there was no Note to save', async () => {
     // What the repository answers when every Bullet is empty.
     jest.mocked(saveStandaloneNote).mockResolvedValue(null);
     await render(<CaptureScreen />);
     await tapAfterPause(screen.getByTestId('capture-save'));
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(haptic).not.toHaveBeenCalled();
     expect(noteSaved).not.toHaveBeenCalled();
@@ -364,7 +388,7 @@ describe('Capture', () => {
     expect(
       await screen.findByText("Couldn't save this note. Your text is still here."),
     ).toBeOnTheScreen();
-    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     expect(screen.getByTestId('bullet-0').props.value).toBe('Loves jazz');
     expect(mockShowSnackbar).not.toHaveBeenCalled();
     expect(jest.mocked(haptic).mock.calls).toEqual([['error']]);
@@ -468,15 +492,111 @@ describe('Capture', () => {
     await tapAfterPause(screen.getByTestId('capture-save'));
     finish('n-1');
 
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1));
     expect(saveStandaloneNote).toHaveBeenCalledTimes(1);
   });
 
-  it('closes without asking when nothing was typed', async () => {
+  it('goes back to the search without asking when nothing is written', async () => {
     await render(<CaptureScreen />);
-    await fireEvent.press(await screen.findByTestId('modal-close'));
-    expect(mockRouter.back).toHaveBeenCalled();
+    // Typed and deleted again, and another date: still nothing written.
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Lo');
+    await fireEvent.changeText(screen.getByTestId('bullet-0'), '');
+    await fireEvent(screen.getByTestId('spoke-on'), 'press');
+    await fireEvent(screen.getByTestId('date-picker'), 'change', {}, new Date(2024, 0, 2, 12));
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     expect(saveStandaloneNote).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Home from "Write about…"', { from: 'write' }, 'dismissTo'],
+    ['the Brief from there', {}, 'back'],
+  ] as const)('asks before discarding, then goes to %s', async (_, from, leaves) => {
+    mockParams = { friendId: 'f-martin', ...from };
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const answer = (text: string) =>
+      act(async () => alert.mock.lastCall![2]!.find((b) => b.text === text)!.onPress?.());
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Half a thought');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    expect(alert.mock.lastCall![0]).toBe('Keep this as a draft?');
+    await answer('Keep writing');
+    expect(screen.getByTestId('bullet-0').props.value).toBe('Half a thought');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    await answer('Discard');
+    expect(mockRouter[leaves]).toHaveBeenCalledTimes(1);
+    expect(mockRouter[leaves === 'back' ? 'dismissTo' : 'back']).not.toHaveBeenCalled();
+    expect(saveStandaloneNote).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('keeps a Draft and goes Home', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const keepDraft = () =>
+      act(async () => alert.mock.lastCall![2]!.find((b) => b.text === 'Keep draft')!.onPress!());
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Half a thought');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+
+    // Leaving now would lose the text.
+    jest.mocked(keepDraftInNotebook).mockRejectedValueOnce(new Error('disk'));
+    await keepDraft();
+    const error = "Couldn't keep this draft. Your text is still here.";
+    expect(await screen.findByText(error)).toBeOnTheScreen();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(screen.getByTestId('bullet-0').props.value).toBe('Half a thought');
+
+    await fireEvent.press(screen.getByText('Try again'));
+    await waitFor(() => expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]));
+    expect(mockShowSnackbar.mock.calls).toEqual([['Draft kept']]);
+    expect(saveStandaloneNote).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('puts Discard apart from the other two in the dialog of Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Half a thought');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    // The neutral, the negative and the positive button.
+    expect(alert.mock.lastCall![2]!.map(({ text }) => text)).toEqual([
+      'Discard',
+      'Keep writing',
+      'Keep draft',
+    ]);
+    alert.mockRestore();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+  });
+
+  it('saves with a date picked in Capture', async () => {
+    jest.mocked(saveStandaloneNote).mockResolvedValue('n-1');
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Loves jazz');
+    await fireEvent(screen.getByTestId('spoke-on'), 'press');
+    await fireEvent(
+      screen.getByTestId('date-picker'),
+      'change',
+      {},
+      new Date(`${yesterday}T12:00`),
+    );
+    expect(screen.getByText('Spoke on Yesterday')).toBeOnTheScreen();
+    await tapAfterPause(screen.getByTestId('capture-save'));
+    expect(saveStandaloneNote).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ spokeOn: yesterday }),
+    );
+  });
+
+  it('ignores the second half of a double tap on the Friend, and has no counter', async () => {
+    await render(<CaptureScreen />);
+    await fireEvent.press(await screen.findByText('Save'));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(saveStandaloneNote).not.toHaveBeenCalled();
+    expect(screen.queryByText('Skip')).toBeNull();
+    expect(screen.queryByText(/ of /)).toBeNull();
   });
 
   describe('tag chips', () => {
@@ -526,161 +646,5 @@ describe('Capture', () => {
       await fireEvent(screen.getByTestId('bullet-0'), 'focus');
       expect(screen.getByTestId('chip-followup')).not.toBeSelected();
     });
-  });
-});
-
-describe('Capture for several Friends', () => {
-  const friends = [martin, { ...lucia, archived: false }, ana];
-
-  beforeEach(() => {
-    mockParams = { friendIds: 'f-martin,f-lucia,f-ana', spokeOn: yesterday };
-    jest
-      .mocked(getFriend)
-      .mockImplementation(async (_db, id) => friends.find((f) => f.id === id) ?? null);
-    jest.mocked(saveStandaloneNote).mockResolvedValue('n-1');
-  });
-
-  const write = (text: string) => fireEvent.changeText(screen.getByTestId('bullet-0'), text);
-
-  it('opens one screen per Friend, saves what was written and skips the rest', async () => {
-    await render(<CaptureScreen />);
-    expect(await screen.findByText('What do you remember about Martín?')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Friend 1 of 3')).toBeOnTheScreen();
-    expect(screen.getByText('Applies to all 3 notes')).toBeOnTheScreen();
-    await write('New job');
-    await tapAfterPause(screen.getByText('Next'));
-
-    expect(await screen.findByText('What do you remember about Lucía?')).toBeOnTheScreen();
-    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
-    expect(screen.getByTestId('bullet-0').props.value).toBe('');
-    await write('Never saved');
-    await tapAfterPause(screen.getByText('Skip'));
-
-    expect(await screen.findByText('What do you remember about Ana?')).toBeOnTheScreen();
-    await write('Moving');
-    expect(mockRouter.back).not.toHaveBeenCalled();
-    await tapAfterPause(screen.getByText('Save'));
-
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
-    expect(jest.mocked(saveStandaloneNote).mock.calls.map(([, note]) => note)).toEqual([
-      { friendId: 'f-martin', spokeOn: yesterday, bullets: ['New job'] },
-      { friendId: 'f-ana', spokeOn: yesterday, bullets: ['Moving'] },
-    ]);
-  });
-
-  it('uses a date changed midway for the remaining Friends', async () => {
-    await render(<CaptureScreen />);
-    await tapAfterPause(await screen.findByText('Skip'));
-    await screen.findByText('What do you remember about Lucía?');
-    // Notes already behind us keep their date, so it no longer applies to all.
-    expect(screen.queryByText('Applies to all 3 notes')).toBeNull();
-    await fireEvent(screen.getByTestId('spoke-on'), 'press');
-    await fireEvent(screen.getByTestId('date-picker'), 'change', {}, new Date());
-    await tapAfterPause(screen.getByText('Skip'));
-    await screen.findByText('What do you remember about Ana?');
-    expect(screen.getByText('Spoke on Today')).toBeOnTheScreen();
-  });
-
-  it.each(['Next', 'Skip'])('ignores the second half of a double tap on %s', async (button) => {
-    await render(<CaptureScreen />);
-    await screen.findByText('What do you remember about Martín?');
-    await write('New job');
-    await tapAfterPause(screen.getByText(button));
-    await screen.findByText('What do you remember about Lucía?');
-    paused += 120;
-    await fireEvent.press(screen.getByText(button));
-    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
-
-    await tapAfterPause(screen.getByText(button));
-    expect(await screen.findByText('What do you remember about Ana?')).toBeOnTheScreen();
-  });
-
-  it('ignores the second half of a double tap on Write, for one Friend or several', async () => {
-    await render(<CaptureScreen />);
-    await fireEvent.press(await screen.findByText('Next'));
-    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
-    await screen.unmount();
-
-    mockParams = { friendIds: 'f-martin', spokeOn: today };
-    await render(<CaptureScreen />);
-    await fireEvent.press(await screen.findByText('Save'));
-    expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(saveStandaloneNote).not.toHaveBeenCalled();
-  });
-
-  it('counts only the Notes really saved, not skipped or empty ones', async () => {
-    jest.mocked(saveStandaloneNote).mockResolvedValueOnce('n-1').mockResolvedValueOnce(null);
-    await render(<CaptureScreen />);
-    await screen.findByText('What do you remember about Martín?');
-    await write('New job');
-    await tapAfterPause(screen.getByText('Next'));
-    await screen.findByText('What do you remember about Lucía?');
-    await tapAfterPause(screen.getByText('Next'));
-    await screen.findByText('What do you remember about Ana?');
-    await write('Moving');
-    await tapAfterPause(screen.getByText('Save'));
-    await waitFor(() => expect(mockShowSnackbar.mock.calls).toEqual([['2 notes saved']]));
-    expect(jest.mocked(haptic).mock.calls).toEqual([['success'], ['success']]);
-  });
-
-  it('says nothing when every Friend was skipped', async () => {
-    mockParams = { friendIds: 'f-martin,f-ana', spokeOn: today };
-    await render(<CaptureScreen />);
-    await tapAfterPause(await screen.findByText('Skip'));
-    await screen.findByText('What do you remember about Ana?');
-    await tapAfterPause(screen.getByText('Skip'));
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(mockShowSnackbar).not.toHaveBeenCalled();
-  });
-
-  it('says nothing on Cancel before any Note was saved', async () => {
-    await render(<CaptureScreen />);
-    await screen.findByText('What do you remember about Martín?');
-    await fireEvent.press(screen.getByTestId('modal-close'));
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(mockShowSnackbar).not.toHaveBeenCalled();
-  });
-
-  it('closes after skipping the last Friend', async () => {
-    mockParams = { friendIds: 'f-martin,f-ana', spokeOn: today };
-    await render(<CaptureScreen />);
-    await tapAfterPause(await screen.findByText('Skip'));
-    await screen.findByText('What do you remember about Ana?');
-    await tapAfterPause(screen.getByText('Skip'));
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(saveStandaloneNote).not.toHaveBeenCalled();
-  });
-
-  it('stops for good on Cancel, keeping the Notes saved so far', async () => {
-    await render(<CaptureScreen />);
-    await screen.findByText('What do you remember about Martín?');
-    await write('New job');
-    await tapAfterPause(screen.getByText('Next'));
-    await screen.findByText('What do you remember about Lucía?');
-    await fireEvent.press(screen.getByTestId('modal-close'));
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(saveStandaloneNote).toHaveBeenCalledTimes(1);
-    expect(mockShowSnackbar.mock.calls).toEqual([['1 note saved']]);
-  });
-
-  it('stays on the Friend whose Note could not be saved', async () => {
-    jest.mocked(saveStandaloneNote).mockRejectedValue(new Error('disk'));
-    await render(<CaptureScreen />);
-    await screen.findByText('What do you remember about Martín?');
-    await write('New job');
-    await tapAfterPause(screen.getByText('Next'));
-    expect(
-      await screen.findByText("Couldn't save this note. Your text is still here."),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('What do you remember about Martín?')).toBeOnTheScreen();
-  });
-
-  it('has no counter or Skip for a single Friend', async () => {
-    mockParams = { friendIds: 'f-martin', spokeOn: today };
-    await render(<CaptureScreen />);
-    await screen.findByText('What do you remember about Martín?');
-    expect(screen.queryByText('Skip')).toBeNull();
-    expect(screen.queryByText(/ of /)).toBeNull();
-    expect(screen.queryByText(/Applies to all/)).toBeNull();
   });
 });

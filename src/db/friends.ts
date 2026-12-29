@@ -121,6 +121,7 @@ interface FriendCounts {
   readonly notes: number;
   readonly importantDates: number;
   readonly upcomingMeetups: number;
+  readonly drafts: number;
 }
 
 /** What the owner is told before deleting a Friend. */
@@ -134,10 +135,11 @@ export async function countBeforeDelete(
        (SELECT count(*) FROM note WHERE friend_id = ?) AS notes,
        (SELECT count(*) FROM important_date WHERE friend_id = ?) AS importantDates,
        (SELECT count(*) FROM meetup_friend mf JOIN meetup m ON m.id = mf.meetup_id
-         WHERE mf.friend_id = ? AND m.starts_at >= ?) AS upcomingMeetups`,
-    [id, id, id, deps.now().toISOString()],
+         WHERE mf.friend_id = ? AND m.starts_at >= ?) AS upcomingMeetups,
+       (SELECT count(*) FROM draft WHERE friend_id = ?) AS drafts`,
+    [id, id, id, deps.now().toISOString(), id],
   );
-  return row ?? { notes: 0, importantDates: 0, upcomingMeetups: 0 };
+  return row ?? { notes: 0, importantDates: 0, upcomingMeetups: 0, drafts: 0 };
 }
 
 /** The Meetups a deleted Friend was in, for their notifications. */
@@ -149,7 +151,7 @@ export interface MeetupsAfterDelete {
 
 /**
  * Deletes a Friend for good. The schema takes their Notes, Bullets, Tags, Relations,
- * Important dates and attendance along; Meetups left with no one go too.
+ * Important dates, Drafts and attendance along; Meetups left with no one go too.
  */
 export function deleteFriend(db: SqlDatabase, id: string): Promise<MeetupsAfterDelete> {
   return writeTx(db, async (tx) => {

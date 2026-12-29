@@ -57,6 +57,42 @@ export function notesSavedMessage(saved: number, friends: number): string | null
   return friends === 1 ? t('snackbar.noteSaved') : t('snackbar.notesSaved', { count: saved });
 }
 
+/** Under Spoke on in Capture: "Draft from yesterday". */
+export function draftFromLabel(changedAt: Date, now: Date): string {
+  const relative = formatRelativeDay(lastInTouchBucket(toLocalDate(changedAt), toLocalDate(now)));
+  return t('capture.draftFrom', { relative });
+}
+
+interface DraftToLabel {
+  readonly friend: { readonly id: string };
+  readonly changedAt: Date;
+  readonly spokeOn: LocalDate;
+  readonly editsNoteFrom: LocalDate | null;
+  readonly meetupOn: LocalDate | null;
+}
+
+/** A Draft's second line on Home: "draft from yesterday", then what tells it from the others. */
+export function draftDetails(
+  draft: DraftToLabel,
+  all: readonly DraftToLabel[],
+  now: Date,
+  ctx: FormatContext,
+): string[] {
+  const relative = formatRelativeDay(
+    lastInTouchBucket(toLocalDate(draft.changedAt), toLocalDate(now)),
+  );
+  const from = t('home.draftFrom', { relative });
+  const date = (day: LocalDate) => ({ date: formatLocalDate(day, { ...ctx, now }) });
+  if (draft.editsNoteFrom !== null)
+    return [from, t('home.draftEditing', date(draft.editsNoteFrom))];
+  if (draft.meetupOn !== null) return [from, t('home.draftMeetup', date(draft.meetupOn))];
+  const twins = all.filter(
+    ({ friend, editsNoteFrom, meetupOn }) =>
+      friend.id === draft.friend.id && editsNoteFrom === null && meetupOn === null,
+  );
+  return twins.length > 1 ? [from, t('home.draftSpokeOn', date(draft.spokeOn))] : [from];
+}
+
 /** The top of a Note: "Spoke on 12 Dec", with the place for a Meetup that has one. */
 export function noteHeading(
   note: { readonly spokeOn: LocalDate; readonly place?: string | null },

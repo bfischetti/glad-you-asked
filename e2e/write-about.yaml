@@ -1,5 +1,6 @@
-# Write about… one Friend: add Ana, write two Bullets (one #followup), save,
-# then find Ana again from search.
+# Write about… a Friend: add Ana, which opens Capture; leave without writing, back to the search;
+# write two Bullets (one #followup) and save, which ends on Home. Then find Ana again from search,
+# type something and discard it, which ends on Home too. (Keeping it as a Draft: drafts.yaml.)
 # Run: maestro test -e METRO_PORT=<port> e2e/write-about.yaml (see README).
 appId: com.bfischetti.gladyouasked
 ---
@@ -22,8 +23,25 @@ appId: com.bfischetti.gladyouasked
 - inputText: Ana
 - tapOn:
     id: write-add
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+
+# Nothing written: back to the search as it was, ready to type.
 - tapOn:
-    id: write-go
+    id: modal-close
+- extendedWaitUntil:
+    visible:
+      id: write-search
+      text: Ana
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: write-about-back
+- eraseText: 3
+- extendedWaitUntil:
+    visible: Recent
+    timeout: 5000
+- tapOn: Ana, no notes yet
 
 - extendedWaitUntil:
     visible: What do you remember about Ana?
@@ -58,3 +76,25 @@ appId: com.bfischetti.gladyouasked
 - assertVisible: '.*in touch today.*'
 - assertVisible: Add another “Ana”
 - takeScreenshot: write-about-found
+
+- tapOn: Ana, in touch today
+- extendedWaitUntil:
+    visible: What do you remember about Ana?
+    timeout: 10000
+- inputText: Half a thought
+- tapOn:
+    id: modal-close
+- assertVisible: Keep this as a draft\?
+- tapOn: (?i)keep writing
+- assertVisible:
+    id: bullet-0
+    text: Half a thought
+- tapOn:
+    id: modal-close
+- tapOn: (?i)discard
+- extendedWaitUntil:
+    visible:
+      id: write-about
+    timeout: 10000
+- assertNotVisible:
+    id: write-search
