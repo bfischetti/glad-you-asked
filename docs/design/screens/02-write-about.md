@@ -1,6 +1,6 @@
 # 02 · Write about…
 
-Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-screen dialog). Find one or more Friends, or add a new one, set the Spoke on date, then go to Capture.
+Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-screen dialog). Find a Friend, or add a new one, and start writing about them. **One Friend at a time** (#149): writing about several in a row happens only after a group Meetup ([03](./03-capture.md)).
 
 ## Layout (typing, with matches)
 
@@ -10,18 +10,13 @@ Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-scre
 │ ┌─────────────────────────────────────┐ │
 │ │ 🔍 mart|                            │ │  autofocused, surfaceMuted fill
 │ └─────────────────────────────────────┘ │
-│ ┌─────────────────────────────────────┐ │
-│ │ (✓ Lucía Fernández-Oyarzábal ✕)     │ │  picked chips (accentSoft), only if ≥1 picked
-│ └─────────────────────────────────────┘ │
-│ Martín                              ○   │  row; ○ = not picked
+│ Martín                                  │  row; tap → Capture
 │ in touch yesterday                      │
 │ ─────────────────────────────────────── │
-│ Martina Ruiz                        ○   │
+│ Martina Ruiz                            │
 │ no notes yet                            │
 │ ─────────────────────────────────────── │
 │ 👤+ Add “mart”                           │  add row, accentText; always LAST
-├─────────────────────────────────────────┤
-│ Spoke on (Today ▾)        [ Write  → ]  │  keyboard accessory bar
 ├─────────────────────────────────────────┤
 │               keyboard                  │
 └─────────────────────────────────────────┘
@@ -38,33 +33,25 @@ Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-scre
 ### Add row
 - `Add “{query}”` is always the last row, **below** all matches (to discourage duplicates), whenever the trimmed query is non-empty.
 - If the query exactly equals (accent/case-insensitive) an existing Friend's name, the row reads `Add another “{query}”`: two Friends can share a name.
-- If the query exactly equals an **Archived** friend's name, a row `“Martín” is archived · Unarchive` appears between the matches and the add row. Tapping it unarchives and picks them. Archived friends that match only in part stay hidden.
-- Tapping Add creates the Friend immediately (name trimmed, internal whitespace collapsed), picks them, clears the query, keeps focus.
+- If the query exactly equals an **Archived** friend's name, a row `“Martín” is archived · Unarchive` appears between the matches and the add row. Tapping it unarchives them and opens Capture. Archived friends that match only in part stay hidden.
+- Tapping Add creates the Friend immediately (name trimmed, internal whitespace collapsed) and opens Capture.
 
-### Picking
-- Tap a row toggles picked (○ → filled `checkmark-circle` in `accent`). Haptic `selection`.
-- Picking clears the query (ready to search the next Friend) and adds a chip to the picked strip. Chip ✕ unpicks.
-- Order of picks = order of Capture screens.
-- No limit, but more than 6 is unusual; no special handling.
+### Opening Capture
+- Tap a row: Capture opens for that Friend at once. No second tap, no check mark. Haptic `selection`.
+- The keyboard's return key does the same when the only match is a Friend with exactly the typed name, and adds the Friend when the add row is the only row. In any other case it does nothing.
+- The first tap or return counts. Until Capture is open the rows do nothing more, so a double tap never opens it twice or adds a Friend twice.
+- The Spoke on date is set in Capture, today by default.
+- If that Friend has a Draft of a Standalone note, Capture opens with it.
 
-### Spoke on
-- Chip in the accessory bar: "Spoke on Today ▾". Tapping opens the native date picker (iOS: inline calendar in a sheet; Android: Material date dialog). **Dates only, no time.**
-- Allowed range: any past date up to today. Future dates disabled (Meetups cover the future).
-- Labels: "Today", "Yesterday", then locale medium date ("12 Dec", "12 Dec 2025" if not this year).
-- Shared by all picked Friends' Notes in this run.
-
-### Primary action
-- "Write →" in the accessory bar (and in the dock when the keyboard is hidden). Disabled until ≥1 Friend is picked.
-- With one Friend: label "Write". With several: "Write (3)".
-- Shortcut (nothing picked yet): the keyboard's return key picks and continues when the only match is a Friend with exactly the typed name, or adds the Friend when the add row is the only row. With nothing typed and nothing picked, return does nothing.
-- → Capture for the first picked Friend.
+### Coming back
+- Leaving Capture with nothing unsaved comes back here, also when text was typed and deleted again, or only the date was changed, with the search as it was: same query, field focused, keyboard up. A wrong tap costs nothing.
+- After saving or discarding a Note, both close and Home shows.
 
 ### Cancel
-- If nothing picked and no Friend was added: close silently.
-- If a Friend was added during this visit, they stay (they're real Friends now, with "no notes yet"). No confirm.
+- Closes silently, to Home. A Friend added during this visit stays (they're a real Friend now, with "no notes yet"). No confirm.
 
 ### From the Brief ("Add note")
-This screen is skipped; Capture opens with that Friend and Spoke on = today (editable on Capture).
+This screen is skipped; Capture opens with that Friend.
 
 ## States
 
@@ -74,8 +61,7 @@ This screen is skipped; Capture opens with that Friend and Spoke on = today (edi
 | Query, no matches | Only the Add row. |
 | Query exactly equals one Friend's name | That Friend's row, then `Add another “{query}”`. |
 | Query exactly equals an Archived friend's name | Any matches, then `“{name}” is archived · Unarchive`, then `Add another “{query}”`. |
-| Long name in a row | Wrap to 2 lines, then truncate. In a picked chip: truncate at 16 characters with `…`; full name in a11y label. |
+| Long name in a row | Wrap to 2 lines, then truncate. |
 | Accented query ("lucia") | Finds "Lucía". Highlight is not required in v1. |
-| Many picked (5+) | Picked strip scrolls horizontally. |
 | Error creating a Friend | Inline banner: "Couldn't add {name}. Try again." Query is kept. |
-| Large text | Accessory bar wraps: Spoke on chip on its own line above the button. |
+| Large text | Rows grow and names wrap; the list scrolls under the search field. |
