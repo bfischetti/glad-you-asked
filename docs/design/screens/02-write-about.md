@@ -44,7 +44,7 @@ Route: `app/write.tsx`, presented as a modal (iOS page sheet / Android full-scre
 - If that Friend has a Draft of a Standalone note, Capture opens with it.
 
 ### Coming back
-- Leaving Capture with nothing written comes back here, with the search as it was: same query, field focused, keyboard up. A wrong tap costs nothing.
+- Leaving Capture with nothing unsaved comes back here, also when text was typed and deleted again, or only the date was changed, with the search as it was: same query, field focused, keyboard up. A wrong tap costs nothing.
 - After saving or discarding a Note, both close and Home shows.
 
 ### Cancel

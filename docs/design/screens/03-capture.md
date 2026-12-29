@@ -61,7 +61,7 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 
 ## Saving
 
-- Empty bullets (after trim) are dropped. If no bullets remain, **nothing is saved** and it counts as a skip (no error, no toast). From "Write about…" that goes back to its search, like Cancel.
+- Empty bullets (after trim) are dropped. If no bullets remain, **nothing is saved** and it counts as a skip (no error, no toast). From "Write about…" that goes back to its search, as Cancel does then.
 - Save is optimistic: dismiss/advance immediately, write in the background. Haptic `success`.
 - Done: return to Home from "Write about…" or a Draft, to the Brief from there, or to wherever the notification landed. Snackbar: "Note saved", or "{n} notes saved" for a sequence (only counting non-empty Notes). If every screen was skipped/empty: no snackbar.
 - Edit mode: Save writes changes; removing all bullets is not a delete. If all bullets are removed, the button becomes "Delete note" (`danger`) and asks: "Delete this note? Its follow-ups go too." [Delete] [Cancel].
