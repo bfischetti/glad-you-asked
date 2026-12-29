@@ -82,6 +82,33 @@ it('discards for good, also what was not written yet', async () => {
   expect(keep).not.toHaveBeenCalled();
 });
 
+it('finishes with the latest text, and not before it is written', async () => {
+  const { keeper, keep } = setUp();
+  let written = () => {};
+  keep.mockReturnValueOnce(new Promise((resolve) => (written = resolve)));
+  keeper.changed(content('Rome'));
+  keeper.flush();
+  const finished = jest.fn();
+  void keeper.finish().then(finished);
+  await jest.advanceTimersByTimeAsync(0);
+  expect(finished).not.toHaveBeenCalled();
+  written();
+  await jest.advanceTimersByTimeAsync(0);
+  expect(finished).toHaveBeenCalled();
+  expect(keep).toHaveBeenCalledTimes(1);
+});
+
+it('says when it could not finish, also if the write had already failed', async () => {
+  const { keeper, keep } = setUp();
+  keep.mockRejectedValueOnce(new Error('disk')).mockRejectedValueOnce(new Error('disk'));
+  keeper.changed(content('Rome'));
+  keeper.flush();
+  await expect(keeper.finish()).rejects.toThrow('disk');
+  await keeper.finish();
+  expect(keep).toHaveBeenCalledTimes(3);
+  expect(keep).toHaveBeenLastCalledWith('d-1', content('Rome'));
+});
+
 it('tries again after a failed write, with the latest text', async () => {
   const { keeper, keep } = setUp();
   keep.mockRejectedValueOnce(new Error('disk'));

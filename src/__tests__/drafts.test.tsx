@@ -138,7 +138,7 @@ it('keeps nothing without text, whatever the date', async () => {
   expect(await listDrafts(mockDb)).toEqual([]);
 });
 
-it('opens the Draft from "Add note" too, and asks before it goes', async () => {
+it('opens the Draft from "Add note" too, and discards all of it only when told to', async () => {
   await open(addNoteRoute(ana));
   await type('Half a thought');
   await kill();
@@ -148,8 +148,9 @@ it('opens the Draft from "Add note" too, and asks before it goes', async () => {
 
   await open(addNoteRoute(ana));
   expect(texts()).toEqual(['Half a thought']);
+  await type('Half a thought and a half');
   await press('modal-close');
-  expect(alert.mock.lastCall![0]).toBe('Discard this note?');
+  expect(alert.mock.lastCall![0]).toBe('Keep this as a draft?');
   await answer('Keep writing');
   expect(await listDrafts(mockDb)).toHaveLength(1);
   await press('modal-close');
@@ -158,6 +159,48 @@ it('opens the Draft from "Add note" too, and asks before it goes', async () => {
   await kill();
   expect(await listDrafts(mockDb)).toEqual([]);
 });
+
+it('keeps the Draft on Cancel: without asking if it was not changed, or when chosen', async () => {
+  await open(addNoteRoute(ana));
+  await type('Half a thought');
+  await press('modal-close');
+  await answer('Keep draft');
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+  expect(mockShowSnackbar.mock.calls).toEqual([['Draft kept']]);
+  await kill();
+  const [kept] = await listDrafts(mockDb);
+  alert.mockClear();
+
+  await open(addNoteRoute(ana));
+  // Typed and deleted again is no change.
+  await type('Half a thought!');
+  await type('Half a thought');
+  await press('modal-close');
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(2));
+  expect(alert).not.toHaveBeenCalled();
+  expect(mockShowSnackbar).not.toHaveBeenCalled();
+  await screen.unmount();
+  expect((await listDrafts(mockDb)).map(({ id }) => id)).toEqual([kept!.id]);
+  await open(addNoteRoute(ana));
+  expect(texts()).toEqual(['Half a thought']);
+});
+
+it.each(['Cancel', 'the phone'])(
+  'drops the Draft of a new Note once all its text is deleted, closed by %s',
+  async (by) => {
+    await open(addNoteRoute(ana));
+    await type('Half a thought');
+    await kill();
+    await open(addNoteRoute(ana));
+    await type('');
+    if (by === 'Cancel') {
+      await press('modal-close');
+      await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+      expect(alert).not.toHaveBeenCalled();
+    } else await kill();
+    await waitFor(async () => expect(await listDrafts(mockDb)).toEqual([]));
+  },
+);
 
 describe('editing a saved Note', () => {
   const save = async () =>
@@ -196,12 +239,18 @@ describe('editing a saved Note', () => {
     await open(editNoteRoute(noteId));
     await type('', 0);
     await type('', 1);
-    await kill();
+    // Clearing it is a change too.
+    await press('modal-close');
+    await answer('Keep draft');
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    await screen.unmount();
     await open(editNoteRoute(noteId));
     expect(texts()).toEqual(['']);
     expect(screen.getByTestId('capture-delete')).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('spoke-on'), 'press');
+    await fireEvent(screen.getByTestId('date-picker'), 'change', {}, new Date(2025, 11, 2, 12));
     await press('modal-close');
-    expect(alert.mock.lastCall![0]).toBe('Discard changes?');
+    expect(alert.mock.lastCall![0]).toBe('Keep your changes as a draft?');
     await answer('Discard');
     await kill();
 
@@ -264,15 +313,36 @@ describe('after a Meetup', () => {
     expect(await listDrafts(mockDb)).toEqual([]);
   });
 
-  it('asks before Skip loses something, and goes on to the next Friend', async () => {
+  it('keeps a Draft on Skip as on Cancel, and goes on to the next Friend', async () => {
     await open(captureMeetupRoute(meetupId));
     await type('Half a thought');
+    await press('capture-skip');
+    await answer('Keep draft');
+    await benAsked();
+    await press('capture-skip');
+    // Not when one of the Notes was saved, which matters more.
+    await waitFor(() => expect(mockShowSnackbar.mock.calls).toEqual([['Draft kept']]));
     await kill();
-    // Also on a Draft that wasn't touched now.
+
+    // Not changed, so nothing to ask.
+    alert.mockClear();
     await open(captureMeetupRoute(meetupId));
     expect(texts()).toEqual(['Half a thought']);
     await press('capture-skip');
-    expect(alert.mock.lastCall![0]).toBe('Discard this note?');
+    await benAsked();
+    expect(alert).not.toHaveBeenCalled();
+    await type('New job');
+    await press('capture-save');
+    await waitFor(() => expect(mockShowSnackbar.mock.calls).toEqual([['1 note saved']]));
+    await screen.unmount();
+    expect(await listDrafts(mockDb)).toHaveLength(1);
+  });
+
+  it('asks before Skip loses something, and goes on to the next Friend', async () => {
+    await open(captureMeetupRoute(meetupId));
+    await type('Half a thought');
+    await press('capture-skip');
+    expect(alert.mock.lastCall![0]).toBe('Keep this as a draft?');
     await answer('Keep writing');
     expect(screen.getByText('1 of 2')).toBeOnTheScreen();
     await press('capture-skip');

@@ -105,16 +105,20 @@ export const en = {
     placeholder: 'What did you talk about?',
     bulletA11y: 'Bullet {{index}}',
     tagA11y: 'Tag {{tag}}',
-    discard: {
-      title: 'Discard this note?',
-      editTitle: 'Discard changes?',
-      confirm: 'Discard',
-      keep: 'Keep writing',
+    leave: {
+      title: 'Keep this as a draft?',
+      body: 'You can finish it later from Home.',
+      editTitle: 'Keep your changes as a draft?',
+      editBody: 'You can finish them later from Home. The saved note stays as it was.',
+      keepDraft: 'Keep draft',
+      discard: 'Discard',
+      keepWriting: 'Keep writing',
     },
     deleteNote: 'Delete note',
     notFound: "This note isn't in your notebook any more.",
     error: {
       save: "Couldn't save this note. Your text is still here.",
+      draft: "Couldn't keep this draft. Your text is still here.",
     },
   },
   brief: {
@@ -480,6 +484,7 @@ export const en = {
     dateSavedRemindersOff: 'Date saved. Reminders are off.',
     dateSavedScheduleFailed: "Date saved, but its reminder couldn't be set.",
     noteSaved: 'Note saved',
+    draftKept: 'Draft kept',
     noteDeleted: 'Note deleted',
     notesSaved_one: '{{count}} note saved',
     notesSaved_other: '{{count}} notes saved',

@@ -17,6 +17,8 @@ export interface DraftKeeper {
   /** Writes nothing more until `resume`, so that a late write can't bring a saved Draft back. */
   pause: () => void;
   resume: () => void;
+  /** The last write, before leaving. Rejects if it fails: then something would be lost. */
+  finish: () => Promise<void>;
   /** For good. Resolves once it is gone. */
   discard: () => Promise<void>;
   /** The Draft in the notebook, if there may be one. */
@@ -33,6 +35,8 @@ export function draftKeeper(store: DraftStore, existingId: string | undefined): 
   let waiting: DraftContent | null | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let paused = false;
+  /** Settles with the latest write, whether or not it worked. */
+  let written: Promise<void> = Promise.resolve();
 
   const stopTimer = () => {
     clearTimeout(timer);
@@ -51,10 +55,13 @@ export function draftKeeper(store: DraftStore, existingId: string | undefined): 
       return;
     }
     id ??= store.newId();
-    store.keep(id, content).catch(() => {
-      // Tried again with the next change, or when the app goes to the background.
-      waiting ??= content;
-    });
+    written = store.keep(id, content).then(
+      () => {},
+      () => {
+        // Tried again with the next change, or when the app goes to the background.
+        waiting ??= content;
+      },
+    );
   };
 
   const pause = () => {
@@ -73,6 +80,17 @@ export function draftKeeper(store: DraftStore, existingId: string | undefined): 
     resume: () => {
       paused = false;
       flush();
+    },
+    finish: async () => {
+      stopTimer();
+      // If this one fails, it is waiting again.
+      await written;
+      if (waiting) {
+        id ??= store.newId();
+        await store.keep(id, waiting);
+        waiting = undefined;
+      }
+      pause();
     },
     discard: async () => {
       pause();

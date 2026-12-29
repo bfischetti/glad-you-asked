@@ -76,7 +76,10 @@ export function EditNote({ noteId }: { noteId: string }) {
           showSnackbar(t('snackbar.noteSaved'));
           close();
         }}
-        onCancel={close}
+        onCancel={(left) => {
+          if (left === 'kept') showSnackbar(t('snackbar.draftKept'));
+          close();
+        }}
       />
     );
   }

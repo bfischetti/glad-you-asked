@@ -172,7 +172,7 @@ it('asks before discarding changes, and only then', async () => {
 
   await fireEvent.changeText(screen.getByTestId('bullet-0'), 'Loves blues');
   await fireEvent.press(screen.getByTestId('modal-close'));
-  expect(alert.mock.calls[0]?.[0]).toBe('Discard changes?');
+  expect(alert.mock.calls[0]?.[0]).toBe('Keep your changes as a draft?');
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });
 

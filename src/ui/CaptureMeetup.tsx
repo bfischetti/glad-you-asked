@@ -57,7 +57,7 @@ function AttendeeNotes({ meetup, friendIds, notes, drafts }: Loaded) {
   const db = useSQLiteContext();
   const deleteNote = useDeleteNote({ editing: true });
   const spokeOn = toLocalDate(meetup.startsAt);
-  const { save, close } = useCaptureRun(
+  const { save, draftKept, close } = useCaptureRun(
     friendIds.length,
     async ({ friendId, bullets, draftId }) => {
       const note = notes.find((n) => n.friendId === friendId);
@@ -79,6 +79,7 @@ function AttendeeNotes({ meetup, friendIds, notes, drafts }: Loaded) {
       drafts={drafts}
       deleteNote={deleteNote}
       saveNote={save}
+      onDraftKept={draftKept}
       onClose={close}
     />
   );

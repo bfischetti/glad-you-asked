@@ -28,6 +28,8 @@ interface CaptureSequenceProps {
   deleteNote: (noteId: string) => Promise<boolean>;
   /** Writes one Note, before the next Friend's screen opens. */
   saveNote: (note: CapturedNote) => Promise<unknown>;
+  /** The owner left a Note as a Draft, with Skip or Cancel. */
+  onDraftKept: () => void;
   /** Called once: after the last Friend, or when the owner cancels. Saved Notes stay. */
   onClose: () => void;
 }
@@ -44,6 +46,7 @@ export function CaptureSequence({
   drafts,
   deleteNote,
   saveNote,
+  onDraftKept,
   onClose,
 }: CaptureSequenceProps) {
   const [index, setIndex] = useState(0);
@@ -86,8 +89,14 @@ export function CaptureSequence({
         await saveNote({ friendId, bullets, draftId });
         next();
       }}
-      onSkip={next}
-      onCancel={close}
+      onSkip={(left) => {
+        if (left === 'kept') onDraftKept();
+        next();
+      }}
+      onCancel={(left) => {
+        if (left === 'kept') onDraftKept();
+        close();
+      }}
     />
   );
 }

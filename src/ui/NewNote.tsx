@@ -45,7 +45,7 @@ export function WriteNote({
 
   const closed = useRef(false);
   /**
-   * After writing, saved or not, past "Write about…" to Home. Otherwise only one step back, so that
+   * After writing, saved, kept or discarded, past "Write about…" to Home. Otherwise only one step back, so that
    * a tap on the wrong Friend costs nothing. Once: a second tap would close the next screen too.
    */
   const close = (wrote: boolean) => {
@@ -77,7 +77,10 @@ export function WriteNote({
         }
         close(noteId !== null);
       }}
-      onCancel={close}
+      onCancel={(left) => {
+        if (left === 'kept') showSnackbar(t('snackbar.draftKept'));
+        close(left !== 'silently');
+      }}
     />
   );
 }

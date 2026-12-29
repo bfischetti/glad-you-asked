@@ -1,6 +1,6 @@
 # Drafts: kill the app halfway through a Note about Ana. Home offers to continue it, with the text
-# as it was; saving it ends the Draft. Then the same with an edit of that Note, which is discarded:
-# the saved Note stays as it was.
+# as it was. Unchanged, it closes without asking; saving it ends the Draft. Then an edit of that Note
+# is kept with Cancel and discarded later: the saved Note stays as it was.
 # Run: maestro test -e METRO_PORT=<port> e2e/drafts.yaml (see README).
 appId: com.bfischetti.gladyouasked
 ---
@@ -45,6 +45,17 @@ appId: com.bfischetti.gladyouasked
     text: Half a thought
 - takeScreenshot: drafts-continued
 - tapOn:
+    id: modal-close
+- extendedWaitUntil:
+    visible: Continue writing
+    timeout: 10000
+- tapOn:
+    id: draft-row-0
+- extendedWaitUntil:
+    visible: Draft from today
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
     id: capture-save
 - extendedWaitUntil:
     visible: Ana, in touch today
@@ -64,7 +75,14 @@ appId: com.bfischetti.gladyouasked
       id: bullet-1
     timeout: 10000
 - inputText: ' and a half'
-- runFlow: subflows/draft-kept.yaml
+- tapOn:
+    id: modal-close
+- assertVisible: Keep your changes as a draft\?
+- takeScreenshot: drafts-cancel
+- tapOn: (?i)keep draft
+- extendedWaitUntil:
+    visible: Draft kept
+    timeout: 5000
 - runFlow: subflows/relaunch-to-home.yaml
 - extendedWaitUntil:
     visible: Ana, draft from today, editing the note from .*
@@ -76,9 +94,10 @@ appId: com.bfischetti.gladyouasked
       id: bullet-1
       text: Half a thought and a half
     timeout: 10000
+- inputText: '!'
 - tapOn:
     id: modal-close
-- assertVisible: Discard changes\?
+- assertVisible: Keep your changes as a draft\?
 - tapOn: (?i)discard
 - extendedWaitUntil:
     visible:

@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
 import {
   Alert,
+  type AlertButton,
   BackHandler,
   Platform,
   ScrollView,
@@ -32,6 +33,7 @@ import { isLocked } from '@/security/appLock';
 import { useTheme } from '@/theme/useTheme';
 import { AppText } from './AppText';
 import { ErrorBanner } from './ErrorBanner';
+import { haptic } from './haptics';
 import { KeyboardFrame } from './KeyboardFrame';
 import { ModalHeader } from './ModalHeader';
 import { PrimaryButton } from './PrimaryButton';
@@ -50,6 +52,9 @@ const DOUBLE_TAP_GUARD_MS = 600;
 
 /** Above and below a Bullet's text, so it is easy to tap. Its dot starts as low. */
 const INPUT_PADDING = 12;
+
+/** How the owner left without saving: with nothing to ask about, or with what they chose. */
+export type Left = 'silently' | 'kept' | 'discarded';
 
 interface CaptureNoteProps {
   /** The Friend, and the saved Note or the Meetup if it's for one. */
@@ -74,9 +79,8 @@ interface CaptureNoteProps {
    */
   onSave: (bullets: readonly EditedBullet[], draftId: string | undefined) => Promise<void>;
   /** Goes on without saving. Only offered when there are several Friends. */
-  onSkip?: () => void;
-  /** `discarded`: the owner had written something. */
-  onCancel: (discarded: boolean) => void;
+  onSkip?: (left: Left) => void;
+  onCancel: (left: Left) => void;
 }
 
 /**
@@ -103,6 +107,7 @@ export function CaptureNote({
   const [initial] = useState(() => {
     const bullets = draft?.bullets ?? editing?.bullets ?? [{ id: null, text: '' }];
     return {
+      spokeOn,
       texts: bullets.map(({ text }) => text),
       ids: bullets.map(({ id }) => id),
       doneIds: new Set(editing?.bullets.filter(({ done }) => done).map(({ id }) => id)),
@@ -117,7 +122,11 @@ export function CaptureNote({
   const [focused, setFocused] = useState(initial.texts.length - 1);
   const [tags, setTags] = useState(() => chipTags([]));
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** Saving the Note failed, or keeping its Draft when `leaving`. */
+  const [failed, setFailed] = useState<{
+    readonly message: string;
+    readonly leaving?: { readonly then: (left: Left) => void; readonly left: Left };
+  } | null>(null);
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   /** Where the cursor goes once an edit other than typing changes the Bullets. */
   const pendingFocus = useRef<Focus | null>({
@@ -213,37 +222,70 @@ export function CaptureNote({
     keep();
   }, [bullets, spokeOn]);
 
-  /** Leaves this Note for good, and its Draft with it. */
-  const discard = useCallback(
-    async (then: () => void) => {
+  /** Something was written or changed since Capture opened, also if it opened with a Draft. */
+  const changed = unsaved && hasUnsaved({ spokeOn, texts: bullets }, initial);
+
+  const leaveKeeping = useCallback(
+    async (then: (left: Left) => void, left: Left) => {
       // A ref, not state: a second tap can arrive before the re-render.
+      if (busy.current) return;
+      busy.current = true;
+      setFailed(null);
+      try {
+        await keeper.finish();
+      } catch {
+        haptic('error');
+        setFailed({
+          message: t('capture.error.draft'),
+          leaving: { then, left },
+        });
+        busy.current = false;
+        return;
+      }
+      then(left);
+    },
+    [keeper],
+  );
+  const leaveDiscarding = useCallback(
+    async (then: (left: Left) => void, left: Left) => {
       if (busy.current) return;
       busy.current = true;
       // If it can't be removed, Home still offers it.
       await keeper.discard().catch(() => {});
-      then();
+      then(left);
     },
     [keeper],
   );
 
-  /** Asks first if something would be lost, which is what `then` is told. */
+  /** Cancel and Skip: asks what to do with what was written since Capture opened, if anything. */
   const leave = useCallback(
-    (then: (discarded: boolean) => void) => {
-      if (!unsaved) {
-        void discard(() => then(false));
-        return;
-      }
-      Alert.alert(t(isEdit ? 'capture.discard.editTitle' : 'capture.discard.title'), undefined, [
-        { text: t('capture.discard.keep'), style: 'cancel' },
-        {
-          text: t('capture.discard.confirm'),
-          style: 'destructive',
-          // In case App lock couldn't hide the dialog.
-          onPress: () => !isLocked() && void discard(() => then(true)),
-        },
-      ]);
+    (then: (left: Left) => void) => {
+      if (!unsaved) return void leaveDiscarding(then, 'silently');
+      if (!changed) return void leaveKeeping(then, 'silently');
+      haptic('warning');
+      // In case App lock couldn't hide the dialog.
+      const unlessLocked = (go: () => Promise<void>) => () => void (!isLocked() && go());
+      const keepDraft: AlertButton = {
+        text: t('capture.leave.keepDraft'),
+        onPress: unlessLocked(() => leaveKeeping(then, 'kept')),
+      };
+      const discard: AlertButton = {
+        text: t('capture.leave.discard'),
+        style: 'destructive',
+        onPress: unlessLocked(() => leaveDiscarding(then, 'discarded')),
+      };
+      const keepWriting: AlertButton = { text: t('capture.leave.keepWriting'), style: 'cancel' };
+      Alert.alert(
+        t(isEdit ? 'capture.leave.editTitle' : 'capture.leave.title'),
+        t(isEdit ? 'capture.leave.editBody' : 'capture.leave.body'),
+        // Android's are the neutral, negative and positive button, which keeps Discard apart.
+        Platform.OS === 'android'
+          ? [discard, keepWriting, keepDraft]
+          : [keepDraft, discard, keepWriting],
+        { cancelable: true },
+      );
     },
-    [discard, isEdit, unsaved],
+    [changed, isEdit, leaveDiscarding, leaveKeeping, unsaved],
   );
 
   const close = useCallback(() => leave(onCancel), [leave, onCancel]);
@@ -262,14 +304,14 @@ export function CaptureNote({
     // A write after the save would bring the Draft back.
     keeper.pause();
     setSaving(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await onSave(
         bullets.map((text, i) => ({ id: ids[i] ?? null, text })),
         keeper.keptId(),
       );
     } catch {
-      setFailed(true);
+      setFailed({ message: t('capture.error.save') });
       setSaving(false);
       busy.current = false;
       keeper.resume();
@@ -300,8 +342,15 @@ export function CaptureNote({
                 : undefined
             }
           />
-          {failed && (written || !isEdit) ? (
-            <ErrorBanner message={t('capture.error.save')} onRetry={() => void save()} />
+          {failed && (failed.leaving || written || !isEdit) ? (
+            <ErrorBanner
+              message={failed.message}
+              onRetry={() =>
+                void (failed.leaving
+                  ? leaveKeeping(failed.leaving.then, failed.leaving.left)
+                  : save())
+              }
+            />
           ) : null}
         </View>
 
