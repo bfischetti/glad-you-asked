@@ -57,7 +57,8 @@ export function DraftsSection({ drafts, now, onOpen }: DraftsSectionProps) {
                   styles.row,
                   {
                     minHeight: theme.size.rowMinHeight,
-                    padding: theme.space.md,
+                    paddingHorizontal: theme.space.lg,
+                    paddingVertical: theme.space.md,
                     gap: theme.space.md,
                     backgroundColor:
                       Platform.OS === 'ios' && pressed
