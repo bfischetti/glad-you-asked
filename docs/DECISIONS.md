@@ -5,7 +5,9 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 ## Product shape
 
 - **Writing notes is the main flow; meetups are secondary.** The home screen's primary action is **"Write about…"**: search for a Friend, or add a new one from the same search box, then write bullets. Most use is expected to go through this path, not through notifications.
-- "Write about…" may pick several Friends; each gets their own capture screen (with skip), all sharing one editable **Spoke on** date (default today). It creates **Standalone notes** and never creates a hidden Meetup. Notes about the same occasion are not linked to each other.
+- **"Write about…" is for one Friend at a time** (owner, 2026-12-29; it could pick several before). Tapping a Friend, or adding one, opens Capture straight away. The **Spoke on** date is set in Capture (default today). It creates a **Standalone note** and never creates a hidden Meetup. Notes about the same occasion are not linked to each other.
+- **Writing about several Friends in a row happens only after a group Meetup**, from its notification (see Group meetups).
+- Leaving Capture without having written anything goes back to the search, so a wrong tap costs nothing.
 - The Brief has an "Add note" action that opens the same capture screen with that Friend preselected.
 
 ## Last in touch and dates
@@ -22,13 +24,13 @@ Resolutions of ambiguities in [SPEC.md](./SPEC.md). Where this file and the spec
 M5, #111. Losing a half-written Note is the worst thing Capture can do.
 
 - What is typed in Capture is kept on this phone as a **Draft** while typing, also when editing a Note. It survives the app being closed, killed or restarted.
-- **A Draft belongs to what it was started for**: (1) a Note being edited, (2) a Friend at a Meetup, or (3) a Standalone note about a Friend. Each of these has at most one, and Capture brings back only the Draft of what it was opened for. So Add note and Write about… never open an unfinished edit or a Meetup's Draft. Writing about someone else leaves it alone.
-- Home offers to continue every Draft for as long as there is one, not only after a restart. Capture never opens by itself, and there is no notification. This isn't the "pending notes" row below: it is only there when something was typed.
-- A Draft goes away only when it is saved, discarded or skipped, or when its Friend, or the Note being edited, is deleted. **Skip asks first when there is text**, as Cancel does.
+- **A Draft belongs to what it was started for**: (1) a Note being edited, (2) a Friend at a Meetup, or (3) a Standalone note about a Friend. Each of these has at most one (a deleted Meetup is the exception, below), and Capture brings back only the Draft of what it was opened for. So Add note and Write about… never open an unfinished edit or a Meetup's Draft. Writing about someone else leaves it alone.
+- Home offers to continue every Draft for as long as there is one, not only after a restart. Capture never opens by itself, and there is no notification. This isn't the "pending notes" row below: it is only there when something was left unsaved.
+- A Draft goes away only when it is saved, discarded or skipped, or when its Friend, or the Note being edited, is deleted. **Skip asks first when something is unsaved**, as Cancel does.
 - If its Meetup is deleted or its Friend is removed from it, a Meetup's Draft becomes one for a Standalone note with the Meetup's date. If that Friend already has one, both are kept: home offers both, and Add note and Write about… open the one changed last.
 - **What counts as a Draft:** for a new Note, text; a changed date alone doesn't. For a saved Note, any change, also only its Spoke on date or clearing all its text. Saving an edit never undoes a Follow-up ticked or reopened in the meantime.
-- **A Draft keeps its own Spoke on date**, also when another was picked in Write about…, and Capture makes that clear. In a run of several Friends, the shared date is for those without an earlier Draft: changing it doesn't change that Draft's, nor the other way round.
-- **Only continuing from home goes on with a run**, with the Friends that were left. Opened any other way, such as Add note, a Draft from a run is just that one Note.
+- **A Draft keeps its own Spoke on date**, not the day it is continued.
+- **A Draft is always just one Note.** After a group Meetup, continuing one from home doesn't go on with the attendees who were left.
 - The confirmations for deleting a Friend and for restoring say so when a Draft would go too.
 - Drafts aren't in Snapshots, and a restore removes them with the rest of the notebook. Like the notebook, they stay out of the phone's own cloud backup.
 
