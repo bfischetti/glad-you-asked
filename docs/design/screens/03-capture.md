@@ -76,7 +76,7 @@ Cancel, Android's back and Skip follow the same rules. What matters is what chan
 | A saved Note without changes | Closes silently. |
 | A Draft without changes | Closes silently. **The Draft is kept.** |
 | A Draft with nothing left to keep: a new Note's text was all cleared, or an edit is the same as the saved Note again | Closes silently, and the Draft is gone. |
-| Anything else: text written, or text or date changed | Asks. |
+| Anything else: text written, or text or date changed. Also a saved Note whose text was all cleared. | Asks. |
 
 The question is a native dialog, haptic `warning`:
 
