@@ -4,6 +4,7 @@ import { Alert, Platform, ScrollView, TextInput } from 'react-native';
 import CaptureScreen from '../../app/capture';
 import { noteSaved } from '@/backup/noteSaved';
 import WriteAboutScreen from '../../app/write';
+import { keepDraft as keepDraftInNotebook } from '@/db/drafts';
 import { addFriend, getFriend, listFriends, unarchiveFriend } from '@/db/friends';
 import { friendUnarchived } from '@/notifications/reminders';
 import { saveStandaloneNote } from '@/db/notes';
@@ -35,6 +36,12 @@ jest.mock('expo-router', () => {
     },
   };
 });
+jest.mock('@/db/drafts', () => ({
+  findDraft: async () => null,
+  findDrafts: async () => [],
+  keepDraft: jest.fn(async () => {}),
+  removeDraft: async () => {},
+}));
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -514,7 +521,7 @@ describe('Capture', () => {
     await render(<CaptureScreen />);
     await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Half a thought');
     await fireEvent.press(screen.getByTestId('modal-close'));
-    expect(alert.mock.lastCall![0]).toBe('Discard this note?');
+    expect(alert.mock.lastCall![0]).toBe('Keep this as a draft?');
     await answer('Keep writing');
     expect(screen.getByTestId('bullet-0').props.value).toBe('Half a thought');
     await fireEvent.press(screen.getByTestId('modal-close'));
@@ -523,6 +530,45 @@ describe('Capture', () => {
     expect(mockRouter[leaves === 'back' ? 'dismissTo' : 'back']).not.toHaveBeenCalled();
     expect(saveStandaloneNote).not.toHaveBeenCalled();
     alert.mockRestore();
+  });
+
+  it('keeps a Draft and goes Home', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const keepDraft = () =>
+      act(async () => alert.mock.lastCall![2]!.find((b) => b.text === 'Keep draft')!.onPress!());
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Half a thought');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+
+    // Leaving now would lose the text.
+    jest.mocked(keepDraftInNotebook).mockRejectedValueOnce(new Error('disk'));
+    await keepDraft();
+    const error = "Couldn't keep this draft. Your text is still here.";
+    expect(await screen.findByText(error)).toBeOnTheScreen();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(screen.getByTestId('bullet-0').props.value).toBe('Half a thought');
+
+    await fireEvent.press(screen.getByText('Try again'));
+    await waitFor(() => expect(mockRouter.dismissTo.mock.calls).toEqual([['/']]));
+    expect(mockShowSnackbar.mock.calls).toEqual([['Draft kept']]);
+    expect(saveStandaloneNote).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('puts Discard apart from the other two in the dialog of Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<CaptureScreen />);
+    await fireEvent.changeText(await screen.findByTestId('bullet-0'), 'Half a thought');
+    await fireEvent.press(screen.getByTestId('modal-close'));
+    // The neutral, the negative and the positive button.
+    expect(alert.mock.lastCall![2]!.map(({ text }) => text)).toEqual([
+      'Discard',
+      'Keep writing',
+      'Keep draft',
+    ]);
+    alert.mockRestore();
+    jest.replaceProperty(Platform, 'OS', 'ios');
   });
 
   it('saves with a date picked in Capture', async () => {

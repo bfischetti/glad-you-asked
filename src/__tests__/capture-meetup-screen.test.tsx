@@ -18,6 +18,12 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({ meetupId: 'm-1' }),
 }));
+jest.mock('@/db/drafts', () => ({
+  findDraft: async () => null,
+  findDrafts: async () => [],
+  keepDraft: async () => {},
+  removeDraft: async () => {},
+}));
 const mockDb = {};
 jest.mock('expo-sqlite', () => ({ useSQLiteContext: () => mockDb }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -185,10 +191,12 @@ it.each(['capture-save', 'capture-skip'])(
 );
 
 it('counts only the Notes really saved, and starts each Friend with no text', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await render(<CaptureScreen />);
   await screen.findByText('What do you remember about Martín?');
   await type('Never saved');
   await press('capture-skip');
+  await act(async () => alert.mock.lastCall![2]!.find((b) => b.text === 'Discard')!.onPress!());
   await screen.findByText('What do you remember about Lucía?');
   expect(screen.getByTestId('bullet-0').props.value).toBe('');
   await type('New job');

@@ -8,6 +8,7 @@ import { toLocalDate, type LocalDate } from '@/domain/localDate';
 import type { BulletState } from '@/domain/tags';
 
 import { appDeps, type RepoDeps } from './deps';
+import { removeDraftIn } from './drafts';
 import { followUpsChanged } from './followUpChanges';
 import { writeTx, type SqlDatabase, type Tx } from './tx';
 
@@ -16,6 +17,8 @@ export interface NewStandaloneNote {
   readonly spokeOn: LocalDate;
   /** Bullet texts as typed, in order; empty ones are dropped. */
   readonly bullets: readonly string[];
+  /** Goes away with the save. If that fails, it stays. */
+  readonly draftId?: string;
 }
 
 /**
@@ -27,7 +30,7 @@ export async function saveStandaloneNote(
   note: NewStandaloneNote,
   deps: RepoDeps = appDeps,
 ): Promise<string | null> {
-  return insertNote(db, note.friendId, null, note.bullets, async () => note.spokeOn, deps);
+  return insertNote(db, { ...note, meetupId: null }, async () => note.spokeOn, deps);
 }
 
 export interface NewMeetupNote {
@@ -35,14 +38,16 @@ export interface NewMeetupNote {
   /** One of the Meetup's Friends, without a Note for it yet. */
   readonly friendId: string;
   readonly bullets: readonly string[];
+  readonly draftId?: string;
 }
 
 /** Like `saveStandaloneNote`, for a Note that belongs to a Meetup and takes its date. */
 export async function saveMeetupNote(
   db: SqlDatabase,
-  { meetupId, friendId, bullets }: NewMeetupNote,
+  note: NewMeetupNote,
   deps: RepoDeps = appDeps,
 ): Promise<string | null> {
+  const { meetupId, friendId } = note;
   const meetupDate = async (tx: Tx) => {
     const meetup = await tx.getFirstAsync<{ starts_at: string }>(
       `SELECT m.starts_at FROM meetup m JOIN meetup_friend mf ON mf.meetup_id = m.id
@@ -52,20 +57,26 @@ export async function saveMeetupNote(
     if (!meetup) throw new Error(`Friend is not at the Meetup: ${friendId}, ${meetupId}`);
     return toLocalDate(new Date(meetup.starts_at));
   };
-  return insertNote(db, friendId, meetupId, bullets, meetupDate, deps);
+  return insertNote(db, note, meetupDate, deps);
 }
 
 async function insertNote(
   db: SqlDatabase,
-  friendId: string,
-  meetupId: string | null,
-  texts: readonly string[],
+  {
+    friendId,
+    meetupId,
+    bullets: texts,
+    draftId,
+  }: Omit<NewMeetupNote, 'meetupId'> & { readonly meetupId: string | null },
   spokeOnDate: (tx: Tx) => Promise<LocalDate>,
   deps: RepoDeps,
 ): Promise<string | null> {
   const now = deps.now();
   const bullets = bulletsToSave(texts);
-  if (bullets.length === 0) return null;
+  if (bullets.length === 0) {
+    if (draftId !== undefined) await writeTx(db, (tx) => removeDraftIn(tx, draftId));
+    return null;
+  }
 
   const noteId = deps.newId();
   const stamp = now.toISOString();
@@ -86,6 +97,7 @@ async function insertNote(
       );
       await insertTags(tx, bulletId, bullet.tags);
     }
+    await removeDraftIn(tx, draftId);
   });
   followUpsChanged(friendId);
   return noteId;
@@ -155,6 +167,7 @@ export interface NoteChanges {
   readonly spokeOn: LocalDate;
   /** At least one with text: a Note is only ever deleted with `deleteNote`. */
   readonly bullets: readonly EditedBullet[];
+  readonly draftId?: string;
 }
 
 /** Saves an edited Note: Bullets left out are removed, those without an id are new. */
@@ -203,6 +216,7 @@ export async function updateNote(
       }
       await insertTags(tx, id, bullet.tags);
     }
+    await removeDraftIn(tx, changes.draftId);
     return note.friend_id;
   });
   followUpsChanged(friendId);
