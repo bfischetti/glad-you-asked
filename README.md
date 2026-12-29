@@ -42,8 +42,8 @@ link so it connects to Metro on `localhost:<METRO_PORT>`. On Android, forward th
 
 ### Cloud backups without the accounts
 
-Until `extra.googleClientId` (Android) or `extra.icloudContainerId` (iPhone) is set in `app.json`,
-the app doesn't mention Google Drive or iCloud. In a dev build, start Metro with
+The app offers iCloud Drive on an iPhone. Until `extra.googleClientId` is set in `app.json`, it
+doesn't mention Google Drive on Android. In a dev build, start Metro with
 `EXPO_PUBLIC_PRETEND_CLOUD` to use a pretend one, which is a folder on the phone. To change the
 value, restart Metro with `--clear` and reload the app; what was saved stays.
 
@@ -111,10 +111,10 @@ keystores and passwords never go in the repo: EAS keeps them.
 | Expo account | `owner` and `extra.eas.projectId` in `app.json` | Run `eas init`, which writes both |
 | Apple team ID (#42) | `submit.preview.ios.appleTeamId` in `eas.json` | Apple Developer → Membership details: 10 letters and digits |
 | TestFlight app ID (#42) | `submit.preview.ios.ascAppId` in `eas.json` | Make the app in App Store Connect, then App Information → Apple ID: only digits |
-| iCloud container (#42) | `extra.icloudContainerId` in `app.json` | Apple Developer → Identifiers: make `iCloud.com.bfischetti.gladyouasked`, turn on iCloud for the app ID and assign the container |
+| iCloud container (#42) | `extra.icloudContainerId` in `app.json` | Done: `iCloud.com.bfischetti.gladyouasked`, assigned to the app ID in Apple Developer → Identifiers |
 | Google client ID (#43) | `extra.googleClientId` in `app.json` | Google Cloud → Clients: the ID of a **Web application** client. See below |
 
-The two in `extra` can wait: until they are set, the app doesn't mention iCloud or Google Drive.
+`extra.googleClientId` can wait: until it is set, the app doesn't mention Google Drive.
 
 **Google Drive (Android).** In one Google Cloud project:
 
@@ -140,6 +140,6 @@ exempt encryption, for Apple's export rules. The app encrypts backups itself, so
 [Apple's explanation](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)
 first. The owner decides; the answer goes in `app.json`.
 
-**Before the first TestFlight build with iCloud:** `plugins/withICloudBackups.js` doesn't yet set
-the iCloud environment (`com.apple.developer.icloud-container-environment`), which EAS reads when it
-exports the app. Check with a real build whether it is needed.
+**iCloud environment (iPhone).** `plugins/withICloudBackups.js` sets
+`com.apple.developer.icloud-container-environment` to `Production`, which TestFlight needs. EAS only
+copies it from the entitlements when it exports the app, and never sets it itself.

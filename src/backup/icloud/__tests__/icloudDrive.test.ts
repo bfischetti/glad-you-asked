@@ -63,6 +63,7 @@ describe('the config plugin', () => {
     expect(modResults).toEqual({
       other: true,
       'com.apple.developer.icloud-container-identifiers': [ID],
+      'com.apple.developer.icloud-container-environment': 'Production',
       'com.apple.developer.icloud-services': ['CloudDocuments'],
       'com.apple.developer.ubiquity-container-identifiers': [ID],
     });

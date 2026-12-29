@@ -25,6 +25,7 @@ appId: com.bfischetti.gladyouasked
 # On, Not encrypted.
 - tapOn:
     id: backup-switch
+- runFlow: subflows/save-to-phone.yaml
 - extendedWaitUntil:
     visible:
       id: mode-plain
