@@ -64,24 +64,21 @@ export function CaptureMeetup({ meetupId }: { meetupId: string }) {
 function AttendeeNotes({ meetup, notes }: Loaded) {
   const db = useSQLiteContext();
   const deleteNote = useDeleteNote();
-  const { save, close } = useCaptureRun(
-    meetup.friends.length,
-    async ({ friendId, spokeOn, bullets }) => {
-      const note = notes.find((n) => n.friendId === friendId);
-      if (note) {
-        await updateNote(db, note.id, { spokeOn, bullets });
-        return note.id;
-      }
-      const texts = bullets.map(({ text }) => text);
-      return saveMeetupNote(db, { meetupId: meetup.id, friendId, bullets: texts });
-    },
-  );
+  const spokeOn = toLocalDate(meetup.startsAt);
+  const { save, close } = useCaptureRun(meetup.friends.length, async ({ friendId, bullets }) => {
+    const note = notes.find((n) => n.friendId === friendId);
+    if (note) {
+      await updateNote(db, note.id, { spokeOn, bullets });
+      return note.id;
+    }
+    const texts = bullets.map(({ text }) => text);
+    return saveMeetupNote(db, { meetupId: meetup.id, friendId, bullets: texts });
+  });
 
   return (
     <CaptureSequence
       friendIds={meetup.friends.map(({ id }) => id)}
-      initialSpokeOn={toLocalDate(meetup.startsAt)}
-      spokeOnFixed
+      spokeOn={spokeOn}
       existing={notes}
       deleteNote={deleteNote}
       saveNote={save}

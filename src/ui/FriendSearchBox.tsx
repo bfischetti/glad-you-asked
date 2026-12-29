@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme/useTheme';
@@ -7,7 +8,7 @@ import { DecorativeIcon } from './DecorativeIcon';
 type FriendSearchBoxProps = Pick<
   TextInputProps,
   'autoFocus' | 'onChangeText' | 'onSubmitEditing' | 'returnKeyType' | 'testID'
-> & { value: string; placeholder: string };
+> & { value: string; placeholder: string; ref?: Ref<ComponentRef<typeof TextInput>> };
 
 /** The box to search or add a Friend. Return keeps the keyboard open. */
 export function FriendSearchBox({ placeholder, ...input }: FriendSearchBoxProps) {

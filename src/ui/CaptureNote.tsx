@@ -64,8 +64,9 @@ interface CaptureNoteProps {
   /** Writes the Note. When it fails, the text stays on screen with an error. */
   onSave: (bullets: readonly EditedBullet[]) => Promise<void>;
   /** Goes on without saving. Only offered when there are several Friends. */
-  onSkip: () => void;
-  onCancel: () => void;
+  onSkip?: () => void;
+  /** `discarded`: the owner had written something. */
+  onCancel: (discarded: boolean) => void;
 }
 
 /** Write or edit the Bullets of one Note about one Friend (docs/design/screens/03). */
@@ -177,7 +178,7 @@ export function CaptureNote({
 
   const close = useCallback(() => {
     if (!hasChanges) {
-      onCancel();
+      onCancel(false);
       return;
     }
     Alert.alert(t(isEdit ? 'capture.discard.editTitle' : 'capture.discard.title'), undefined, [
@@ -186,7 +187,7 @@ export function CaptureNote({
         text: t('capture.discard.confirm'),
         style: 'destructive',
         // In case App lock couldn't hide the dialog.
-        onPress: () => !isLocked() && onCancel(),
+        onPress: () => !isLocked() && onCancel(true),
       },
     ]);
   }, [hasChanges, isEdit, onCancel]);
@@ -230,7 +231,7 @@ export function CaptureNote({
                 ? {
                     label: t('capture.skip'),
                     onPress: () => {
-                      if (!isDoubleTap()) onSkip();
+                      if (!isDoubleTap()) onSkip?.();
                     },
                     disabled: saving,
                     testID: 'capture-skip',
@@ -264,14 +265,7 @@ export function CaptureNote({
           <AppText variant="title" accessibilityRole="header">
             {friend ? (isEdit ? friend.name : t('capture.prompt', { name: friend.name })) : ''}
           </AppText>
-          <View style={{ gap: theme.space.xs }}>
-            <SpokeOnChip value={spokeOn} onChange={onSpokeOnChange} />
-            {position?.index === 1 && onSpokeOnChange ? (
-              <AppText variant="footnote" color="textSecondary">
-                {t('capture.appliesToAll', { count: position.total })}
-              </AppText>
-            ) : null}
-          </View>
+          <SpokeOnChip value={spokeOn} onChange={onSpokeOnChange} />
 
           <View style={{ gap: theme.space.xs }} onLayout={onListLayout}>
             {bullets.map((text, index) => (
