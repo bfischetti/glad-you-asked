@@ -105,12 +105,19 @@ Rules: sentence case, no exclamation marks, glossary terms only (CONTEXT.md), `â
 | `capture.save` | Save |
 | `capture.placeholder` | What did you talk about? |
 | `capture.draftFrom` | Draft from {{relative}} |
-| `capture.discard.title` | Discard this note? |
-| `capture.discard.editTitle` | Discard changes? |
-| `capture.discard.confirm` | Discard |
-| `capture.discard.keep` | Keep writing |
+| `capture.leave.title` | Keep this as a draft? |
+| `capture.leave.body` | You can finish it later from Home. |
+| `capture.leave.editTitle` | Keep your changes as a draft? |
+| `capture.leave.editBody` | You can finish them later from Home. The saved note stays as it was. |
+| `capture.leave.keepDraft` | Keep draft |
+| `capture.leave.discard` | Discard |
+| `capture.leave.keepWriting` | Keep writing |
 | `capture.deleteNote` | Delete note |
 | `capture.error.save` | Couldn't save this note. Your text is still here. |
+| `capture.error.draft` | Couldn't keep this draft. Your text is still here. |
+| `snackbar.draftKept` | Draft kept |
+
+The `capture.leave.*` texts replace `capture.discard.*`.
 
 ## Brief
 

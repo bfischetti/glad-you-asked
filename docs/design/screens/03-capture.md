@@ -31,14 +31,14 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 
 - Left: iOS "Cancel" / Android ✕. See "Leaving" below.
 - Centre: "1 of 3" only in a sequence (a11y: "Friend 1 of 3").
-- Right: "Skip" only in a sequence. Goes to the next Friend without saving (or closes after the last). With unsaved text or changes it asks first; see "Leaving".
+- Right: "Skip" only in a sequence. Goes to the next Friend without saving (or closes after the last). It asks first in the same cases as Cancel; see "Leaving".
 
 ## Prompt and date
 
 - Prompt: "What do you remember about {name}?" (two lines as above when it wraps; the name may wrap freely).
 - Edit mode prompt: "{name}" as title, no question.
 - Spoke on chip:
-  - Standalone note: "Spoke on Today ▾" → date picker (past dates up to today). Always today when Capture opens, unless there is a Draft.
+  - Standalone note: "Spoke on Today ▾" → date picker (past dates up to today). Always today when Capture opens, unless there is a Draft. **Dates only, no time**; future dates are disabled (Meetups cover the future). iOS: inline calendar in a sheet. Android: Material date dialog. Labels: "Today", "Yesterday", then the locale's medium date, with the year if it isn't this one ("12 Dec", "12 Dec 2025").
   - Meetup note (from after notification): "Spoke on Sat 28 Dec" without ▾; not editable here (the Meetup owns the date).
   - Edit mode: editable for Standalone notes; read-only for Meetup notes.
 
@@ -68,12 +68,45 @@ Last screen of a sequence: the button reads "Save". Earlier screens: "Next" (sav
 
 ## Leaving
 
-- Cancel with no typed text, or no changes when editing: close silently. From "Write about…", back to its search ([02](./02-write-about.md)). In a sequence, this ends it; Notes already saved stay saved.
-- Cancel with typed text: confirm "Discard this note?" — [Discard] (destructive) / [Keep writing]. When editing with changes: "Discard changes?", same buttons. Discard removes the Draft. From "Write about…", it goes to Home, not to the search.
-- **Still open (#147):** whether Cancel also offers to keep the Draft. The owner decides; until then don't build a change to Cancel.
-- Skip with unsaved text or changes asks "Discard this note?" (or "Discard changes?") — [Discard] / [Keep writing]. Discard goes on to the next Friend. It also asks on an earlier Draft that wasn't touched, as skipping removes it.
-- Android system back = Cancel.
-- App in the background, closed, killed or restarted: the text stays as a Draft.
+Cancel, Android's back and Skip follow the same rules. What matters is what changed **since Capture opened**, compared with how it opened: something typed and deleted again is no change.
+
+| Case | What happens |
+| --- | --- |
+| A new Note with no text, also if its date was changed | Closes silently. Nothing is kept. |
+| A saved Note without changes | Closes silently. |
+| A Draft without changes | Closes silently. **The Draft is kept.** |
+| A Draft with nothing left to keep: a new Note's text was all cleared, or an edit is the same as the saved Note again | Closes silently, and the Draft is gone. |
+| Anything else: text written, or text or date changed | Asks. |
+
+The question is a native dialog, haptic `warning`:
+
+> **Keep this as a draft?**
+> You can finish it later from Home.
+> [Keep draft] [Discard] [Keep writing]
+
+When editing a saved Note:
+
+> **Keep your changes as a draft?**
+> You can finish them later from Home. The saved note stays as it was.
+> [Keep draft] [Discard] [Keep writing]
+
+- **Keep draft** closes Capture. Snackbar "Draft kept", and Home shows it at once under "Continue writing". The latest text is stored before closing. If that fails, stay on screen with the banner "Couldn't keep this draft. Your text is still here." [Try again].
+- **Discard** (destructive) removes the whole Draft, also what was there before Capture opened. A saved Note stays as it was.
+- **Keep writing** closes only the dialog. So does anything else that dismisses it: nothing is ever discarded without tapping Discard.
+- iOS lists them in that order, with Keep writing as the cancel button. Android: Keep draft as the positive button, Keep writing as the negative one and Discard as the neutral one, apart from the other two.
+
+**Where it goes:**
+
+| Opened from | Closed silently | After Keep draft or Discard |
+| --- | --- | --- |
+| "Write about…" | Back to its search ([02](./02-write-about.md)) | Home |
+| Brief, or a Draft on Home | Back there | Back there |
+| After notification, Cancel | Ends the sequence. Notes already saved stay saved. | The same |
+| After notification, Skip | The next Friend, or closes after the last | The same |
+
+Only one snackbar shows when a sequence ends: the saved Notes, if there are any, else "Draft kept" if one was kept.
+
+App in the background, closed, killed or restarted: the text stays as a Draft, without asking.
 
 ## Drafts
 

@@ -38,6 +38,7 @@ Route: `app/meetup/new.tsx` and `app/meetup/[id]/edit.tsx`, both modal. A Meetup
 ### With
 - Search field identical to "Write about…" (accent-insensitive, Add “…” row last, archived excluded) but results appear in a dropdown list under the field while typing.
 - Rows have ○ on the right, a filled `checkmark-circle` in `accent` once picked; tapping again unpicks. Tapping a result picks that Friend, clears the query and keeps the field focused, ready for the next. Haptic `selection`. Add creates the Friend and picks them; the row for an Archived friend unarchives and picks them.
+- The keyboard's return key works in the same cases as in "Write about…" ([02](./02-write-about.md)), but picks the Friend.
 - Picked Friends as removable chips in pick order (= order of the Combined brief and the after sequence). A chip's name is cut at 16 characters with `…`, with the full name in its a11y label.
 - Opened from a Brief (future: "Plan a meetup with Martín") the Friend is pre-picked. In M1 the only way in is from Home.
 
