@@ -1,0 +1,25 @@
+name: PR title
+
+on:
+  pull_request:
+    # `edited` runs it again when only the title changed.
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/check-pr-title.js
+        env:
+          # Anyone can write a title, so it must never be part of `run`.
+          PR_TITLE: ${{ github.event.pull_request.title }}
