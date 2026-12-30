@@ -17,6 +17,7 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
 - **M3 Cloud**: iCloud Drive and Google Drive appdata `BackupTarget`s; needs the owner's Apple team and Google OAuth client.
 - **M4 MVP changes**: owner feedback after the first install: welcome screen, Important dates, no Situations.
 - **M5 Friends and family**: ready for a wider TestFlight group: iCloud Drive checked on a real iPhone, Drafts.
+- **M6 Release pipeline**: each release the owner OKs is built and sent to TestFlight without anyone at the keyboard.
 
 ## Stack and code layout
 
@@ -35,6 +36,15 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
 - Create the worktree from the main checkout:
   `git -C /Users/bruno/Projects/glad-you-asked fetch origin && git -C /Users/bruno/Projects/glad-you-asked worktree add ~/.herdr/worktrees/glad-you-asked/<branch> -b <branch> origin/main`
   QA and design reviewers check out an existing PR branch into their own worktree: `git worktree add ~/.herdr/worktrees/glad-you-asked/qa-<role>-pr<N> origin/<branch>` (detached is fine).
+- **PR titles** follow [Conventional Commits](https://www.conventionalcommits.org): `type: what changed` or `type(scope): what changed`, for example `feat: keep a Draft when Capture closes`. CI checks it. The title becomes the commit message on `main`, so the orchestrator merges with it unchanged. The type decides the next version:
+
+  | Type | Version |
+  | --- | --- |
+  | `feat`: something new for the owner | raises the middle number (1.0.0 → 1.1.0) |
+  | `fix`, `perf`: something works better or faster | raises the last number (1.0.0 → 1.0.1) |
+  | `docs`, `design` (specs), `refactor`, `test`, `build`, `ci`, `chore`, `revert` | none |
+
+  A `!` before the colon (`feat!: …`) raises the first number. Use it only when the owner has agreed to it.
 - PR body: `Closes #N`, what changed, how it was tested, screenshots or paths, and which gates it needs.
 - Commits: small and imperative. End every commit message with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`

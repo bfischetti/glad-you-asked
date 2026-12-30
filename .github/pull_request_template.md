@@ -1,3 +1,6 @@
+<!-- Title: `type: what changed`, for example `feat: keep a Draft when Capture closes`.
+Types: feat, fix, perf, docs, design, refactor, test, build, ci, chore, revert. See CLAUDE.md, "PR titles". -->
+
 Closes #
 
 ## What changed
