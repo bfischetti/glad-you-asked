@@ -44,7 +44,7 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
   | `fix`, `perf`: something works better or faster | raises the last number (1.0.0 → 1.0.1) |
   | `docs`, `design` (specs), `refactor`, `test`, `build`, `ci`, `chore`, `revert` | none |
 
-  A `!` before the colon (`feat!: …`) raises the first number. Use it only when the owner has agreed to it.
+  A `!` before the colon (`feat!: …`) raises the first number, and so does a `BREAKING CHANGE:` line in a commit message. Use either only when the owner has agreed to it. The commit messages in a PR end up in the squash commit, so don't start a paragraph there with a type (`fix: …`) either: it becomes a change of its own in the release.
 - PR body: `Closes #N`, what changed, how it was tested, screenshots or paths, and which gates it needs.
 - Commits: small and imperative. End every commit message with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
@@ -52,6 +52,15 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
   `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - Before pushing: `npm run typecheck && npm run lint && npm test` must pass.
 - Clean up your worktree when your PR is merged or your review is done: `git worktree remove <path>`.
+
+## Releases
+
+**The owner decides when to release.** [release-please](https://github.com/googleapis/release-please) keeps one release PR open ("chore(main): release X.Y.Z") with the next version and `CHANGELOG.md`, worked out from the PR titles since the last release. It appears once there is a `feat`, `fix` or `perf`. Never edit its branch: it is rewritten on every merge to `main`. Never change a version by hand either.
+
+1. The orchestrator or po proposes a release: the version, what is in it, and the notes for testers.
+2. The notes go in `docs/releases/X.Y.Z.md`, through a normal PR (`docs: notes for X.Y.Z`). They are written for the people testing: plain text, Glossary terms, at most 4,000 bytes (TestFlight's limit for "What to Test"), and **nothing personal, as the repo is public**. CI on the release PR is red until they are on `main`. If the version changes after that, rename the file.
+3. The owner OKs the version, its contents and the notes.
+4. Only then, and with CI green on its latest commit, does the orchestrator merge the release PR, with its title unchanged. That makes the tag `vX.Y.Z` and the GitHub Release, with the notes on top.
 
 ## Labels and gates
 
