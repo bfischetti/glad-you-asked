@@ -27,6 +27,7 @@ import { shouldSnapshot, snapshotFileName, snapshotsToDelete } from '@/domain/sn
 
 import { backupsChanged } from './changes';
 import { copyNewSnapshot, copyToCloud } from './cloudCopy';
+import { phoneAes } from './phoneAes';
 import { deletePhrase, readPhrase, storePhrase } from './phraseStore';
 import type { BackupTarget } from './target';
 
@@ -296,12 +297,12 @@ async function currentKey(db: SqlDatabase): Promise<Uint8Array> {
 async function makeSnapshot(db: SqlDatabase, target: BackupTarget, key: Uint8Array | null) {
   const createdAt = new Date();
   const notebook = await exportNotebook(db);
-  const file = encodeSnapshot({
+  const file = await encodeSnapshot({
     payload: encodePayload(notebook),
     createdAt,
     schemaVersion: notebook.schemaVersion,
     appVersion: nativeApplicationVersion ?? '',
-    encryption: key ? { key, randomBytes: getRandomBytes } : undefined,
+    encryption: key ? { key, randomBytes: getRandomBytes, aes: phoneAes } : undefined,
   });
   const taken = (await target.listBackups()).map(({ name }) => name);
   return { name: snapshotFileName(createdAt, taken), createdAt, file };

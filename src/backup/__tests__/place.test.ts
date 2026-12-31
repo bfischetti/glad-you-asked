@@ -60,6 +60,7 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: async (name: string) => void mockSecrets.delete(name),
 }));
 jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<object>('@/backup/testing/expoCryptoAes'),
   getRandomBytes: (length: number) => jest.requireActual('node:crypto').randomBytes(length),
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
 }));
