@@ -97,18 +97,49 @@ deleted first, and its notebook and backups go with it.
    matches `version` in `app.json`, that `docs/releases/X.Y.Z.md` exists, and that typecheck, lint
    and tests pass on that commit. If not, nothing is built.
 2. It starts `.eas/workflows/testflight.yml` on EAS, which builds the `preview` profile and uploads it
-   to TestFlight. EAS holds the Apple credentials. The run on GitHub waits for it, and fails if it
-   fails.
+   to TestFlight. EAS holds the Apple credentials.
+3. When Apple has processed the build, the same EAS workflow puts `docs/releases/X.Y.Z.md` in "What to
+   Test", adds the build to the Friends group and submits it for Beta App Review. Internal testers get
+   it at once, the Friends group when Apple approves.
 
-If a build or upload fails, start it again for the same tag. It makes a new build with the next build
-number, and the version stays the same:
+The run on GitHub waits for EAS, and fails if it fails. It doesn't wait for Apple's review. What to do
+when it fails depends on whether the build is in App Store Connect → TestFlight:
 
-```sh
-gh workflow run testflight.yml -f tag=vX.Y.Z
-```
+- **It isn't there:** start again for the same tag. That makes a new build with the next build number,
+  and the version stays the same.
 
-If only the upload failed, save a build: open the run on expo.dev and choose Re-run workflow → Re-run
-from failed jobs. A mistake in the code of a release can't be fixed this way: it needs a new release.
+  ```sh
+  gh workflow run testflight.yml -f tag=vX.Y.Z
+  ```
+
+- **It is there**, but the notes, the group or the review failed: fix the cause, then redo only that
+  step, without a new build.
+
+  ```sh
+  gh workflow run testflight.yml -f tag=vX.Y.Z -f asc_build_id=<ID>
+  ```
+
+  **Nothing checks that the ID belongs to this release.** A wrong one sends another build to the Friends
+  group under this release's notes, and a tester who has updated can't go back. So take the ID from this
+  tag's own run, and compare before starting:
+
+  1. Open the failed run for this tag on expo.dev (the GitHub run's log links to it). Its build shows the
+     version and build number.
+  2. Find the ID in the log of the "Upload and send to testers" job, after "Apple build". If Apple hadn't
+     processed the build yet, it isn't there: open the build in App Store Connect → TestFlight and take
+     the last part of the page's address.
+  3. In App Store Connect, check that the build with that ID has the same version **and** build number as
+     in step 1, and that the version is the tag's.
+
+| Cause | Fix |
+| --- | --- |
+| Apple took longer than 30 minutes to process the build | Wait until it is done |
+| The group wasn't found | Correct `TESTFLIGHT_EXTERNAL_GROUP`, below |
+| Another build is still in Beta App Review | Wait for Apple, or take that build out of review |
+| "Missing Compliance" | Answer Apple's encryption question (#162) |
+
+A mistake in the code of a release can't be fixed this way: it needs a new release. One in the
+workflows can: they are taken from `main`.
 
 **Android**, by hand:
 
@@ -135,6 +166,8 @@ the Expo token. Keys, keystores, tokens and passwords never go in the repo.
 | TestFlight app ID (#42) | `submit.preview.ios.ascAppId` in `eas.json` | Make the app in App Store Connect, then App Information → Apple ID: only digits |
 | iCloud container (#42) | `extra.icloudContainerId` in `app.json` | Done: `iCloud.com.bfischetti.gladyouasked`, assigned to the app ID in Apple Developer → Identifiers |
 | Expo token (#161) | GitHub → Settings → Environments → `testflight`, as the secret `EXPO_TOKEN` | In this order, before the first run: 1. Make the environment, and under Deployment branches allow only `main`. If a run comes first, GitHub makes it without that limit, and any branch could read the token. 2. Make a robot token on expo.dev → Account settings → Access tokens. 3. Add it to the environment, not to the repository secrets |
+| TestFlight groups (#161) | GitHub → Settings → Environments → `testflight`, as the variable `TESTFLIGHT_EXTERNAL_GROUP` | The exact name of the Friends group in App Store Connect → TestFlight. The internal group isn't set anywhere: turn on automatic distribution for it there |
+| App Store Connect connection (#161) | expo.dev → the project → Project settings → General → Connections | Only needed to send a build to testers again without a new build |
 | Google client ID (#43) | `extra.googleClientId` in `app.json` | Google Cloud → Clients: the ID of a **Web application** client. See below |
 
 `extra.googleClientId` can wait: until it is set, the app doesn't mention Google Drive.

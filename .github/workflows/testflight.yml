@@ -1,7 +1,7 @@
 name: TestFlight
 
-# Builds a release and uploads it to TestFlight. release.yml starts it for each new tag.
-# To try a tag again: gh workflow run testflight.yml -f tag=vX.Y.Z
+# Builds a release, uploads it to TestFlight and sends it to the testers. release.yml starts it for
+# each new tag. To try a tag again, see README.md, "Releasing a preview".
 on:
   workflow_dispatch:
     inputs:
@@ -9,8 +9,16 @@ on:
         description: The release's tag, for example v1.1.0
         required: true
         type: string
+      asc_build_id:
+        # Expo has no command that gives the version of this ID, so the run can't check it.
+        description: >-
+          Only to send a build that is already uploaded. Its ID in App Store Connect. NOT CHECKED: a wrong
+          ID sends another build to the Friends group. First compare its version and build number with the
+          EAS run for this tag (README, "Releasing a preview")
+        required: false
+        type: string
 
-run-name: TestFlight ${{ inputs.tag }}
+run-name: TestFlight ${{ inputs.tag }}${{ inputs.asc_build_id && ', testers only' || '' }}
 
 # A second run for the same tag waits for the first.
 concurrency:
@@ -68,14 +76,38 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm install --global eas-cli@28.5.0
-      # The app's packages aren't installed here, so none of their code runs next to the token.
-      - name: Build on EAS and upload to TestFlight
+      # From main, not from the tag, so a mistake in them can be fixed without a new release.
+      - name: Take the EAS workflows from main
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::EXPO_TOKEN is missing from the testflight environment. See README.md, \"Releasing a preview\"."
-            exit 1
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- .eas
+      # The app's packages aren't installed here, so none of their code runs next to the token.
+      - name: Build on EAS and send to testers
+        shell: bash
+        run: |
+          for name in EXPO_TOKEN TESTFLIGHT_EXTERNAL_GROUP; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing from the testflight environment. See README.md, \"What the owner must fill in\"."
+              exit 1
+            fi
+          done
+          workflow=testflight.yml
+          if [ -n "$ASC_BUILD_ID" ]; then workflow=testers.yml; fi
+
+          status=0
+          jq -n --rawfile notes "docs/releases/${TAG#v}.md" '
+            {tag: env.TAG, notes: $notes, external_group: env.TESTFLIGHT_EXTERNAL_GROUP}
+            + if env.ASC_BUILD_ID == "" then {} else {asc_build_id: env.ASC_BUILD_ID} end
+          ' | eas workflow:run "$workflow" --non-interactive --wait 2>&1 | tee "$RUNNER_TEMP/eas.log" || status=$?
+          if [ "$status" -ne 0 ]; then
+            if grep -qiE 'export.compliance|missing compliance' "$RUNNER_TEMP/eas.log"; then
+              echo "::error title=Missing Compliance::Apple is holding this build until its encryption question is answered. See https://github.com/$GITHUB_REPOSITORY/issues/162"
+            fi
+            echo "::error::Failed on EAS. README.md, \"Releasing a preview\", says how to try again, with or without a new build."
+            exit "$status"
           fi
-          eas workflow:run testflight.yml --non-interactive --wait -F tag="$TAG"
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP }}
           TAG: ${{ inputs.tag }}
+          ASC_BUILD_ID: ${{ inputs.asc_build_id }}
