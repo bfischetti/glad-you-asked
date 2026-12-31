@@ -10,7 +10,11 @@ on:
         required: true
         type: string
       asc_build_id:
-        description: Only to send a build to testers that is already uploaded. Its ID in App Store Connect
+        # Expo has no command that gives the version of this ID, so the run can't check it.
+        description: >-
+          Only to send a build that is already uploaded. Its ID in App Store Connect. NOT CHECKED: a wrong
+          ID sends another build to the Friends group. First compare its version and build number with the
+          EAS run for this tag (README, "Releasing a preview")
         required: false
         type: string
 

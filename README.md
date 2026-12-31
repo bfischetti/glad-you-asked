@@ -119,8 +119,17 @@ when it fails depends on whether the build is in App Store Connect → TestFligh
   gh workflow run testflight.yml -f tag=vX.Y.Z -f asc_build_id=<ID>
   ```
 
-  The ID is in the EAS log, after "Apple build", or at the end of the address of the build's page in
-  App Store Connect.
+  **Nothing checks that the ID belongs to this release.** A wrong one sends another build to the Friends
+  group under this release's notes, and a tester who has updated can't go back. So take the ID from this
+  tag's own run, and compare before starting:
+
+  1. Open the failed run for this tag on expo.dev (the GitHub run's log links to it). Its build shows the
+     version and build number.
+  2. Find the ID in the log of the "Upload and send to testers" job, after "Apple build". If Apple hadn't
+     processed the build yet, it isn't there: open the build in App Store Connect → TestFlight and take
+     the last part of the page's address.
+  3. In App Store Connect, check that the build with that ID has the same version **and** build number as
+     in step 1, and that the version is the tag's.
 
 | Cause | Fix |
 | --- | --- |

@@ -13,7 +13,7 @@ on:
       asc_build_id:
         type: string
         required: true
-        description: The build's ID in App Store Connect
+        description: The build's ID in App Store Connect. Not checked against the tag
       notes:
         type: string
         required: true
