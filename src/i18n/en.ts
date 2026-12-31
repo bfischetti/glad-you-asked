@@ -428,6 +428,8 @@ export const en = {
       notBackup: "That file isn't a Glad You Asked backup. Nothing was changed.",
       newer:
         'That backup is from a newer version of the app. Update the app, then try again. Nothing was changed.',
+      oldEncrypted:
+        "That encrypted backup was made by an older test version and can't be opened any more. Nothing was changed.",
       damaged: "That backup is damaged and can't be read. Nothing was changed.",
       open: "Couldn't open that file. Nothing was changed.",
       download:

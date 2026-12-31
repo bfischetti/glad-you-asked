@@ -172,7 +172,7 @@ export function useRestore() {
         router.navigate('/restore/phrase');
         return false;
       }
-      payload = openSnapshot(file, null);
+      payload = await openSnapshot(file, null);
     } catch (error) {
       fail(restoreProblem(error));
       return false;
@@ -242,7 +242,7 @@ export function useRestore() {
       let payload: NotebookPayload;
       try {
         phrase = parseRecoveryPhrase(typed);
-        payload = openSnapshot(file, phrase);
+        payload = await openSnapshot(file, phrase);
       } catch (error) {
         if (error instanceof RecoveryPhraseError) onProblem(error.problem);
         else if (error instanceof SnapshotError && error.code === 'WrongPhraseOrCorrupt') {

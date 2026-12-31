@@ -1,6 +1,7 @@
-import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
 
 import { SnapshotError } from './snapshot';
+import { bytesToUtf8 } from './utf8';
 
 /** The notebook's tables in a Snapshot. What belongs to one phone only is not among them. */
 export const PAYLOAD_TABLES = [

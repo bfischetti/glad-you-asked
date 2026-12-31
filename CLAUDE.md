@@ -21,7 +21,7 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
 
 ## Stack and code layout
 
-- Expo (latest SDK, pinned), TypeScript `strict`, Expo Router, dev builds (`expo-dev-client`), `expo-sqlite`, `expo-notifications`, `expo-secure-store`, `expo-local-authentication`, `@scure/bip39`, `@noble/ciphers`, `@noble/hashes`.
+- Expo (latest SDK, pinned), TypeScript `strict`, Expo Router, dev builds (`expo-dev-client`), `expo-sqlite`, `expo-notifications`, `expo-secure-store`, `expo-local-authentication`, `@scure/bip39`, `@noble/hashes`.
 - `src/domain/`: pure TypeScript business rules (tag parsing, notification timing, Last in touch, Brief assembly, snapshot format). **No React or Expo imports.** Every rule gets Jest unit tests.
 - `src/db/`: SQLite schema, versioned migrations, repositories.
 - `src/i18n/`: all user-facing strings. **No hardcoded copy in components.** English only for now.

@@ -117,14 +117,14 @@ async function fullNotebook() {
 }
 
 /** The way it goes through a file and back. */
-function throughFile(payload: NotebookPayload): NotebookPayload {
-  const file = encodeSnapshot({
+async function throughFile(payload: NotebookPayload): Promise<NotebookPayload> {
+  const file = await encodeSnapshot({
     payload: encodePayload(payload),
     createdAt: new Date(),
     schemaVersion: payload.schemaVersion,
     appVersion: '1.0.0',
   });
-  return decodePayload(decodeSnapshot(file).payload, SCHEMA_VERSION);
+  return decodePayload((await decodeSnapshot(file)).payload, SCHEMA_VERSION);
 }
 
 const withRows = (payload: NotebookPayload, table: PayloadTable, rows: readonly PayloadRow[]) => ({
@@ -152,7 +152,7 @@ it('exports every row and column, except what belongs to the phone', async () =>
 it('comes back identical on a new phone', async () => {
   const { db, raw } = await fullNotebook();
   const before = dump(raw);
-  const payload = throughFile(await exportNotebook(db));
+  const payload = await throughFile(await exportNotebook(db));
 
   const phone = await emptyNotebook();
   await restoreNotebook(phone.db, payload);
@@ -172,7 +172,7 @@ it('replaces everything that was there, but keeps what belongs to the phone', as
   await addFriend(other, 'Ben', { now: deps.now, newId: () => 'ben' });
   await saveStandaloneNote(db, { friendId: zoe, spokeOn: '2026-12-02', bullets: ['Later'] }, deps);
 
-  await restoreNotebook(db, throughFile(await exportNotebook(other)));
+  await restoreNotebook(db, await throughFile(await exportNotebook(other)));
   const { friend, setting, ...rest } = dump(raw);
   expect(friend).toMatchObject([{ id: 'ben', name: 'Ben' }]);
   expect(setting).toEqual([{ key: 'notification_permission_asked', value: 'yes' }]);
@@ -198,7 +198,7 @@ it('restores a Snapshot of v3: Situations as plain Bullets, and no Important dat
       : row,
   );
   // Only as JSON: today's type has every table.
-  const file = encodeSnapshot({
+  const file = await encodeSnapshot({
     payload: new TextEncoder().encode(
       JSON.stringify({ schemaVersion: 3, tables: { ...tables, bullet: old } }),
     ),
@@ -208,7 +208,10 @@ it('restores a Snapshot of v3: Situations as plain Bullets, and no Important dat
   });
 
   const phone = await emptyNotebook();
-  await restoreNotebook(phone.db, decodePayload(decodeSnapshot(file).payload, SCHEMA_VERSION));
+  await restoreNotebook(
+    phone.db,
+    decodePayload((await decodeSnapshot(file)).payload, SCHEMA_VERSION),
+  );
   const restored = (await exportNotebook(phone.db)).tables;
   // There were none before v5.
   expect(restored.important_date).toEqual([]);

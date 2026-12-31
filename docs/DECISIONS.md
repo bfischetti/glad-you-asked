@@ -94,6 +94,7 @@ Owner, 2026-12-25 (#136); details in `docs/design/screens/17-important-dates.md`
 - Turning backups **off** stops automatic snapshots; keeps the phrase and existing snapshots. Turning back on reuses the same phrase. **Reset recovery phrase** is separate, explicit, and warns that old encrypted backups become unreadable.
 - The phrase can be viewed again while backups are on, behind app lock or the device passcode (deliberate change from the spec's "shown once").
 - Snapshot file: same format for both modes, with a versioned header stating encrypted/unencrypted; restore detects the mode and only asks for the 12 words when needed.
+- **Encrypted Snapshots use the phone's own AES-256-GCM** (owner, 2026-12-31; ADR-0004), not the spec's XChaCha20-Poly1305. Encrypted Snapshots from before this can't be restored, and the app says so. The Recovery phrase stays the same. Until the public release, format changes don't have to keep older encrypted Snapshots readable.
 - **Export backup** (share sheet) is available while backups are on, in the current mode.
 - **Restore from backup** is always available in **Settings → Backup**, and only there: a new install doesn't offer it (owner, 2026-12-25, #135). It replaces everything (confirm if the notebook isn't empty) and turns backups on in the restored file's mode.
 - Automatic snapshots: after a Note save, throttled to at most once an hour, last 10 kept.

@@ -159,10 +159,11 @@ the Expo token. Keys, keystores, tokens and passwords never go in the repo.
 4. Make a **Web application** client, and put its ID in `extra.googleClientId`.
 
 **Encryption question (iPhone).** Apple asks every build about US export rules. The app encrypts
-backups itself (ADR 0004), so the owner answered in App Store Connect: standard algorithms, not offered in
-France. Apple asked for no document, so `app.json` sets `ios.infoPlist.ITSAppUsesNonExemptEncryption` to
-`false`, and builds no longer wait for the answer. If the app is offered in France, Apple needs a document
-first (#172). If the encryption changes, read
+backups (ADR 0004) with the phone's own AES-256-GCM, and makes the keys with HKDF from a library. The
+owner answered in App Store Connect: standard algorithms, not offered in France. That was before the app
+used the phone's own cipher, and the answer stays the same. Apple asked for no document, so `app.json`
+sets `ios.infoPlist.ITSAppUsesNonExemptEncryption` to `false`, and builds no longer wait for the answer.
+If the app is offered in France, Apple needs a document first (#172). If the encryption changes, read
 [Apple's explanation](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)
 again and update this answer.
 

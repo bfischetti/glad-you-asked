@@ -1,20 +1,39 @@
-import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
-import { bytesToUtf8, concatBytes, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+import { bytesToHex, concatBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 
 import type { RandomBytes } from './recoveryPhrase';
+import { bytesToUtf8 } from './utf8';
 
 // The file layout, fixed by docs/adr/0004-snapshot-format-v1.md:
 //   magic "GYASNAP" · format version (1 byte) · header length (4 bytes, big-endian)
 //   · header (UTF-8 JSON) · body (the payload, or its ciphertext)
 const MAGIC = utf8ToBytes('GYASNAP');
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
+/** Same layout, but its encryption is no longer in the app. */
+const OLD_FORMAT_VERSION = 1;
 const HEADER_START = MAGIC.length + 1 + 4;
 
-const CIPHER = 'xchacha20poly1305';
+const CIPHER = 'aes-256-gcm';
+const FILE_KEY_INFO = 'snapshot-file-key-v2';
 const KEY_BYTES = 32;
-const NONCE_BYTES = 24;
+const SALT_BYTES = 32;
+const NONCE_BYTES = 12;
+
+interface AesGcmInput {
+  readonly key: Uint8Array;
+  readonly nonce: Uint8Array;
+  readonly additionalData: Uint8Array;
+}
+
+/**
+ * The phone's AES-256-GCM, passed in to keep this module pure. Its ciphertext ends with the 16-byte
+ * tag. `decrypt` rejects if the key is wrong or anything was changed.
+ */
+export interface AesGcm {
+  encrypt(input: AesGcmInput & { readonly plaintext: Uint8Array }): Promise<Uint8Array>;
+  decrypt(input: AesGcmInput & { readonly ciphertext: Uint8Array }): Promise<Uint8Array>;
+}
 
 /** What can be known about a Snapshot without its Recovery phrase. */
 export interface SnapshotHeader {
@@ -28,6 +47,8 @@ export interface SnapshotHeader {
 export type SnapshotErrorCode =
   | 'NotASnapshot'
   | 'UnsupportedVersion'
+  /** Encrypted by a test version from before format version 2. No phrase opens it any more. */
+  | 'OldEncryptedVersion'
   /** A Not encrypted Snapshot that is damaged. */
   | 'Corrupt'
   /** Any other damage: with encryption it can't be told apart from a wrong phrase. */
@@ -48,32 +69,43 @@ export interface EncodeSnapshotInput extends Omit<SnapshotHeader, 'mode'> {
     /** From `deriveSnapshotKey`. */
     readonly key: Uint8Array;
     readonly randomBytes: RandomBytes;
+    readonly aes: AesGcm;
   };
 }
 
-export function encodeSnapshot({
+export async function encodeSnapshot({
   payload,
   createdAt,
   schemaVersion,
   appVersion,
   encryption,
-}: EncodeSnapshotInput): Uint8Array {
+}: EncodeSnapshotInput): Promise<Uint8Array> {
   const about = { createdAt: createdAt.toISOString(), schemaVersion, appVersion };
   if (!encryption) {
     const header = { mode: 'plain', ...about, sha256: bytesToHex(sha256(payload)) };
     return assemble(utf8ToBytes(JSON.stringify(header)), payload);
   }
 
-  const { key, randomBytes } = encryption;
+  const { key, randomBytes, aes } = encryption;
   assertKey(key);
-  const nonce = randomBytes(NONCE_BYTES);
-  if (nonce.length !== NONCE_BYTES) {
-    throw new Error(`Expected ${NONCE_BYTES} random bytes, got ${nonce.length}`);
-  }
+  const salt = takeRandom(randomBytes, SALT_BYTES);
+  const nonce = takeRandom(randomBytes, NONCE_BYTES);
   const header = utf8ToBytes(
-    JSON.stringify({ mode: 'encrypted', ...about, cipher: CIPHER, nonce: toBase64(nonce) }),
+    JSON.stringify({
+      mode: 'encrypted',
+      ...about,
+      cipher: CIPHER,
+      salt: toBase64(salt),
+      nonce: toBase64(nonce),
+    }),
   );
-  return assemble(header, xchacha20poly1305(key, nonce, header).encrypt(payload));
+  const ciphertext = await aes.encrypt({
+    key: fileKey(key, salt),
+    nonce,
+    additionalData: header,
+    plaintext: payload,
+  });
+  return assemble(header, ciphertext);
 }
 
 /** Reads the header without a key. Throws a `SnapshotError` if the file isn't readable. */
@@ -83,33 +115,50 @@ export function readSnapshotHeader(file: Uint8Array): SnapshotHeader {
 
 /**
  * Reads a whole Snapshot. An encrypted one needs its key: check the mode with
- * `readSnapshotHeader` first. Throws a `SnapshotError` if the file can't be read.
+ * `readSnapshotHeader` first. Rejects with a `SnapshotError` if the file can't be read.
  */
-export function decodeSnapshot(
+export async function decodeSnapshot(
   file: Uint8Array,
-  key?: Uint8Array,
-): { header: SnapshotHeader; payload: Uint8Array } {
+  encryption?: {
+    /** From `deriveSnapshotKey`. */
+    readonly key: Uint8Array;
+    readonly aes: AesGcm;
+  },
+): Promise<{ header: SnapshotHeader; payload: Uint8Array }> {
   const { header, headerBytes, protection, body } = parse(file);
   if ('checksum' in protection) {
     if (bytesToHex(sha256(body)) !== protection.checksum) throw new SnapshotError('Corrupt');
     return { header, payload: body };
   }
 
-  if (!key) throw new Error('An encrypted Snapshot needs a key');
+  if (!encryption) throw new Error('An encrypted Snapshot needs a key');
+  const { key, aes } = encryption;
   assertKey(key);
+  const { salt, nonce } = protection;
   try {
-    return { header, payload: xchacha20poly1305(key, protection.nonce, headerBytes).decrypt(body) };
+    const payload = await aes.decrypt({
+      key: fileKey(key, salt),
+      nonce,
+      additionalData: headerBytes,
+      ciphertext: body,
+    });
+    return { header, payload };
   } catch {
     // Authentication failed. The cipher can't tell a wrong key from a changed file.
     throw new SnapshotError('WrongPhraseOrCorrupt');
   }
 }
 
+/** Every Snapshot has its own: a random 12-byte nonce is too short to use again and again with one key. */
+const fileKey = (key: Uint8Array, salt: Uint8Array): Uint8Array =>
+  hkdf(sha256, key, salt, utf8ToBytes(FILE_KEY_INFO), KEY_BYTES);
+
 interface ParsedSnapshot {
   readonly header: SnapshotHeader;
   readonly headerBytes: Uint8Array;
-  /** A SHA-256 of the payload (hex) when Not encrypted, the cipher's nonce when encrypted. */
-  readonly protection: { readonly checksum: string } | { readonly nonce: Uint8Array };
+  /** A SHA-256 of the payload (hex) when Not encrypted. */
+  readonly protection:
+    { readonly checksum: string } | { readonly salt: Uint8Array; readonly nonce: Uint8Array };
   readonly body: Uint8Array;
 }
 
@@ -119,7 +168,10 @@ function parse(file: Uint8Array): ParsedSnapshot {
   if (version !== undefined && version > FORMAT_VERSION) {
     throw new SnapshotError('UnsupportedVersion');
   }
-  if (version !== FORMAT_VERSION || file.length < HEADER_START) {
+  if (
+    (version !== FORMAT_VERSION && version !== OLD_FORMAT_VERSION) ||
+    file.length < HEADER_START
+  ) {
     throw new SnapshotError('WrongPhraseOrCorrupt');
   }
 
@@ -128,12 +180,18 @@ function parse(file: Uint8Array): ParsedSnapshot {
   if (headerEnd > file.length) throw new SnapshotError('WrongPhraseOrCorrupt');
 
   const headerBytes = file.subarray(HEADER_START, headerEnd);
-  return { ...parseHeader(headerBytes), headerBytes, body: file.subarray(headerEnd) };
+  return { ...parseHeader(headerBytes, version), headerBytes, body: file.subarray(headerEnd) };
 }
 
-function parseHeader(bytes: Uint8Array): Pick<ParsedSnapshot, 'header' | 'protection'> {
+function parseHeader(
+  bytes: Uint8Array,
+  version: number,
+): Pick<ParsedSnapshot, 'header' | 'protection'> {
   const json = parseJsonObject(bytes);
   const { mode, schemaVersion, appVersion, cipher } = json;
+  if (mode === 'encrypted' && version === OLD_FORMAT_VERSION) {
+    throw new SnapshotError('OldEncryptedVersion');
+  }
   const damaged = new SnapshotError(mode === 'plain' ? 'Corrupt' : 'WrongPhraseOrCorrupt');
   const createdAt = new Date(typeof json.createdAt === 'string' ? json.createdAt : NaN);
   if (
@@ -150,7 +208,13 @@ function parseHeader(bytes: Uint8Array): Pick<ParsedSnapshot, 'header' | 'protec
     return { header: { mode, ...about }, protection: { checksum: json.sha256 } };
   }
   if (mode === 'encrypted' && cipher === CIPHER) {
-    return { header: { mode, ...about }, protection: { nonce: parseNonce(json.nonce) } };
+    return {
+      header: { mode, ...about },
+      protection: {
+        salt: parseBase64(json.salt, SALT_BYTES),
+        nonce: parseBase64(json.nonce, NONCE_BYTES),
+      },
+    };
   }
   throw damaged;
 }
@@ -165,10 +229,10 @@ function parseJsonObject(bytes: Uint8Array): Record<string, unknown> {
   throw new SnapshotError('WrongPhraseOrCorrupt');
 }
 
-function parseNonce(value: unknown): Uint8Array {
+function parseBase64(value: unknown, length: number): Uint8Array {
   try {
-    const nonce = Uint8Array.from(atob(String(value)), (char) => char.charCodeAt(0));
-    if (nonce.length === NONCE_BYTES) return nonce;
+    const bytes = Uint8Array.from(atob(String(value)), (char) => char.charCodeAt(0));
+    if (bytes.length === length) return bytes;
   } catch {
     // Not base64: reported below.
   }
@@ -179,6 +243,14 @@ function assemble(header: Uint8Array, body: Uint8Array): Uint8Array {
   const headerLength = new Uint8Array(4);
   new DataView(headerLength.buffer).setUint32(0, header.length);
   return concatBytes(MAGIC, Uint8Array.of(FORMAT_VERSION), headerLength, header, body);
+}
+
+function takeRandom(randomBytes: RandomBytes, length: number): Uint8Array {
+  const bytes = randomBytes(length);
+  if (bytes.length !== length) {
+    throw new Error(`Expected ${length} random bytes, got ${bytes.length}`);
+  }
+  return bytes;
 }
 
 function assertKey(key: Uint8Array): void {

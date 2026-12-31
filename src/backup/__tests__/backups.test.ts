@@ -19,6 +19,7 @@ import type { SqlDatabase } from '@/db/tx';
 import { decodePayload } from '@/domain/notebookPayload';
 import { deriveSnapshotKey, generateRecoveryPhrase } from '@/domain/recoveryPhrase';
 import { decodeSnapshot, readSnapshotHeader } from '@/domain/snapshot';
+import { nodeAes } from '@/domain/testing/nodeAes';
 import { snapshotFileName, snapshotTimeFromName } from '@/domain/snapshotSchedule';
 
 import {
@@ -47,6 +48,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 jest.mock('../cloud', () => ({ offeredCloud: () => null }));
 jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<object>('../testing/expoCryptoAes'),
   getRandomBytes: (length: number) => jest.requireActual('node:crypto').randomBytes(length),
 }));
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.2.3' }));
@@ -69,6 +71,8 @@ async function emptyNotebook() {
   return db;
 }
 
+const encryptedWith = (phrase: string) => ({ key: deriveSnapshotKey(phrase), aes: nodeAes });
+
 const start = new Date('2026-12-23T10:00:00.500Z');
 const minutes = (n: number) => new Date(start.getTime() + n * 60_000);
 const nameAt = (n: number) => snapshotFileName(minutes(n));
@@ -87,7 +91,7 @@ describe('takePlainSnapshot', () => {
     await takePlainSnapshot(db, target);
 
     expect(names()).toEqual([nameAt(0)]);
-    const { header, payload } = decodeSnapshot(files.get(nameAt(0))!);
+    const { header, payload } = await decodeSnapshot(files.get(nameAt(0))!);
     expect(header).toEqual({
       mode: 'plain',
       createdAt: start,
@@ -106,7 +110,7 @@ describe('takePlainSnapshot', () => {
     await turnOnPlainBackups(db, target);
     jest.setSystemTime(minutes(1));
     await takePlainSnapshot(db, target);
-    const { payload } = decodeSnapshot(files.get(nameAt(1))!);
+    const { payload } = await decodeSnapshot(files.get(nameAt(1))!);
     expect(decodePayload(payload, SCHEMA_VERSION).tables.setting).toEqual([]);
   });
 
@@ -281,8 +285,10 @@ describe('startWithNewPhrase', () => {
     const file = files.get(nameAt(0))!;
     expect(readSnapshotHeader(file).mode).toBe('encrypted');
     expect(Buffer.from(file).includes('Martín')).toBe(false);
-    expect(() => decodeSnapshot(file, deriveSnapshotKey(second))).toThrow('WrongPhraseOrCorrupt');
-    const { payload } = decodeSnapshot(file, deriveSnapshotKey(first));
+    await expect(decodeSnapshot(file, encryptedWith(second))).rejects.toThrow(
+      'WrongPhraseOrCorrupt',
+    );
+    const { payload } = await decodeSnapshot(file, encryptedWith(first));
     expect(decodePayload(payload, SCHEMA_VERSION).tables.friend).toHaveLength(1);
   });
 
@@ -369,10 +375,31 @@ describe('startWithNewPhrase', () => {
     jest.setSystemTime(minutes(61));
     await turnOnEncryptedBackups(db, target);
     for (const minute of [60, 61]) {
-      const { header } = decodeSnapshot(files.get(nameAt(minute))!, deriveSnapshotKey(first));
+      const { header } = await decodeSnapshot(files.get(nameAt(minute))!, encryptedWith(first));
       expect(header.mode).toBe('encrypted');
     }
   });
+});
+
+it('goes on in format version 2, with the phrase and settings as they were, after an update', async () => {
+  const phrase = generateRecoveryPhrase((length) => new Uint8Array(length).fill(1));
+  const db = await emptyNotebook();
+  const { target, files } = memoryTarget();
+  await startWithNewPhrase(db, target, phrase);
+  // As the version before left it: only the file differs.
+  files.get(nameAt(0))![7] = 1;
+  const before = Buffer.from(files.get(nameAt(0))!);
+  jest.mocked(setItemAsync).mockClear();
+
+  jest.setSystemTime(minutes(60));
+  await takeAutomaticSnapshot(db, target);
+  const file = files.get(nameAt(60))!;
+  expect(file[7]).toBe(2);
+  expect((await decodeSnapshot(file, encryptedWith(phrase))).header.mode).toBe('encrypted');
+  expect(Buffer.from(files.get(nameAt(0))!)).toEqual(before);
+  expect(await getRecoveryPhrase(db)).toBe(phrase);
+  expect(setItemAsync).not.toHaveBeenCalled();
+  expect(await getBackupMode(db)).toBe('encrypted');
 });
 
 describe('switching mode and turning off', () => {
@@ -423,7 +450,7 @@ describe('switching mode and turning off', () => {
 
     await turnOnEncryptedBackups(db, target);
     expect(names()).toEqual([nameAt(0), nameAt(120)]);
-    decodeSnapshot(files.get(nameAt(120))!, deriveSnapshotKey(phrase));
+    await decodeSnapshot(files.get(nameAt(120))!, encryptedWith(phrase));
   });
 
   it('stays off when turned off while a switch is still going on', async () => {
@@ -460,7 +487,7 @@ describe('takeSnapshotToExport', () => {
     jest.setSystemTime(minutes(2));
     const name = await takeSnapshotToExport(db, target);
     expect(readSnapshotHeader(files.get(name)!).mode).toBe('encrypted');
-    decodeSnapshot(files.get(name)!, deriveSnapshotKey(phrase));
+    await decodeSnapshot(files.get(name)!, encryptedWith(phrase));
   });
 
   it('takes none while backups are off', async () => {
@@ -498,7 +525,7 @@ describe('restoreSnapshot', () => {
     expect(await friends(db)).toEqual(['Lucía']);
     expect(await getBackupMode(db)).toBe('plain');
     expect(await getLastSnapshotAt(db)).toEqual(minutes(5));
-    const { header, payload: stored } = decodeSnapshot(files.get(nameAt(5))!);
+    const { header, payload: stored } = await decodeSnapshot(files.get(nameAt(5))!);
     expect(header.mode).toBe('plain');
     expect(decodePayload(stored, SCHEMA_VERSION).tables.friend).toHaveLength(1);
     // Older encrypted ones still need it.
@@ -514,7 +541,7 @@ describe('restoreSnapshot', () => {
     expect(await isPhraseInUse(db, typed)).toBe(true);
     expect([...mockSecrets.values()]).toEqual([typed]);
     expect(await getUnfinishedPhrase(db)).toBeNull();
-    decodeSnapshot(files.get(nameAt(5))!, deriveSnapshotKey(typed));
+    await decodeSnapshot(files.get(nameAt(5))!, encryptedWith(typed));
   });
 
   it('keeps the stored phrase when it is the one typed', async () => {

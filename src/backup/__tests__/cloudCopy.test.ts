@@ -21,6 +21,7 @@ import type { BackupTarget } from '../target';
 
 jest.mock('../cloud', () => ({ offeredCloud: jest.fn() }));
 jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<object>('@/backup/testing/expoCryptoAes'),
   getRandomBytes: (length: number) => jest.requireActual('node:crypto').randomBytes(length),
 }));
 
