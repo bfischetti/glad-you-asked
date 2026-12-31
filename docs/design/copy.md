@@ -405,6 +405,7 @@ In the UI a Snapshot is "a backup"; keys and copy never say "snapshot". `backup.
 | `restore.restoring` | Restoring… |
 | `restore.error.notBackup` | That file isn't a Glad You Asked backup. Nothing was changed. |
 | `restore.error.newer` | That backup is from a newer version of the app. Update the app, then try again. Nothing was changed. |
+| `restore.error.oldEncrypted` | That encrypted backup was made by an older test version and can't be opened any more. Nothing was changed. |
 | `restore.error.damaged` | That backup is damaged and can't be read. Nothing was changed. |
 | `restore.error.open` | Couldn't open that file. Nothing was changed. |
 | `restore.error.failed` | Couldn't restore that backup. Nothing was changed. |
