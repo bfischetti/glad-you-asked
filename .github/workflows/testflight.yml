@@ -1,0 +1,67 @@
+name: TestFlight
+
+# Builds a release and uploads it to TestFlight. release.yml starts it for each new tag.
+# To try a tag again: gh workflow run testflight.yml -f tag=vX.Y.Z
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, for example v1.1.0
+        required: true
+        type: string
+
+run-name: TestFlight ${{ inputs.tag }}
+
+# A second run for the same tag waits for the first.
+concurrency:
+  group: testflight-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - run: node scripts/check-release.js
+        env:
+          TAG: ${{ inputs.tag }}
+
+  checks:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: refs/tags/${{ inputs.tag }}
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    # The longest GitHub allows: EAS's free builds can wait in a queue.
+    timeout-minutes: 360
+    # Holds EXPO_TOKEN, and only gives it to runs on main. A PR's branch can't read it.
+    environment: testflight
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global eas-cli@28.5.0
+      # The app's packages aren't installed here, so none of their code runs next to the token.
+      - name: Build on EAS and upload to TestFlight
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is missing from the testflight environment. See README.md, \"Releasing a preview\"."
+            exit 1
+          fi
+          eas workflow:run testflight.yml --non-interactive --wait -F tag="$TAG"
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TAG: ${{ inputs.tag }}
