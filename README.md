@@ -136,10 +136,13 @@ keystores and passwords never go in the repo: EAS keeps them.
      the first build.
 4. Make a **Web application** client, and put its ID in `extra.googleClientId`.
 
-**Encryption question (iPhone).** The first iPhone build asks whether the app only uses standard or
-exempt encryption, for Apple's export rules. The app encrypts backups itself, so read
+**Encryption question (iPhone).** Apple asks every build about US export rules. The app encrypts
+backups itself (ADR 0004), so the owner answered in App Store Connect: standard algorithms, not offered in
+France. Apple asked for no document, so `app.json` sets `ios.infoPlist.ITSAppUsesNonExemptEncryption` to
+`false`, and builds no longer wait for the answer. If the app is offered in France, Apple needs a document
+first (#172). If the encryption changes, read
 [Apple's explanation](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)
-first. The owner decides; the answer goes in `app.json`.
+again and update this answer.
 
 **iCloud environment (iPhone).** `plugins/withICloudBackups.js` sets
 `com.apple.developer.icloud-container-environment` to `Production`, which TestFlight needs. EAS only
