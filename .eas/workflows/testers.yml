@@ -1,0 +1,40 @@
+name: TestFlight testers
+
+# Only the last step of testflight.yml, for a build that is already in App Store Connect: the notes,
+# the Friends group and Beta App Review. Started by .github/workflows/testflight.yml when it gets an
+# asc_build_id. Needs the App Store Connect connection in the project's settings on expo.dev.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+        description: The release's tag, for example v1.1.0
+      asc_build_id:
+        type: string
+        required: true
+        description: The build's ID in App Store Connect
+      notes:
+        type: string
+        required: true
+        description: The text for "What to Test"
+      external_group:
+        type: string
+        required: true
+        description: The exact name of the external TestFlight group
+
+run_name: ${{ inputs.tag }}, testers only
+
+concurrency:
+  group: testflight-${{ inputs.tag }}
+  cancel_in_progress: false
+
+jobs:
+  testers:
+    name: Send to testers
+    type: testflight
+    params:
+      asc_build_id: ${{ inputs.asc_build_id }}
+      external_groups: ['${{ inputs.external_group }}']
+      changelog: ${{ inputs.notes }}
+      submit_beta_review: true
