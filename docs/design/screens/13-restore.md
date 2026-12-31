@@ -95,6 +95,7 @@ Error banner on the choose screen, without a button: the next step is choosing a
 | --- | --- |
 | `NotASnapshot` | "That file isn't a Glad You Asked backup. Nothing was changed." |
 | `UnsupportedVersion`, or a newer notebook schema | "That backup is from a newer version of the app. Update the app, then try again. Nothing was changed." |
+| `OldEncryptedVersion`, known from the header, so the words are never asked for | "That encrypted backup was made by an older test version and can't be opened any more. Nothing was changed." |
 | `Corrupt`, or `WrongPhraseOrCorrupt` before any words were asked for (damaged header) | "That backup is damaged and can't be read. Nothing was changed." |
 | File can't be opened | "Couldn't open that file. Nothing was changed." |
 | Restoring fails | "Couldn't restore that backup. Nothing was changed." |
@@ -107,7 +108,7 @@ The banner goes away on the next choice. Haptic `error`.
 | --- | --- |
 | No backups on this phone | Only "Choose a file". No empty message. |
 | Reading the list | Nothing for 300 ms, then skeleton rows. "Choose a file" works meanwhile. |
-| A listed backup is damaged | It is listed; the error appears on tapping it. |
+| A listed backup is damaged, or an old encrypted one | It is listed; the error appears on tapping it. |
 | Large text | The mode moves under the date. |
 
 ## Accessibility
