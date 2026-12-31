@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # release.yml starts it for the release PR.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

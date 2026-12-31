@@ -98,7 +98,8 @@ eas build --profile preview --platform ios --auto-submit    # uploads to TestFli
 ```
 
 EAS counts the build number up by itself for `preview` and `production`. The version people see is
-`version` in `app.json`; change it by hand.
+`version` in `app.json`. The release PR raises it, together with `package.json`; don't change it by
+hand. `CLAUDE.md`, "Releases", has the steps of a release.
 
 ### What the owner must fill in
 

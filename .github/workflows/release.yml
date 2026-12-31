@@ -1,0 +1,52 @@
+name: Release
+
+# Keeps one release PR open with the next version and its changelog (release-please-config.json).
+# Merging that PR makes the tag and the GitHub Release. See CLAUDE.md, "Releases".
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # For the labels release-please finds its own PR by.
+      issues: write
+      pull-requests: write
+      # To start CI, below.
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+
+      # GitHub starts no checks by itself for a PR made with its own token, except this way.
+      - name: Run CI on the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        run: gh workflow run ci.yml --ref "$BRANCH"
+        env:
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+
+      - uses: actions/checkout@v4
+        if: steps.release.outputs.release_created == 'true'
+        with:
+          ref: ${{ steps.release.outputs.tag_name }}
+          persist-credentials: false
+      - name: Put the plain-language notes on top of the GitHub Release
+        if: steps.release.outputs.release_created == 'true'
+        run: |
+          gh release view "$TAG" --json body --jq .body > changes.md
+          { cat "docs/releases/$VERSION.md"; echo; cat changes.md; } > body.md
+          gh release edit "$TAG" --notes-file body.md
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}
+          VERSION: ${{ steps.release.outputs.version }}
