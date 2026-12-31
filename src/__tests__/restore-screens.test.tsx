@@ -13,6 +13,7 @@ import { getBackupMode } from '@/db/settings';
 import { encodePayload, PAYLOAD_TABLES, type NotebookPayload } from '@/domain/notebookPayload';
 import { deriveSnapshotKey, generateRecoveryPhrase } from '@/domain/recoveryPhrase';
 import { encodeSnapshot, SnapshotError } from '@/domain/snapshot';
+import { nodeAes } from '@/domain/testing/nodeAes';
 import { notebookRestored } from '@/notifications/reminders';
 import { haptic } from '@/ui/haptics';
 
@@ -62,6 +63,7 @@ jest.mock('@/db/notebook', () => ({
   isEmptyNotebook: jest.fn(),
 }));
 jest.mock('@/backup/backups', () => ({ isPhraseInUse: jest.fn(), restoreSnapshot: jest.fn() }));
+jest.mock('expo-crypto', () => jest.requireActual<object>('@/backup/testing/expoCryptoAes'));
 jest.mock('@/backup/pickBackupFile', () => ({ pickBackupFile: jest.fn() }));
 jest.mock('@/backup/localBackupTarget', () => ({
   localBackupTarget: { listBackups: jest.fn(), download: jest.fn() },
@@ -86,9 +88,20 @@ const snapshot = (words: string | null, schemaVersion = SCHEMA_VERSION) =>
     schemaVersion,
     appVersion: '1.0.0',
     encryption: words
-      ? { key: deriveSnapshotKey(words), randomBytes: (length) => new Uint8Array(length) }
+      ? {
+          key: deriveSnapshotKey(words),
+          randomBytes: (length) => new Uint8Array(length),
+          aes: nodeAes,
+        }
       : undefined,
   });
+
+/** As a test version from before format version 2 wrote it: refused by its header alone. */
+const oldEncrypted = async () => {
+  const file = await snapshot(phrase);
+  file[7] = 1;
+  return file;
+};
 
 const answer = (text: string) => {
   const buttons = jest.mocked(Alert.alert).mock.lastCall![2]!;
@@ -129,14 +142,16 @@ afterEach(() => jest.restoreAllMocks());
 describe('Choosing', () => {
   it('lists the backups on this phone, newest first, a damaged one too', async () => {
     const files: Record<string, Uint8Array> = {
-      old: snapshot(null),
-      new: snapshot(phrase),
+      old: await snapshot(null),
+      new: await snapshot(phrase),
+      older: await oldEncrypted(),
       broken: Uint8Array.of(1),
     };
     jest.mocked(localBackupTarget.listBackups).mockResolvedValue([
       { name: 'old', createdAt: earlier },
       { name: 'new', createdAt },
       { name: 'broken', createdAt: new Date(2019, 0, 5, 8, 0) },
+      { name: 'older', createdAt: new Date(2018, 0, 5, 8, 0) },
     ]);
     jest.mocked(localBackupTarget.download).mockImplementation(async (name) => files[name]!);
     await open();
@@ -145,6 +160,7 @@ describe('Choosing', () => {
       'Backup from today at 14:32, encrypted',
       'Backup from 12 Dec 2020 at 09:10, not encrypted',
       '5 Jan 2019 at 08:00',
+      'Backup from 5 Jan 2018 at 08:00, encrypted',
     ]);
     await fireEvent.press(rows[2]!);
     expect(screen.getByText(/^That file isn't a Glad You Asked backup/)).toBeOnTheScreen();
@@ -170,15 +186,35 @@ describe('Choosing', () => {
     expect(screen.getByTestId('restore-file')).toBeEnabled();
   });
 
-  const damaged = snapshot(null);
-  damaged[damaged.length - 1]! ^= 1;
+  const damaged = async () => {
+    const file = await snapshot(null);
+    file[file.length - 1]! ^= 1;
+    return file;
+  };
   it.each([
-    ['another file', Uint8Array.of(1, 2, 3), /^That file isn't a Glad You Asked backup/],
-    ['a newer notebook', snapshot(phrase, SCHEMA_VERSION + 1), /from a newer version of the app/],
+    [
+      'another file',
+      async () => Uint8Array.of(1, 2, 3),
+      /^That file isn't a Glad You Asked backup/,
+    ],
+    [
+      'a newer notebook',
+      () => snapshot(phrase, SCHEMA_VERSION + 1),
+      /from a newer version of the app/,
+    ],
     ['a damaged one', damaged, /is damaged and can't be read/],
-    ['one with a damaged header', snapshot(phrase).slice(0, 40), /is damaged and can't be read/],
+    [
+      'one with a damaged header',
+      async () => (await snapshot(phrase)).slice(0, 40),
+      /is damaged and can't be read/,
+    ],
+    [
+      'an encrypted one from before version 2',
+      oldEncrypted,
+      "That encrypted backup was made by an older test version and can't be opened any more. Nothing was changed.",
+    ],
   ])('says what is wrong with %s, and changes nothing', async (_, file, text) => {
-    const { choose } = await open(file);
+    const { choose } = await open(await file());
     await choose();
     expect(screen.getByText(text)).toBeOnTheScreen();
     expect(screen.getByText(/Nothing was changed\.$/)).toBeOnTheScreen();
@@ -211,8 +247,8 @@ describe('Choosing', () => {
 });
 
 describe('The words', () => {
-  const toWords = async (file = snapshot(phrase)) => {
-    const view = await open(file);
+  const toWords = async () => {
+    const view = await open(await snapshot(phrase));
     await view.choose();
     return view;
   };
@@ -292,7 +328,7 @@ describe('Replacing', () => {
 
   it('asks first, and Cancel changes nothing', async () => {
     jest.mocked(getBackupMode).mockResolvedValue('plain');
-    const { choose } = await open(snapshot(null));
+    const { choose } = await open(await snapshot(null));
     await choose();
     expect(jest.mocked(Alert.alert).mock.lastCall!.slice(0, 2)).toEqual([
       'Replace everything in this notebook?',
@@ -310,7 +346,7 @@ describe('Replacing', () => {
     'says that backups will not be encrypted, when they were %s',
     async (mode) => {
       jest.mocked(getBackupMode).mockResolvedValue(mode);
-      const { choose } = await open(snapshot(null));
+      const { choose } = await open(await snapshot(null));
       await choose();
       expect(message()).toBe(`${body} New backups won't be encrypted.`);
     },
@@ -321,7 +357,7 @@ describe('Replacing', () => {
     [2, 'Your 2 drafts will be deleted.'],
   ])('says that Drafts go too (%i)', async (drafts, line) => {
     jest.mocked(countDrafts).mockResolvedValueOnce(drafts);
-    const { choose } = await open(snapshot(null));
+    const { choose } = await open(await snapshot(null));
     await choose();
     expect(message()).toBe(`${body} New backups won't be encrypted. ${line}`);
   });
@@ -331,7 +367,7 @@ describe('Replacing', () => {
     [true, body],
   ])('says when the typed phrase replaces the stored one (same: %s)', async (same, text) => {
     jest.mocked(isPhraseInUse).mockResolvedValue(same);
-    const { choose, show } = await open(snapshot(phrase));
+    const { choose, show } = await open(await snapshot(phrase));
     await choose();
     await fireEvent.changeText(phraseField(), phrase);
     await fireEvent.press(next());
@@ -348,7 +384,7 @@ describe('Restoring', () => {
     const listen = jest.spyOn(BackHandler, 'addEventListener');
     let finish = (_: boolean) => {};
     jest.mocked(restoreSnapshot).mockReturnValue(new Promise((done) => (finish = done)));
-    const { choose } = await open(snapshot(null));
+    const { choose } = await open(await snapshot(null));
     await choose();
     expect(mockSwipeBack).toHaveBeenLastCalledWith(false);
     expect(screen.getByTestId('restore-file')).toBeBusy();
@@ -367,7 +403,7 @@ describe('Restoring', () => {
 
   it('says when only the first backup failed', async () => {
     jest.mocked(restoreSnapshot).mockResolvedValue(false);
-    const { choose } = await open(snapshot(null));
+    const { choose } = await open(await snapshot(null));
     await choose();
     expect(mockShowSnackbar).toHaveBeenCalledWith(
       'Notebook restored, but backups are off. Turn them on in Settings.',
@@ -377,7 +413,7 @@ describe('Restoring', () => {
 
   it('goes back to choosing, with the reason, when it fails after the words', async () => {
     jest.mocked(restoreSnapshot).mockRejectedValue(new Error('disk'));
-    const { choose, show } = await open(snapshot(phrase));
+    const { choose, show } = await open(await snapshot(phrase));
     await choose();
     await fireEvent.changeText(phraseField(), phrase);
     await fireEvent.press(next());

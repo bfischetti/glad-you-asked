@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { localBackupTarget } from '@/backup/localBackupTarget';
-import { readSnapshotHeader, type SnapshotHeader } from '@/domain/snapshot';
+import { readSnapshotHeader, SnapshotError, type SnapshotHeader } from '@/domain/snapshot';
 
 export interface RestorableBackup {
   readonly name: string;
@@ -26,12 +26,19 @@ async function list(): Promise<RestorableBackup[]> {
   for (const { name, createdAt } of stored) {
     const mode = await localBackupTarget
       .download(name)
-      .then(
-        (file) => readSnapshotHeader(file).mode,
-        () => null,
-      )
+      .then(modeOf, () => null)
       .catch(() => null);
     backups.push({ name, createdAt, mode });
   }
   return backups;
+}
+
+function modeOf(file: Uint8Array): SnapshotHeader['mode'] {
+  try {
+    return readSnapshotHeader(file).mode;
+  } catch (error) {
+    // Can't be restored any more, but it is an encrypted one.
+    if (error instanceof SnapshotError && error.code === 'OldEncryptedVersion') return 'encrypted';
+    throw error;
+  }
 }
