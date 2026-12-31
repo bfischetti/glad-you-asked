@@ -1,7 +1,7 @@
 name: Release
 
 # Keeps one release PR open with the next version and its changelog (release-please-config.json).
-# Merging that PR makes the tag and the GitHub Release. See CLAUDE.md, "Releases".
+# Merging that PR makes the tag and the GitHub Release, and starts the TestFlight build. See CLAUDE.md, "Releases".
 on:
   push:
     branches: [main]
@@ -20,7 +20,7 @@ jobs:
       # For the labels release-please finds its own PR by.
       issues: write
       pull-requests: write
-      # To start CI, below.
+      # To start CI and the TestFlight build, below.
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -50,3 +50,11 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag_name }}
           VERSION: ${{ steps.release.outputs.version }}
+
+      # Its own workflow, so a build can be tried again by hand and never holds up the next release PR.
+      # The tag can't start it: GitHub ignores tags made with its own token.
+      - name: Start the TestFlight build
+        if: steps.release.outputs.release_created == 'true'
+        run: gh workflow run testflight.yml --ref main -f tag="$TAG"
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}

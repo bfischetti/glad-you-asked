@@ -61,6 +61,8 @@ An Expo (React Native, TypeScript) app for iOS and Android: a personal notebook 
 2. The notes go in `docs/releases/X.Y.Z.md`, through a normal PR (`docs: notes for X.Y.Z`). They are written for the people testing: plain text, Glossary terms, at most 4,000 bytes (TestFlight's limit for "What to Test"), and **nothing personal, as the repo is public**. CI on the release PR is red until they are on `main`. If the version changes after that, rename the file.
 3. The owner OKs the version, its contents and the notes.
 4. Only then, and with CI green on its latest commit, does the orchestrator merge the release PR, with its title unchanged. That makes the tag `vX.Y.Z` and the GitHub Release, with the notes on top.
+   - The PR page doesn't show that CI run. Find it with `gh run list --workflow ci.yml --event workflow_dispatch --commit <head>`. The runs that say "action required" are GitHub holding back checks on a PR made by a bot: leave them.
+5. The tag starts the TestFlight build by itself (`.github/workflows/testflight.yml`). If it fails, see "Releasing a preview" in `README.md`.
 
 ## Labels and gates
 

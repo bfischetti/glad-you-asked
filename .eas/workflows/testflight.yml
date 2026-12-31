@@ -1,0 +1,33 @@
+name: TestFlight
+
+# Builds the iPhone app and uploads it to TestFlight. Started by .github/workflows/testflight.yml,
+# which checks the tag first and sends its files.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+        description: The release's tag, for example v1.1.0
+
+run_name: ${{ inputs.tag }}
+
+concurrency:
+  group: testflight-${{ inputs.tag }}
+  cancel_in_progress: false
+
+jobs:
+  build:
+    name: Build
+    type: build
+    params:
+      platform: ios
+      profile: preview
+      message: ${{ inputs.tag }}
+  upload:
+    name: Upload to TestFlight
+    needs: [build]
+    type: testflight
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: preview

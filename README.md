@@ -78,7 +78,7 @@ adb shell "am start -a android.intent.action.VIEW -d 'gladyouasked://dev/notify?
 ## Releasing a preview
 
 Builds for real phones are made by [EAS Build](https://docs.expo.dev/build/introduction/), with the
-profiles in `eas.json`. **None has been made yet**: the accounts below come first.
+profiles in `eas.json`.
 
 | Profile | Android | iPhone |
 | --- | --- | --- |
@@ -90,22 +90,43 @@ All three have the same app ID, so a phone holds one at a time, and they share i
 a backup before changing from one to another: if the phone refuses to update the app, it has to be
 deleted first, and its notebook and backups go with it.
 
+**iPhone.** Merging the release PR, after the owner's OK, makes the release and starts its build.
+`CLAUDE.md`, "Releases", has the steps up to there. Then, with nobody at the keyboard:
+
+1. `.github/workflows/testflight.yml` checks that the tag's commit is on `main`, that the tag
+   matches `version` in `app.json`, that `docs/releases/X.Y.Z.md` exists, and that typecheck, lint
+   and tests pass on that commit. If not, nothing is built.
+2. It starts `.eas/workflows/testflight.yml` on EAS, which builds the `preview` profile and uploads it
+   to TestFlight. EAS holds the Apple credentials. The run on GitHub waits for it, and fails if it
+   fails.
+
+If a build or upload fails, start it again for the same tag. It makes a new build with the next build
+number, and the version stays the same:
+
+```sh
+gh workflow run testflight.yml -f tag=vX.Y.Z
+```
+
+If only the upload failed, save a build: open the run on expo.dev and choose Re-run workflow → Re-run
+from failed jobs. A mistake in the code of a release can't be fixed this way: it needs a new release.
+
+**Android**, by hand:
+
 ```sh
 npm install --global eas-cli
 eas login
-eas build --profile preview --platform android              # prints a link to the APK
-eas build --profile preview --platform ios --auto-submit    # uploads to TestFlight
+eas build --profile preview --platform android    # prints a link to the APK
 ```
 
 EAS counts the build number up by itself for `preview` and `production`. The version people see is
 `version` in `app.json`. The release PR raises it, together with `package.json`; don't change it by
-hand. `CLAUDE.md`, "Releases", has the steps of a release.
+hand.
 
 ### What the owner must fill in
 
 The app IDs are already set in `app.json`: `com.bfischetti.gladyouasked` on both platforms. They
-can't change after the first upload to a store. None of the values below is a secret, but keys,
-keystores and passwords never go in the repo: EAS keeps them.
+can't change after the first upload to a store. None of the values below is a secret, except
+the Expo token. Keys, keystores, tokens and passwords never go in the repo.
 
 | What | Where it goes | How to get it |
 | --- | --- | --- |
@@ -113,6 +134,7 @@ keystores and passwords never go in the repo: EAS keeps them.
 | Apple team ID (#42) | `submit.preview.ios.appleTeamId` in `eas.json` | Apple Developer → Membership details: 10 letters and digits |
 | TestFlight app ID (#42) | `submit.preview.ios.ascAppId` in `eas.json` | Make the app in App Store Connect, then App Information → Apple ID: only digits |
 | iCloud container (#42) | `extra.icloudContainerId` in `app.json` | Done: `iCloud.com.bfischetti.gladyouasked`, assigned to the app ID in Apple Developer → Identifiers |
+| Expo token (#161) | GitHub → Settings → Environments → `testflight`, as the secret `EXPO_TOKEN` | In this order, before the first run: 1. Make the environment, and under Deployment branches allow only `main`. If a run comes first, GitHub makes it without that limit, and any branch could read the token. 2. Make a robot token on expo.dev → Account settings → Access tokens. 3. Add it to the environment, not to the repository secrets |
 | Google client ID (#43) | `extra.googleClientId` in `app.json` | Google Cloud → Clients: the ID of a **Web application** client. See below |
 
 `extra.googleClientId` can wait: until it is set, the app doesn't mention Google Drive.
