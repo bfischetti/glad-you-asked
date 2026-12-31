@@ -93,9 +93,9 @@ deleted first, and its notebook and backups go with it.
 **iPhone.** Merging the release PR, after the owner's OK, makes the release and starts its build.
 `CLAUDE.md`, "Releases", has the steps up to there. Then, with nobody at the keyboard:
 
-1. `.github/workflows/testflight.yml` checks that the tag matches `version` in `app.json`, that
-   `docs/releases/X.Y.Z.md` exists, and that typecheck, lint and tests pass on the tag. If not,
-   nothing is built.
+1. `.github/workflows/testflight.yml` checks that the tag's commit is on `main`, that the tag
+   matches `version` in `app.json`, that `docs/releases/X.Y.Z.md` exists, and that typecheck, lint
+   and tests pass on that commit. If not, nothing is built.
 2. It starts `.eas/workflows/testflight.yml` on EAS, which builds the `preview` profile and uploads it
    to TestFlight. EAS holds the Apple credentials. The run on GitHub waits for it, and fails if it
    fails.
@@ -134,7 +134,7 @@ the Expo token. Keys, keystores, tokens and passwords never go in the repo.
 | Apple team ID (#42) | `submit.preview.ios.appleTeamId` in `eas.json` | Apple Developer → Membership details: 10 letters and digits |
 | TestFlight app ID (#42) | `submit.preview.ios.ascAppId` in `eas.json` | Make the app in App Store Connect, then App Information → Apple ID: only digits |
 | iCloud container (#42) | `extra.icloudContainerId` in `app.json` | Done: `iCloud.com.bfischetti.gladyouasked`, assigned to the app ID in Apple Developer → Identifiers |
-| Expo token (#161) | GitHub → Settings → Environments → `testflight`, as the secret `EXPO_TOKEN` | A robot token from expo.dev → Account settings → Access tokens. Let only the branch `main` use the environment |
+| Expo token (#161) | GitHub → Settings → Environments → `testflight`, as the secret `EXPO_TOKEN` | In this order, before the first run: 1. Make the environment, and under Deployment branches allow only `main`. If a run comes first, GitHub makes it without that limit, and any branch could read the token. 2. Make a robot token on expo.dev → Account settings → Access tokens. 3. Add it to the environment, not to the repository secrets |
 | Google client ID (#43) | `extra.googleClientId` in `app.json` | Google Cloud → Clients: the ID of a **Web application** client. See below |
 
 `extra.googleClientId` can wait: until it is set, the app doesn't mention Google Drive.

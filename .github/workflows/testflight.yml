@@ -23,11 +23,25 @@ permissions:
 jobs:
   tag:
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag }}
+          # All of the history, and main with it.
+          fetch-depth: 0
           persist-credentials: false
+      # A tag can point at any commit, and the build job runs next to the token. Checked here and not
+      # in a script, which would come from the tag. The next jobs use this commit, even if the tag moves.
+      - name: Check that the tag is on main
+        id: commit
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error title=Release::The tag's commit is not on main."
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - run: node scripts/check-release.js
         env:
           TAG: ${{ inputs.tag }}
@@ -36,10 +50,10 @@ jobs:
     needs: tag
     uses: ./.github/workflows/ci.yml
     with:
-      ref: refs/tags/${{ inputs.tag }}
+      ref: ${{ needs.tag.outputs.sha }}
 
   build:
-    needs: checks
+    needs: [tag, checks]
     runs-on: ubuntu-latest
     # The longest GitHub allows: EAS's free builds can wait in a queue.
     timeout-minutes: 360
@@ -48,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.tag.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
